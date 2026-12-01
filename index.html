@@ -916,6 +916,15 @@
       <div id="page-corbeille" class="admin-page" style="display:none;">
         <a href="#admin" class="page-back">← Retour</a>
         <div class="card">
+          <h2>🔎 Rechercher un ticket</h2>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="trashTkInput" placeholder="Code du ticket (recherche automatique)" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:0;padding:12px;border-radius:8px;border:1px solid var(--line);font-size:16px;font-family:'IBM Plex Mono',monospace;">
+            <button class="btn-primary" id="trashTkBtn" type="button">Chercher</button>
+          </div>
+          <div style="text-align:right;margin-top:4px;"><button type="button" id="trashTkClear" style="border:none;background:none;color:#5A6B8C;font-size:12px;cursor:pointer;">Effacer</button></div>
+          <div id="trashTkResult"></div>
+        </div>
+        <div class="card">
           <h2>Tickets vendus et utilisés</h2>
           <p class="trash-sub">Retrouvez ici tous les codes déjà vendus ou utilisés. Supprimez-les un par un, ou tous en une fois.</p>
           <div class="trash-list" id="trashList"><div class="empty">Aucun ticket vendu ou utilisé pour l'instant.</div></div>
@@ -2385,6 +2394,7 @@
     }
     tkAttach('tkSearch', '#admin-recherche');   // page « Rechercher un ticket »
     tkAttach('dashTk', null);                   // boîte de recherche du tableau de bord
+    tkAttach('trashTk', null);                  // boîte de recherche de la corbeille
 
     // Tickets physiques : on ne charge pas leur détail (plusieurs milliers) ; on ne fait que les compter.
     window.__physCounts = {};
