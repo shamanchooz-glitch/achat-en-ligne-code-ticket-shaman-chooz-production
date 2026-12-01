@@ -645,6 +645,7 @@
 
         <nav id="adminMenu" style="display:flex;flex-direction:column;gap:8px;padding:4px 2px;">
           <a href="#admin-dashboard" class="menu-pill">📊 Tableau de bord</a>
+          <a href="#admin-recherche" class="menu-pill">🔎 Rechercher un ticket</a>
           <a href="#admin-reseau" class="menu-pill">📡 Connexions Wi-Fi en direct (Mikhmon)</a>
           <a href="#admin-lien" class="menu-pill">Lien de la boutique à partager</a>
           <a href="#admin-qrgen" class="menu-pill">🔲 Générateur de QR code universel</a>
@@ -886,6 +887,20 @@
             <button type="button" class="btn-primary" id="agManBtn">Ajouter</button>
           </div>
           <div id="agManMsg" style="font-size:12px;margin-top:8px;min-height:16px;color:#8A1E27;"></div>
+        </div>
+      </div>
+
+      <div id="page-recherche" class="admin-page" style="display:none;">
+        <a href="#admin" class="page-back">← Retour</a>
+        <div class="card">
+          <h2>🔎 Rechercher un ticket</h2>
+          <p style="font-size:12px;color:#5A6B8C;margin:0 0 10px;">Saisissez ou collez un code ticket : la recherche se lance toute seule. Elle indique où se trouve le ticket (stock en ligne ou physique), s'il a été vendu (en ligne ou en physique, par quel agent), s'il est en cours d'utilisation, déjà utilisé ou dans la corbeille, ou s'il n'existe pas.</p>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="tkSearchInput" placeholder="Code du ticket" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:0;padding:12px;border-radius:8px;border:1px solid var(--line);font-size:16px;font-family:'IBM Plex Mono',monospace;">
+            <button class="btn-primary" id="tkSearchBtn" type="button">Chercher</button>
+          </div>
+          <div style="text-align:right;margin-top:6px;"><button type="button" id="tkSearchClear" style="border:none;background:none;color:#5A6B8C;font-size:12px;cursor:pointer;">Effacer</button></div>
+          <div id="tkSearchResult"></div>
         </div>
       </div>
 
@@ -1485,6 +1500,7 @@
   const ADMIN_PAGES = {
     '#admin-reseau': 'page-reseau',
     '#admin-dashboard': 'page-dashboard',
+    '#admin-recherche': 'page-recherche',
     '#admin-lien': 'page-lien',
     '#admin-qrgen': 'page-qrgen',
     '#admin-forfaits': 'page-forfaits',
@@ -2188,6 +2204,173 @@
           mkGo.disabled = false;
         }
       });
+    }
+
+    // --- Recherche d'un code ticket : où est-il, a-t-il été vendu, par qui, utilisé, en corbeille ? ---
+    const tkEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const tkFmt = ms => ms ? new Date(ms).toLocaleString('fr-FR', {dateStyle:'medium', timeStyle:'short'}) : '—';
+    const tkMs = ts => (ts && ts.toMillis) ? ts.toMillis() : (typeof ts === 'number' ? ts : null);
+    const TK_COULEURS = {
+      vert:  'background:#E6F6EF;color:#0A6B4A;border-color:#B8E3D0;',
+      ambre: 'background:#FFF4DC;color:#8A5A00;border-color:#F2D9A0;',
+      bleu:  'background:#E8EFFB;color:#1B3A7A;border-color:#BFD0F0;',
+      gris:  'background:#EEF1F6;color:#44546F;border-color:#D5DBE6;',
+      rouge: 'background:#FDE9EA;color:#8A1E27;border-color:#F3B9BD;'
+    };
+    const tkBadge = (txt, couleur) => `<span style="display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid;${TK_COULEURS[couleur]}">${tkEsc(txt)}</span>`;
+    const tkLigne = (k, v) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;"><span style="color:#5A6B8C;">${tkEsc(k)}</span><span style="text-align:right;font-weight:600;">${v}</span></div>`;
+
+    // Construit l'affichage à partir des documents trouvés. tickets/orders/sales = tableaux d'objets de données.
+    function tkBuildResult(code, tickets, orders, sales, now){
+      const THIRTY = 30 * 24 * 60 * 60 * 1000;
+      let html = '';
+      const cartes = [];
+
+      tickets.forEach(t => {
+        const f = FORFAITS.find(x => x.id === t.forfaitId);
+        const created = tkMs(t.createdAt), vendAt = tkMs(t.vendAt), usedAt = tkMs(t.usedAt);
+        const physique = t.origine === 'physique';
+        const lignes = [];
+        let titre, couleur, detail = '', corbeille = false;
+
+        if(t.statut === 'stock'){
+          titre = '✅ Existe : en stock en ligne'; couleur = 'vert';
+          detail = "Disponible pour la vente en ligne. Il n'a jamais été vendu.";
+        } else if(t.statut === 'physique'){
+          titre = '✅ Existe : en stock physique'; couleur = 'bleu';
+          detail = "Disponible pour la vente par un agent. Il n'a pas encore été vendu.";
+        } else if(t.statut === 'vendu'){
+          corbeille = true;
+          const fin = (vendAt && f) ? vendAt + f.dureeMs : null;
+          const enCours = fin && now < fin;
+          titre = enCours ? "🟠 Vendu : en cours d'utilisation" : '🟠 Vendu : durée écoulée';
+          couleur = 'ambre';
+          detail = enCours ? `Valable jusqu'au ${tkFmt(fin)}.` : "La durée du forfait est écoulée : il passera automatiquement en « utilisé ».";
+        } else if(t.statut === 'utilise'){
+          corbeille = true;
+          titre = '⚪ Déjà utilisé'; couleur = 'gris';
+          detail = t.importUtilise
+            ? "Ce ticket avait déjà servi (déjà activé dans Mikhmon) au moment de l'import du CSV."
+            : (t.usedAtAuto ? "Marqué « utilisé » automatiquement à la fin de la durée du forfait." : "Marqué comme utilisé.");
+        } else {
+          titre = 'Statut : ' + tkEsc(t.statut); couleur = 'gris';
+        }
+
+        lignes.push(tkLigne('Forfait', f ? `${tkEsc(f.label)} · ${f.prix.toLocaleString('fr-FR')} F` : tkEsc(t.forfaitId || '—')));
+        lignes.push(tkLigne('Type de ticket', physique ? 'Physique' : 'En ligne'));
+
+        if(t.statut === 'vendu' || t.statut === 'utilise'){
+          if(vendAt || t.vendAgent || t.vendPhone){
+            if(t.vendAgent){
+              lignes.push(tkLigne('Vendu', `en physique par l'agent ${tkEsc(t.vendAgent)}${t.vendAgentCode ? ' (' + tkEsc(t.vendAgentCode) + ')' : ''}`));
+            } else if(t.vendPhone){
+              const cmd = orders.find(o => o.agentNom);
+              lignes.push(tkLigne('Vendu', `en ligne au client ${tkEsc(t.vendPhone)}` + (cmd ? `<br>via l'agent ${tkEsc(cmd.agentNom)}${cmd.agentCode ? ' (' + tkEsc(cmd.agentCode) + ')' : ''}` : '')));
+            } else {
+              lignes.push(tkLigne('Vendu', physique ? 'en physique' : 'en ligne'));
+            }
+            if(vendAt) lignes.push(tkLigne('Date de vente', tkFmt(vendAt)));
+          }
+          if(usedAt) lignes.push(tkLigne('Utilisé le', tkFmt(usedAt)));
+        }
+        if(created) lignes.push(tkLigne(t.source === 'mikhmon-csv' ? 'Importé depuis Mikhmon le' : 'Ajouté le', tkFmt(created)));
+        if(corbeille){
+          const base = (physique && vendAt) ? vendAt : created;
+          lignes.push(tkLigne('Corbeille', '🗑️ Oui : visible dans la page Corbeille' + (base ? `<br><span style="font-weight:500;color:#5A6B8C;">Suppression automatique vers le ${tkFmt(base + THIRTY)}</span>` : '')));
+        }
+        cartes.push(`<div style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px;background:#fff;">
+          <div>${tkBadge(titre, couleur)}</div>
+          ${detail ? `<div style="font-size:13px;margin:8px 0 6px;">${detail}</div>` : ''}
+          ${lignes.join('')}
+        </div>`);
+      });
+
+      html += `<div style="font-size:12px;color:#5A6B8C;">Code recherché : <b style="font-family:'IBM Plex Mono',monospace;color:#1B2A4A;font-size:14px;">${tkEsc(code)}</b></div>`;
+
+      if(tickets.length === 0){
+        const trace = orders.length > 0 || sales.length > 0;
+        const venduTrace = orders.some(o => o.statut === 'validee') || sales.some(s => s.statut === 'confirmee');
+        if(venduTrace){
+          html += `<div style="border:1px solid;border-radius:12px;padding:14px;margin-top:12px;${TK_COULEURS.ambre}">
+            <div style="font-weight:700;font-size:14px;">🗑️ Ticket vendu puis supprimé</div>
+            <div style="font-size:13px;margin-top:6px;">Ce code n'est plus dans le stock : il a été supprimé de la Corbeille (ou nettoyé automatiquement 30 jours après la vente). Son historique de vente est conservé ci-dessous.</div>
+          </div>`;
+        } else {
+          html += `<div style="border:1px solid;border-radius:12px;padding:14px;margin-top:12px;${TK_COULEURS.rouge}">
+            <div style="font-weight:700;font-size:15px;">❌ Ce ticket n'existe pas</div>
+            <div style="font-size:13px;margin-top:6px;">Ce code n'existe pas dans le Mikrotik Mikhmon importé dans l'application, et aucune vente validée ne lui est associée.<br>Vérifiez la saisie. Si le code est bien sur un ticket, il a peut-être été créé après le dernier import : réimportez le CSV Mikhmon.${trace ? '<br><b>Attention :</b> une commande ou une déclaration d\'agent non validée y fait référence (voir ci-dessous).' : ''}</div>
+          </div>`;
+        }
+      } else {
+        if(tickets.length > 1) html += `<div style="margin-top:10px;font-size:12px;font-weight:700;color:#8A5A00;">⚠️ Ce code existe en ${tickets.length} exemplaires dans l'application.</div>`;
+        html += cartes.join('');
+      }
+
+      if(orders.length){
+        html += `<div style="margin-top:14px;font-size:13px;font-weight:700;">Commande(s) en ligne liée(s)</div>`;
+        orders.forEach(o => {
+          const st = ({validee:'validée', attente:'en attente', rejetee:'rejetée'})[o.statut] || o.statut || '—';
+          html += `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:6px;font-size:13px;background:#fff;">
+            Client <b>${tkEsc(o.phone || '—')}</b> · ${tkEsc(o.forfaitLabel || o.forfaitId || '')}${o.montant ? ' · ' + Number(o.montant).toLocaleString('fr-FR') + ' F' : ''}<br>
+            <span style="color:#5A6B8C;">${tkFmt(tkMs(o.createdAt))} · commande ${tkEsc(st)}</span>
+            ${o.agentNom ? `<br>🤝 Agent : <b>${tkEsc(o.agentNom)}</b>${o.agentCode ? ' (' + tkEsc(o.agentCode) + ')' : ''}` : ''}
+          </div>`;
+        });
+      }
+      if(sales.length){
+        html += `<div style="margin-top:14px;font-size:13px;font-weight:700;">Vente(s) déclarée(s) par un agent</div>`;
+        sales.forEach(s => {
+          const st = ({confirmee:'confirmée', anomalie:'à vérifier', rejetee:'rejetée'})[s.statut] || 'à traiter';
+          html += `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:6px;font-size:13px;background:#fff;">
+            🤝 Agent <b>${tkEsc(s.agentNom || '—')}</b>${s.agentCode ? ' (' + tkEsc(s.agentCode) + ')' : ''}<br>
+            <span style="color:#5A6B8C;">${tkFmt(tkMs(s.clientTime))} · vente ${tkEsc(st)}${s.forfaitLabel ? ' · ' + tkEsc(s.forfaitLabel) : ''}${s.montant ? ' · ' + Number(s.montant).toLocaleString('fr-FR') + ' F' : ''}</span>
+            ${s.motif ? `<br><span style="color:#8A1E27;">${tkEsc(s.motif)}</span>` : ''}
+          </div>`;
+        });
+      }
+      return html;
+    }
+
+    const tkInput = document.getElementById('tkSearchInput');
+    const tkResult = document.getElementById('tkSearchResult');
+    let tkSeq = 0, tkLast = '', tkTimer = null;
+    async function tkSearch(raw){
+      const code = String(raw || '').trim();
+      const mine = ++tkSeq;
+      if(!code){ tkLast = ''; tkResult.innerHTML = ''; return; }
+      tkLast = code;
+      tkResult.innerHTML = '<div class="empty">Recherche en cours…</div>';
+      try{
+        const vals = [code];
+        if(/^\d+$/.test(code)) vals.push(Number(code));
+        const [ts, os, ss] = await Promise.all([
+          getDocs(query(collection(db,"tickets"), where("code","in",vals))),
+          getDocs(query(collection(db,"orders"), where("ticketCode","in",vals))),
+          getDocs(query(collection(db,"agent_sales"), where("ticketCode","in",vals)))
+        ]);
+        if(mine !== tkSeq) return; // une recherche plus récente a pris la place
+        tkResult.innerHTML = tkBuildResult(code, ts.docs.map(d=>d.data()), os.docs.map(d=>d.data()), ss.docs.map(d=>d.data()), Date.now());
+      }catch(e){
+        console.error(e);
+        if(mine !== tkSeq) return;
+        tkResult.innerHTML = `<div style="border:1px solid;border-radius:12px;padding:14px;margin-top:12px;${TK_COULEURS.rouge}font-size:13px;">La recherche a échoué : ${tkEsc(e.message)}</div>`;
+      }
+    }
+    if(tkInput){
+      // Recherche automatique dès que la saisie s'arrête (et tout de suite avec la touche Entrée)
+      tkInput.addEventListener('input', ()=>{
+        clearTimeout(tkTimer);
+        const v = tkInput.value.trim();
+        if(!v){ tkSeq++; tkLast = ''; tkResult.innerHTML = ''; return; }
+        if(v.length < 3) return;
+        tkTimer = setTimeout(()=>{ if(v !== tkLast) tkSearch(v); }, 450);
+      });
+      tkInput.addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); clearTimeout(tkTimer); tkSearch(tkInput.value); } });
+      const tkBtn = document.getElementById('tkSearchBtn');
+      if(tkBtn) tkBtn.addEventListener('click', ()=>{ clearTimeout(tkTimer); tkSearch(tkInput.value); });
+      const tkClear = document.getElementById('tkSearchClear');
+      if(tkClear) tkClear.addEventListener('click', ()=>{ tkInput.value = ''; tkSeq++; tkLast = ''; tkResult.innerHTML = ''; tkInput.focus(); });
+      window.addEventListener('hashchange', ()=>{ if(location.hash === '#admin-recherche') setTimeout(()=>tkInput.focus(), 60); });
     }
 
     // Tickets physiques : on ne charge pas leur détail (plusieurs milliers) ; on ne fait que les compter.
