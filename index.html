@@ -27,7 +27,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
   import { getFirestore, collection, addDoc, doc, updateDoc, deleteDoc, getDocs,
-           onSnapshot, query, where, orderBy, serverTimestamp, writeBatch, limit, setDoc, getDoc }
+           onSnapshot, query, where, orderBy, serverTimestamp, writeBatch, limit, setDoc, getDoc, getCountFromServer }
     from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
   import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence,
            signInAnonymously, signInWithEmailAndPassword, signOut, onAuthStateChanged }
@@ -65,7 +65,7 @@
   });
   window.__adminLogin = async function(password){ await window.__authReady; await signInWithEmailAndPassword(auth, ADMIN_EMAIL, password); };
   window.__adminLogout = async function(){ await signOut(auth); };
-  window.__fb = { collection, addDoc, doc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, orderBy, serverTimestamp, writeBatch, limit, setDoc, getDoc };
+  window.__fb = { collection, addDoc, doc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, orderBy, serverTimestamp, writeBatch, limit, setDoc, getDoc, getCountFromServer };
   window.dispatchEvent(new Event('firebase-ready'));
 </script>
 
@@ -760,6 +760,21 @@
       <div id="page-import" class="admin-page" style="display:none;">
         <a href="#admin" class="page-back">← Retour</a>
         <div class="card">
+          <h2>Importer tout le stock physique (CSV Mikhmon)</h2>
+          <p style="font-size:12px;color:#5A6B8C;margin:0 0 8px;">Dans Mikhmon, appuyez sur « CSV » (page Utilisateurs) puis choisissez ce fichier ici. Tous les forfaits sont lus d'un coup et ajoutés au stock <b>physique</b>. Les codes déjà présents dans l'application (stock en ligne, vendus…) ne sont jamais modifiés. Vous pouvez relancer l'import sans risque de doublons.</p>
+          <div class="import-row">
+            <label class="btn-primary" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+              📁 Choisir le CSV Mikhmon
+              <input type="file" id="mkFile" accept=".csv,.txt,text/csv,text/plain" style="display:none;">
+            </label>
+          </div>
+          <div id="mkPreview" style="font-size:13px;color:#1B2A4A;margin-top:8px;line-height:1.5;"></div>
+          <div class="import-row">
+            <button class="btn-primary" id="mkGo" disabled>Importer en stock physique</button>
+            <span id="mkMsg" style="font-size:12px;color:#0A6B4A;"></span>
+          </div>
+        </div>
+        <div class="card">
           <h2>Importer des codes tickets (depuis l'export Mikhmon)</h2>
           <p style="font-size:12px;color:#5A6B8C;margin:0 0 8px;">Choisissez le type de tickets et le forfait, puis ouvrez votre fichier de vouchers (PDF ou CSV/TXT téléchargé depuis Mikhmon) — les codes seront extraits automatiquement. Vous pouvez aussi les coller à la main.</p>
           <div class="import-row">
@@ -790,6 +805,7 @@
         <a href="#admin" class="page-back">← Retour</a>
         <div class="card">
           <h2>Stock de tickets</h2>
+          <p style="font-size:12px;color:#5A6B8C;margin:0 0 8px;">Les tickets physiques en réserve sont comptés dans les totaux mais ne sont pas listés ici (pour garder l'application rapide). Ils sont vérifiés automatiquement quand un agent déclare une vente.</p>
           <input type="text" id="stockSearch" placeholder="🔎 Rechercher un code, un forfait, un client..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);font-size:13px;margin-bottom:10px;">
           <table>
             <thead><tr><th>Code</th><th>Forfait</th><th>Statut</th><th>Ajouté</th><th></th></tr></thead>
@@ -1893,7 +1909,7 @@
     if(adminBooted) return;
     adminBooted = true;
 
-    const { collection, addDoc, doc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, orderBy, serverTimestamp, writeBatch, limit } = window.__fb;
+    const { collection, addDoc, doc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, orderBy, serverTimestamp, writeBatch, limit, getCountFromServer } = window.__fb;
     const db = window.__db;
 
     function showAdminError(msg){
@@ -2016,10 +2032,12 @@
         msgEl.textContent = 'Vérification des codes déjà présents...';
         // 1 lecture du stock : on évite d'ajouter 2 fois le même code (en ligne ou physique)
         const existing = {};
-        (await getDocs(collection(db,"tickets"))).forEach(d=>{
-          const t = d.data();
-          (existing[String(t.code)] = existing[String(t.code)] || []).push({ id:d.id, statut:t.statut, forfaitId:t.forfaitId });
-        });
+        for(let k=0; k<codes.length; k+=30){
+          (await getDocs(query(collection(db,"tickets"), where("code","in",codes.slice(k,k+30))))).forEach(d=>{
+            const t = d.data();
+            (existing[String(t.code)] = existing[String(t.code)] || []).push({ id:d.id, statut:t.statut, forfaitId:t.forfaitId });
+          });
+        }
         const ops = [];
         let ajoutes = 0, deplaces = 0, ignores = 0;
         codes.forEach(code=>{
@@ -2050,6 +2068,7 @@
         if(ignores) parts.push(`${ignores} déjà présent(s) ou d'un autre forfait, ignoré(s)`);
         msgEl.textContent = parts.join(' · ') + '.';
         setTimeout(()=>{ msgEl.textContent=''; }, 9000);
+        if(window.refreshPhysCounts) window.refreshPhysCounts();
       }catch(e){
         console.error(e);
         msgEl.textContent = '';
@@ -2057,7 +2076,135 @@
       }
     };
 
-    onSnapshot(collection(db,"tickets"), snap=>{
+    // --- Import du CSV Mikhmon : tous les forfaits d'un coup (stock physique) ---
+    // Correspondance entre le nom du profil Mikhmon et le forfait de l'application.
+    const MK_PROFILS = {
+      '4heures':'1h', '1-jour':'1j', '2-jours':'2j', '3-jours':'3j', '4-jours':'4j',
+      '1-semaine':'1s', '2-semaines':'2s', '3-semaines':'3s', '1-mois':'1m'
+    };
+    // Lit le texte du CSV et prépare la liste des tickets à importer (rien n'est écrit ici).
+    function mkParse(text){
+      text = String(text || '').replace(/^\uFEFF/, '');
+      const lines = text.split(/\r?\n/).filter(l => l.trim());
+      const rep = { lignes:0, items:[], parForfait:{}, utilises:0, systeme:0, userDifferent:0, doublons:0, inconnus:{} };
+      if(lines.length < 2) return rep;
+      const sep = (lines[0].indexOf(',') === -1 && lines[0].indexOf(';') > -1) ? ';' : ',';
+      const clean = s => String(s || '').replace(/"/g, '').trim();
+      const seen = new Set();
+      for(let i = 1; i < lines.length; i++){
+        // Le commentaire (6e colonne) peut lui-même contenir des virgules : on le reconstitue
+        const p = lines[i].split(sep);
+        const user = clean(p[0]), pass = clean(p[1]), profil = clean(p[2]);
+        const comment = clean(p.slice(5).join(sep));
+        rep.lignes++;
+        // Lignes qui ne sont pas des tickets : default-trial, admin, profil "default"
+        if(!user || user === 'admin' || user === 'default-trial' || !profil || profil.toLowerCase() === 'default'){ rep.systeme++; continue; }
+        const forfaitId = MK_PROFILS[profil.toLowerCase()];
+        if(!forfaitId){ rep.inconnus[profil] = (rep.inconnus[profil] || 0) + 1; continue; }
+        // L'appli gère les tickets à un seul code (identifiant = mot de passe)
+        if(!pass || pass !== user){ rep.userDifferent++; continue; }
+        if(seen.has(user)){ rep.doublons++; continue; }
+        seen.add(user);
+        // Mikhmon remplace le commentaire par la date d'expiration quand le ticket a déjà servi
+        const utilise = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(comment);
+        if(utilise) rep.utilises++;
+        rep.parForfait[forfaitId] = (rep.parForfait[forfaitId] || 0) + 1;
+        rep.items.push({ code:user, forfaitId, utilise });
+      }
+      return rep;
+    }
+
+    let mkPlan = null;
+    const mkFileInput = document.getElementById('mkFile');
+    const mkPreview = document.getElementById('mkPreview');
+    const mkGo = document.getElementById('mkGo');
+    const mkMsg = document.getElementById('mkMsg');
+    if(mkFileInput){
+      mkFileInput.addEventListener('change', async (e)=>{
+        const file = e.target.files[0];
+        mkPlan = null; mkGo.disabled = true; mkMsg.textContent = '';
+        if(!file) return;
+        mkPreview.textContent = 'Lecture du fichier...';
+        try{
+          const rep = mkParse(await file.text());
+          if(!rep.items.length){
+            mkPreview.textContent = "Aucun ticket reconnu dans ce fichier. Utilisez le bouton « CSV » de la page Utilisateurs de Mikhmon.";
+            return;
+          }
+          mkPlan = rep;
+          const lignes = FORFAITS.filter(f=>rep.parForfait[f.id]).map(f=>`${f.label} : <b>${rep.parForfait[f.id].toLocaleString('fr-FR')}</b>`);
+          const ignores = [];
+          if(rep.utilises) ignores.push(`${rep.utilises} déjà utilisé(s) (importés comme « utilisés », jamais attribués à un agent)`);
+          const inc = Object.keys(rep.inconnus);
+          if(inc.length) ignores.push(`${inc.reduce((n,k)=>n+rep.inconnus[k],0)} ticket(s) d'un forfait inconnu de l'application (${inc.join(', ')}) : non importés`);
+          if(rep.userDifferent) ignores.push(`${rep.userDifferent} ticket(s) à identifiant ≠ mot de passe : non importés`);
+          mkPreview.innerHTML = `<b>${rep.items.length.toLocaleString('fr-FR')}</b> tickets à importer :<br>${lignes.join('<br>')}` +
+            (ignores.length ? `<br><span style="color:#5A6B8C;">${ignores.join('<br>')}</span>` : '');
+          mkGo.disabled = false;
+        }catch(err){
+          console.error(err);
+          mkPreview.textContent = "Impossible de lire ce fichier : " + err.message;
+        }
+      });
+      mkGo.addEventListener('click', async ()=>{
+        if(!mkPlan) return;
+        mkGo.disabled = true;
+        try{
+          // 1) Quels codes sont déjà dans l'application ? (requêtes par paquets de 30 : très peu de lectures)
+          const codes = mkPlan.items.map(x=>x.code);
+          const chunks = [];
+          for(let k=0; k<codes.length; k+=30) chunks.push(codes.slice(k,k+30));
+          const present = new Set();
+          for(let k=0; k<chunks.length; k+=8){
+            await Promise.all(chunks.slice(k,k+8).map(async ch=>{
+              (await getDocs(query(collection(db,"tickets"), where("code","in",ch)))).forEach(d=> present.add(String(d.data().code)));
+            }));
+            mkMsg.textContent = `Vérification des codes déjà présents… ${Math.min(k+8,chunks.length)}/${chunks.length}`;
+          }
+          const aAjouter = mkPlan.items.filter(x=>!present.has(x.code));
+          // 2) Écriture par lots de 400
+          let faits = 0, utilises = 0;
+          for(let k=0; k<aAjouter.length; k+=400){
+            const batch = writeBatch(db);
+            aAjouter.slice(k,k+400).forEach(x=>{
+              const data = { code:x.code, forfaitId:x.forfaitId, statut: x.utilise ? 'utilise' : 'physique', origine:'physique', source:'mikhmon-csv', createdAt: serverTimestamp() };
+              if(x.utilise){ data.importUtilise = true; utilises++; }
+              batch.set(doc(collection(db,"tickets")), data);
+            });
+            await batch.commit();
+            faits = Math.min(k+400, aAjouter.length);
+            mkMsg.textContent = `Ajout en cours… ${faits.toLocaleString('fr-FR')} / ${aAjouter.length.toLocaleString('fr-FR')}`;
+          }
+          const dejaLa = mkPlan.items.length - aAjouter.length;
+          mkMsg.textContent = `${aAjouter.length.toLocaleString('fr-FR')} ticket(s) ajouté(s) au stock physique` + (utilises ? ` (dont ${utilises} déjà utilisé(s))` : '') + (dejaLa ? ` · ${dejaLa.toLocaleString('fr-FR')} déjà présent(s), non modifiés` : '') + '.';
+          mkPlan = null;
+          mkPreview.textContent = '';
+          mkFileInput.value = '';
+          if(window.refreshPhysCounts) window.refreshPhysCounts();
+        }catch(err){
+          console.error(err);
+          mkMsg.textContent = '';
+          showAdminError("Échec de l'import du CSV : " + err.message + " — vous pouvez relancer l'import : les codes déjà ajoutés seront ignorés.");
+          mkGo.disabled = false;
+        }
+      });
+    }
+
+    // Tickets physiques : on ne charge pas leur détail (plusieurs milliers) ; on ne fait que les compter.
+    window.__physCounts = {};
+    async function refreshPhysCounts(){
+      try{
+        const res = await Promise.all(FORFAITS.map(f=> getCountFromServer(query(collection(db,"tickets"), where("statut","==","physique"), where("forfaitId","==",f.id)))));
+        const c = {};
+        FORFAITS.forEach((f,i)=>{ c[f.id] = res[i].data().count; });
+        window.__physCounts = c;
+        if(window.__rerenderTickets) window.__rerenderTickets();
+      }catch(e){ console.error(e); }
+    }
+    window.refreshPhysCounts = refreshPhysCounts;
+
+    let __lastTicketsSnap = null;
+    function renderTicketsSnap(snap, replay){
       const rows = [];
       let stock=0, vendu=0, utilise=0, physique=0;
       const THIRTY_DAYS = 30*24*60*60*1000;
@@ -2076,7 +2223,7 @@
         const created = t.createdAt?.toMillis ? t.createdAt.toMillis() : now;
         const baseClean = (t.origine==='physique' && t.vendAt?.toMillis) ? t.vendAt.toMillis() : created;
         if((t.statut==='vendu' || t.statut==='utilise') && (now-baseClean) > THIRTY_DAYS){
-          deleteDoc(doc(db,"tickets",d.id));
+          if(!replay) deleteDoc(doc(db,"tickets",d.id));
           return;
         }
 
@@ -2085,7 +2232,7 @@
         if(t.statut==='vendu'){
           const forfaitDef = FORFAITS.find(f=>f.id===t.forfaitId);
           const vendAtMs = t.vendAt?.toMillis ? t.vendAt.toMillis() : null;
-          if(forfaitDef && vendAtMs && (now - vendAtMs) > forfaitDef.dureeMs){
+          if(!replay && forfaitDef && vendAtMs && (now - vendAtMs) > forfaitDef.dureeMs){
             updateDoc(doc(db,"tickets",d.id), { statut:"utilise", usedAt: serverTimestamp(), usedAtAuto: true });
           }
         }
@@ -2095,6 +2242,9 @@
         const usedAt = t.usedAt?.toMillis ? t.usedAt.toMillis() : null;
         rows.push({ id:d.id, code:t.code, forfaitId:t.forfaitId, forfait: forfait?forfait.label:t.forfaitId, statut:t.statut, created, vendAt, usedAt, usedAtAuto: !!t.usedAtAuto, phone:t.vendPhone||'' });
       });
+
+      // Tickets physiques : comptés à part (voir refreshPhysCounts)
+      FORFAITS.forEach(f=>{ const n = (window.__physCounts||{})[f.id] || 0; parForfait[f.id].physique = n; physique += n; });
 
       window.__allTicketRows = rows; // gardé pour le détail par forfait (fenêtre au clic) et la recherche
 
@@ -2119,7 +2269,14 @@
       }
 
       renderDashboard(rows, parForfait);
+    }
+    // L'écouteur ne charge plus les tickets « physique » (milliers de documents) : on reste sous les quotas gratuits.
+    onSnapshot(query(collection(db,"tickets"), where("statut","in",["stock","vendu","utilise"])), snap=>{
+      __lastTicketsSnap = snap;
+      renderTicketsSnap(snap, false);
     });
+    window.__rerenderTickets = ()=>{ if(__lastTicketsSnap) renderTicketsSnap(__lastTicketsSnap, true); };
+    refreshPhysCounts();
 
     // --- Rendu du tableau de stock (réutilisé par la recherche) ---
     function renderTicketsTable(rows){
@@ -2297,6 +2454,7 @@
     window.afficherDetailForfait = function(forfaitId){
       const forfaitDef = FORFAITS.find(f=>f.id===forfaitId);
       const all = (window.__allTicketRows || []).filter(r=>r.forfaitId===forfaitId);
+      const nPhys = (window.__physCounts || {})[forfaitId] || 0;
       all.sort((a,b)=>b.created-a.created);
       const fmt = (ms)=> ms ? new Date(ms).toLocaleString('fr-FR', {dateStyle:'short', timeStyle:'short'}) : '—';
       const lignes = all.map(r=>`
@@ -2316,6 +2474,7 @@
         <div style="text-align:center;font-weight:700;font-size:15px;margin-bottom:10px;">
           Détail — ${forfaitDef ? forfaitDef.label : forfaitId} (${all.length} ticket${all.length>1?'s':''})
         </div>
+        ${nPhys ? `<div style="font-size:11px;color:#5A6B8C;text-align:center;margin-bottom:8px;">+ ${nPhys.toLocaleString('fr-FR')} ticket(s) physique(s) en réserve, non listés ici</div>` : ''}
         ${lignes}
       `;
       ouvrirEcran('invoice');
@@ -3181,6 +3340,7 @@ window.__agentsAdminInit = function(){
   async function reconcile(){
     if(reconciling){ again = true; return; }
     reconciling = true;
+    let confirmedNow = 0;
     try{
       do{
         again = false;
@@ -3206,8 +3366,10 @@ window.__agentsAdminInit = function(){
           await updateDoc(doc(db, 'tickets', stockDoc.id), { statut: 'vendu', vendAt: serverTimestamp(), vendPhone: '', vendAgent: s.agentNom || '', vendAgentCode: s.agentCode || '' });
           await updateDoc(doc(db, 'agent_sales', s.id), { statut: 'confirmee', forfaitId: f.id, forfaitLabel: f.label, montant: f.prix, ticketDocId: stockDoc.id, resolvedAt: serverTimestamp(), motif: '' });
           claimed.add(code);
+          confirmedNow++;
         }
       } while(again);
+      if(confirmedNow && window.refreshPhysCounts) window.refreshPhysCounts();
     }catch(e){
       console.error(e);
       showErr('Vérification des ventes des agents : ' + e.message);
