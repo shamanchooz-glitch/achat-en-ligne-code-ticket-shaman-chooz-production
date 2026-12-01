@@ -687,6 +687,15 @@
       <div id="page-dashboard" class="admin-page" style="display:none;">
         <a href="#admin" class="page-back">← Retour</a>
         <div class="card">
+          <h2>🔎 Rechercher un ticket</h2>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="dashTkInput" placeholder="Code du ticket (recherche automatique)" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:0;padding:12px;border-radius:8px;border:1px solid var(--line);font-size:16px;font-family:'IBM Plex Mono',monospace;">
+            <button class="btn-primary" id="dashTkBtn" type="button">Chercher</button>
+          </div>
+          <div style="text-align:right;margin-top:4px;"><button type="button" id="dashTkClear" style="border:none;background:none;color:#5A6B8C;font-size:12px;cursor:pointer;">Effacer</button></div>
+          <div id="dashTkResult"></div>
+        </div>
+        <div class="card">
           <h2>📊 Tableau de bord</h2>
           <p style="font-size:12px;color:#5A6B8C;margin:0 0 14px;">Vue d'ensemble de vos ventes, calculée en direct à partir de vos codes tickets.</p>
 
@@ -2331,47 +2340,51 @@
       return html;
     }
 
-    const tkInput = document.getElementById('tkSearchInput');
-    const tkResult = document.getElementById('tkSearchResult');
-    let tkSeq = 0, tkLast = '', tkTimer = null;
-    async function tkSearch(raw){
-      const code = String(raw || '').trim();
-      const mine = ++tkSeq;
-      if(!code){ tkLast = ''; tkResult.innerHTML = ''; return; }
-      tkLast = code;
-      tkResult.innerHTML = '<div class="empty">Recherche en cours…</div>';
-      try{
-        const vals = [code];
-        if(/^\d+$/.test(code)) vals.push(Number(code));
-        const [ts, os, ss] = await Promise.all([
-          getDocs(query(collection(db,"tickets"), where("code","in",vals))),
-          getDocs(query(collection(db,"orders"), where("ticketCode","in",vals))),
-          getDocs(query(collection(db,"agent_sales"), where("ticketCode","in",vals)))
-        ]);
-        if(mine !== tkSeq) return; // une recherche plus récente a pris la place
-        tkResult.innerHTML = tkBuildResult(code, ts.docs.map(d=>d.data()), os.docs.map(d=>d.data()), ss.docs.map(d=>d.data()), Date.now());
-      }catch(e){
-        console.error(e);
-        if(mine !== tkSeq) return;
-        tkResult.innerHTML = `<div style="border:1px solid;border-radius:12px;padding:14px;margin-top:12px;${TK_COULEURS.rouge}font-size:13px;">La recherche a échoué : ${tkEsc(e.message)}</div>`;
+    // Une boîte de recherche = un champ, un bouton, un bouton « Effacer » et une zone de résultat (ids : <prefixe>Input, Btn, Clear, Result)
+    function tkAttach(prefix, focusHash){
+      const input = document.getElementById(prefix + 'Input');
+      const result = document.getElementById(prefix + 'Result');
+      if(!input || !result) return;
+      let seq = 0, last = '', timer = null;
+      async function run(raw){
+        const code = String(raw || '').trim();
+        const mine = ++seq;
+        if(!code){ last = ''; result.innerHTML = ''; return; }
+        last = code;
+        result.innerHTML = '<div class="empty">Recherche en cours…</div>';
+        try{
+          const vals = [code];
+          if(/^\d+$/.test(code)) vals.push(Number(code));
+          const [ts, os, ss] = await Promise.all([
+            getDocs(query(collection(db,"tickets"), where("code","in",vals))),
+            getDocs(query(collection(db,"orders"), where("ticketCode","in",vals))),
+            getDocs(query(collection(db,"agent_sales"), where("ticketCode","in",vals)))
+          ]);
+          if(mine !== seq) return; // une recherche plus récente a pris la place
+          result.innerHTML = tkBuildResult(code, ts.docs.map(d=>d.data()), os.docs.map(d=>d.data()), ss.docs.map(d=>d.data()), Date.now());
+        }catch(e){
+          console.error(e);
+          if(mine !== seq) return;
+          result.innerHTML = `<div style="border:1px solid;border-radius:12px;padding:14px;margin-top:12px;${TK_COULEURS.rouge}font-size:13px;">La recherche a échoué : ${tkEsc(e.message)}</div>`;
+        }
       }
-    }
-    if(tkInput){
       // Recherche automatique dès que la saisie s'arrête (et tout de suite avec la touche Entrée)
-      tkInput.addEventListener('input', ()=>{
-        clearTimeout(tkTimer);
-        const v = tkInput.value.trim();
-        if(!v){ tkSeq++; tkLast = ''; tkResult.innerHTML = ''; return; }
+      input.addEventListener('input', ()=>{
+        clearTimeout(timer);
+        const v = input.value.trim();
+        if(!v){ seq++; last = ''; result.innerHTML = ''; return; }
         if(v.length < 3) return;
-        tkTimer = setTimeout(()=>{ if(v !== tkLast) tkSearch(v); }, 450);
+        timer = setTimeout(()=>{ if(v !== last) run(v); }, 450);
       });
-      tkInput.addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); clearTimeout(tkTimer); tkSearch(tkInput.value); } });
-      const tkBtn = document.getElementById('tkSearchBtn');
-      if(tkBtn) tkBtn.addEventListener('click', ()=>{ clearTimeout(tkTimer); tkSearch(tkInput.value); });
-      const tkClear = document.getElementById('tkSearchClear');
-      if(tkClear) tkClear.addEventListener('click', ()=>{ tkInput.value = ''; tkSeq++; tkLast = ''; tkResult.innerHTML = ''; tkInput.focus(); });
-      window.addEventListener('hashchange', ()=>{ if(location.hash === '#admin-recherche') setTimeout(()=>tkInput.focus(), 60); });
+      input.addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); clearTimeout(timer); run(input.value); } });
+      const btn = document.getElementById(prefix + 'Btn');
+      if(btn) btn.addEventListener('click', ()=>{ clearTimeout(timer); run(input.value); });
+      const clr = document.getElementById(prefix + 'Clear');
+      if(clr) clr.addEventListener('click', ()=>{ input.value = ''; seq++; last = ''; result.innerHTML = ''; input.focus(); });
+      if(focusHash) window.addEventListener('hashchange', ()=>{ if(location.hash === focusHash) setTimeout(()=>input.focus(), 60); });
     }
+    tkAttach('tkSearch', '#admin-recherche');   // page « Rechercher un ticket »
+    tkAttach('dashTk', null);                   // boîte de recherche du tableau de bord
 
     // Tickets physiques : on ne charge pas leur détail (plusieurs milliers) ; on ne fait que les compter.
     window.__physCounts = {};
