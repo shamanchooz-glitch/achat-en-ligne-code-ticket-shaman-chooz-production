@@ -770,8 +770,12 @@
       <div id="page-import" class="admin-page" style="display:none;">
         <a href="#admin" class="page-back">← Retour</a>
         <div class="card">
-          <h2>Importer tout le stock physique (CSV Mikhmon)</h2>
-          <p style="font-size:12px;color:#5A6B8C;margin:0 0 8px;">Dans Mikhmon, appuyez sur « CSV » (page Utilisateurs) puis choisissez ce fichier ici. Tous les forfaits sont lus d'un coup et ajoutés au stock <b>physique</b>. Les codes déjà présents dans l'application (stock en ligne, vendus…) ne sont jamais modifiés. Vous pouvez relancer l'import sans risque de doublons.</p>
+          <h2>Synchroniser avec Mikhmon (CSV)</h2>
+          <p style="font-size:12px;color:#5A6B8C;margin:0 0 8px;">L'application ne voit pas directement le routeur : elle connaît l'état des tickets grâce au CSV. Dans Mikhmon, appuyez sur « CSV » (page Utilisateurs) puis choisissez ce fichier ici. Les tickets <b>déjà utilisés</b> dans Mikhmon sont bloqués (ils ne peuvent plus être vendus, ni en ligne ni par un agent) et la recherche les indique « en cours d'utilisation » ou « déjà utilisé ». Faites-le régulièrement : plus il est récent, plus les statuts sont exacts.</p>
+          <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#1B2A4A;margin:0 0 8px;cursor:pointer;">
+            <input type="checkbox" id="mkFull" style="margin-top:2px;">
+            <span>J'ai créé de nouveaux tickets dans Mikhmon : les ajouter aussi au stock physique <span style="color:#5A6B8C;">(vérification complète, plus longue)</span></span>
+          </label>
           <div class="import-row">
             <label class="btn-primary" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
               📁 Choisir le CSV Mikhmon
@@ -780,7 +784,7 @@
           </div>
           <div id="mkPreview" style="font-size:13px;color:#1B2A4A;margin-top:8px;line-height:1.5;"></div>
           <div class="import-row">
-            <button class="btn-primary" id="mkGo" disabled>Importer en stock physique</button>
+            <button class="btn-primary" id="mkGo" disabled>Synchroniser</button>
             <span id="mkMsg" style="font-size:12px;color:#0A6B4A;"></span>
           </div>
         </div>
@@ -2139,11 +2143,13 @@
         if(!pass || pass !== user){ rep.userDifferent++; continue; }
         if(seen.has(user)){ rep.doublons++; continue; }
         seen.add(user);
-        // Mikhmon remplace le commentaire par la date d'expiration quand le ticket a déjà servi
-        const utilise = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(comment);
+        // Mikhmon remplace le commentaire par la date de fin de validité quand le ticket a déjà servi
+        const dm = comment.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+        const utilise = !!dm;
+        const expireMs = dm ? new Date(+dm[1], +dm[2]-1, +dm[3], +dm[4], +dm[5], +dm[6]).getTime() : null;
         if(utilise) rep.utilises++;
         rep.parForfait[forfaitId] = (rep.parForfait[forfaitId] || 0) + 1;
-        rep.items.push({ code:user, forfaitId, utilise });
+        rep.items.push({ code:user, forfaitId, utilise, expireMs });
       }
       return rep;
     }
@@ -2167,13 +2173,13 @@
           }
           mkPlan = rep;
           const lignes = FORFAITS.filter(f=>rep.parForfait[f.id]).map(f=>`${f.label} : <b>${rep.parForfait[f.id].toLocaleString('fr-FR')}</b>`);
-          const ignores = [];
-          if(rep.utilises) ignores.push(`${rep.utilises} déjà utilisé(s) (importés comme « utilisés », jamais attribués à un agent)`);
+          const notes = [];
+          if(rep.utilises) notes.push(`<b>${rep.utilises}</b> ticket(s) déjà utilisé(s) dans Mikhmon : ils seront bloqués (plus vendables)`);
           const inc = Object.keys(rep.inconnus);
-          if(inc.length) ignores.push(`${inc.reduce((n,k)=>n+rep.inconnus[k],0)} ticket(s) d'un forfait inconnu de l'application (${inc.join(', ')}) : non importés`);
-          if(rep.userDifferent) ignores.push(`${rep.userDifferent} ticket(s) à identifiant ≠ mot de passe : non importés`);
-          mkPreview.innerHTML = `<b>${rep.items.length.toLocaleString('fr-FR')}</b> tickets à importer :<br>${lignes.join('<br>')}` +
-            (ignores.length ? `<br><span style="color:#5A6B8C;">${ignores.join('<br>')}</span>` : '');
+          if(inc.length) notes.push(`${inc.reduce((n,k)=>n+rep.inconnus[k],0)} ticket(s) d'un forfait inconnu de l'application (${inc.join(', ')}) : ignorés`);
+          if(rep.userDifferent) notes.push(`${rep.userDifferent} ticket(s) à identifiant ≠ mot de passe : ignorés`);
+          mkPreview.innerHTML = `<b>${rep.items.length.toLocaleString('fr-FR')}</b> tickets lus dans le fichier :<br>${lignes.join('<br>')}` +
+            (notes.length ? `<br><span style="color:#5A6B8C;">${notes.join('<br>')}</span>` : '');
           mkGo.disabled = false;
         }catch(err){
           console.error(err);
@@ -2184,33 +2190,59 @@
         if(!mkPlan) return;
         mkGo.disabled = true;
         try{
-          // 1) Quels codes sont déjà dans l'application ? (requêtes par paquets de 30 : très peu de lectures)
-          const codes = mkPlan.items.map(x=>x.code);
+          const full = !!(document.getElementById('mkFull') && document.getElementById('mkFull').checked);
+          // Mode rapide : on ne consulte que les tickets utilisés (peu de lectures). Mode complet : tous les codes (pour ajouter les nouveaux).
+          const cibles = full ? mkPlan.items : mkPlan.items.filter(x=>x.utilise);
           const chunks = [];
-          for(let k=0; k<codes.length; k+=30) chunks.push(codes.slice(k,k+30));
-          const present = new Set();
+          for(let k=0; k<cibles.length; k+=30) chunks.push(cibles.slice(k,k+30).map(x=>x.code));
+          const existants = new Map();   // code -> documents déjà dans l'application
           for(let k=0; k<chunks.length; k+=8){
             await Promise.all(chunks.slice(k,k+8).map(async ch=>{
-              (await getDocs(query(collection(db,"tickets"), where("code","in",ch)))).forEach(d=> present.add(String(d.data().code)));
+              (await getDocs(query(collection(db,"tickets"), where("code","in",ch)))).forEach(d=>{
+                const t = Object.assign({ id:d.id }, d.data());
+                const c = String(t.code);
+                if(!existants.has(c)) existants.set(c, []);
+                existants.get(c).push(t);
+              });
             }));
-            mkMsg.textContent = `Vérification des codes déjà présents… ${Math.min(k+8,chunks.length)}/${chunks.length}`;
+            mkMsg.textContent = `Vérification… ${Math.min(k+8,chunks.length)}/${chunks.length}`;
           }
-          const aAjouter = mkPlan.items.filter(x=>!present.has(x.code));
-          // 2) Écriture par lots de 400
-          let faits = 0, utilises = 0;
-          for(let k=0; k<aAjouter.length; k+=400){
-            const batch = writeBatch(db);
-            aAjouter.slice(k,k+400).forEach(x=>{
-              const data = { code:x.code, forfaitId:x.forfaitId, statut: x.utilise ? 'utilise' : 'physique', origine:'physique', source:'mikhmon-csv', createdAt: serverTimestamp() };
-              if(x.utilise){ data.importUtilise = true; utilises++; }
-              batch.set(doc(collection(db,"tickets")), data);
+          const ops = [];
+          let bloques = 0, completes = 0, absents = 0;
+          // 1) Tickets déjà dans l'application mais utilisés dans Mikhmon : ils ne doivent plus être vendus
+          mkPlan.items.filter(x=>x.utilise).forEach(x=>{
+            const deja = existants.get(x.code);
+            if(!deja){ absents++; return; }
+            deja.forEach(t=>{
+              if(t.statut === 'stock' || t.statut === 'physique'){
+                ops.push({ ref: doc(db,"tickets",t.id), data:{ statut:'utilise', utiliseMikhmon:true, etaitPhysique: t.statut === 'physique', expireMs: x.expireMs || null, usedDetectedAt: serverTimestamp() } });
+                bloques++;
+              } else if(t.statut === 'utilise' && (t.utiliseMikhmon || t.importUtilise) && x.expireMs && t.expireMs !== x.expireMs){
+                ops.push({ ref: doc(db,"tickets",t.id), data:{ utiliseMikhmon:true, expireMs: x.expireMs } });
+                completes++;
+              }
             });
+          });
+          // 2) Mode complet : nouveaux tickets absents de l'application
+          const aAjouter = full ? mkPlan.items.filter(x=>!existants.has(x.code)) : [];
+          aAjouter.forEach(x=>{
+            const data = { code:x.code, forfaitId:x.forfaitId, statut: x.utilise ? 'utilise' : 'physique', origine:'physique', source:'mikhmon-csv', createdAt: serverTimestamp() };
+            if(x.utilise){ data.utiliseMikhmon = true; data.importUtilise = true; data.expireMs = x.expireMs || null; data.usedDetectedAt = serverTimestamp(); }
+            ops.push({ ref: doc(collection(db,"tickets")), data, nouveau:true });
+          });
+          // 3) Écriture par lots de 400
+          for(let k=0; k<ops.length; k+=400){
+            const batch = writeBatch(db);
+            ops.slice(k,k+400).forEach(o=>{ if(o.nouveau) batch.set(o.ref, o.data); else batch.update(o.ref, o.data); });
             await batch.commit();
-            faits = Math.min(k+400, aAjouter.length);
-            mkMsg.textContent = `Ajout en cours… ${faits.toLocaleString('fr-FR')} / ${aAjouter.length.toLocaleString('fr-FR')}`;
+            mkMsg.textContent = `Écriture… ${Math.min(k+400, ops.length).toLocaleString('fr-FR')} / ${ops.length.toLocaleString('fr-FR')}`;
           }
-          const dejaLa = mkPlan.items.length - aAjouter.length;
-          mkMsg.textContent = `${aAjouter.length.toLocaleString('fr-FR')} ticket(s) ajouté(s) au stock physique` + (utilises ? ` (dont ${utilises} déjà utilisé(s))` : '') + (dejaLa ? ` · ${dejaLa.toLocaleString('fr-FR')} déjà présent(s), non modifiés` : '') + '.';
+          const parts = [];
+          if(bloques) parts.push(`${bloques.toLocaleString('fr-FR')} ticket(s) bloqué(s) : déjà utilisés dans Mikhmon`);
+          if(completes) parts.push(`${completes} mis à jour (date de fin)`);
+          if(aAjouter.length) parts.push(`${aAjouter.length.toLocaleString('fr-FR')} nouveau(x) ticket(s) ajouté(s)`);
+          if(!full && absents) parts.push(`${absents} ticket(s) utilisé(s) absent(s) de l'application (cochez la vérification complète pour les ajouter)`);
+          mkMsg.textContent = parts.length ? parts.join(' · ') + '.' : "Rien à changer : l'application est déjà à jour.";
           mkPlan = null;
           mkPreview.textContent = '';
           mkFileInput.value = '';
@@ -2218,7 +2250,7 @@
         }catch(err){
           console.error(err);
           mkMsg.textContent = '';
-          showAdminError("Échec de l'import du CSV : " + err.message + " — vous pouvez relancer l'import : les codes déjà ajoutés seront ignorés.");
+          showAdminError("Échec de la synchronisation : " + err.message + " — vous pouvez relancer : ce qui est déjà à jour sera ignoré.");
           mkGo.disabled = false;
         }
       });
@@ -2253,10 +2285,10 @@
 
         if(t.statut === 'stock'){
           titre = '✅ Existe : en stock en ligne'; couleur = 'vert';
-          detail = "Disponible pour la vente en ligne. Il n'a jamais été vendu.";
+          detail = "Disponible pour la vente en ligne. Il n'a jamais été vendu.<br><span style=\"font-size:12px;color:#5A6B8C;\">Statut d'après le dernier import du CSV Mikhmon : synchronisez le CSV pour le mettre à jour.</span>";
         } else if(t.statut === 'physique'){
           titre = '✅ Existe : en stock physique'; couleur = 'bleu';
-          detail = "Disponible pour la vente par un agent. Il n'a pas encore été vendu.";
+          detail = "Disponible pour la vente par un agent. Il n'a pas encore été vendu.<br><span style=\"font-size:12px;color:#5A6B8C;\">Statut d'après le dernier import du CSV Mikhmon : synchronisez le CSV pour le mettre à jour.</span>";
         } else if(t.statut === 'vendu'){
           corbeille = true;
           const fin = (vendAt && f) ? vendAt + f.dureeMs : null;
@@ -2266,10 +2298,18 @@
           detail = enCours ? `Valable jusqu'au ${tkFmt(fin)}.` : "La durée du forfait est écoulée : il passera automatiquement en « utilisé ».";
         } else if(t.statut === 'utilise'){
           corbeille = true;
-          titre = '⚪ Déjà utilisé'; couleur = 'gris';
-          detail = t.importUtilise
-            ? "Ce ticket avait déjà servi (déjà activé dans Mikhmon) au moment de l'import du CSV."
-            : (t.usedAtAuto ? "Marqué « utilisé » automatiquement à la fin de la durée du forfait." : "Marqué comme utilisé.");
+          const mk = t.utiliseMikhmon || t.importUtilise;
+          const exp = (typeof t.expireMs === 'number') ? t.expireMs : null;
+          if(mk && exp && now < exp){
+            titre = "🟠 Déjà vendu : en cours d'utilisation"; couleur = 'ambre';
+            detail = `Ce ticket a déjà servi à connecter un client (relevé dans Mikhmon). Il ne peut plus être vendu.<br>Valable jusqu'au ${tkFmt(exp)}.`;
+          } else if(mk){
+            titre = '⚪ Déjà utilisé'; couleur = 'gris';
+            detail = exp ? `Ce ticket a déjà servi (relevé dans Mikhmon) : sa durée s'est terminée le ${tkFmt(exp)}. Il ne peut plus être vendu.` : "Ce ticket a déjà servi (relevé dans Mikhmon). Il ne peut plus être vendu.";
+          } else {
+            titre = '⚪ Déjà utilisé'; couleur = 'gris';
+            detail = t.usedAtAuto ? "Marqué « utilisé » automatiquement à la fin de la durée du forfait." : "Marqué comme utilisé.";
+          }
         } else {
           titre = 'Statut : ' + tkEsc(t.statut); couleur = 'gris';
         }
@@ -2277,6 +2317,9 @@
         lignes.push(tkLigne('Forfait', f ? `${tkEsc(f.label)} · ${f.prix.toLocaleString('fr-FR')} F` : tkEsc(t.forfaitId || '—')));
         lignes.push(tkLigne('Type de ticket', physique ? 'Physique' : 'En ligne'));
 
+        if(t.statut === 'utilise' && (t.utiliseMikhmon || t.importUtilise) && !(vendAt || t.vendAgent || t.vendPhone)){
+          lignes.push(tkLigne('Vente', "non enregistrée dans l'application"));
+        }
         if(t.statut === 'vendu' || t.statut === 'utilise'){
           if(vendAt || t.vendAgent || t.vendPhone){
             if(t.vendAgent){
@@ -2292,8 +2335,10 @@
           if(usedAt) lignes.push(tkLigne('Utilisé le', tkFmt(usedAt)));
         }
         if(created) lignes.push(tkLigne(t.source === 'mikhmon-csv' ? 'Importé depuis Mikhmon le' : 'Ajouté le', tkFmt(created)));
+        const detecte = tkMs(t.usedDetectedAt);
+        if(detecte) lignes.push(tkLigne('Utilisation relevée le', tkFmt(detecte)));
         if(corbeille){
-          const base = (physique && vendAt) ? vendAt : created;
+          const base = (physique && vendAt) ? vendAt : (tkMs(t.usedDetectedAt) || created);
           lignes.push(tkLigne('Corbeille', '🗑️ Oui : visible dans la page Corbeille' + (base ? `<br><span style="font-weight:500;color:#5A6B8C;">Suppression automatique vers le ${tkFmt(base + THIRTY)}</span>` : '')));
         }
         cartes.push(`<div style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px;background:#fff;">
@@ -2427,7 +2472,7 @@
         if(parForfait[t.forfaitId]) parForfait[t.forfaitId][t.statut] = (parForfait[t.forfaitId][t.statut]||0) + 1;
 
         const created = t.createdAt?.toMillis ? t.createdAt.toMillis() : now;
-        const baseClean = (t.origine==='physique' && t.vendAt?.toMillis) ? t.vendAt.toMillis() : created;
+        const baseClean = (t.origine==='physique' && t.vendAt?.toMillis) ? t.vendAt.toMillis() : (t.usedDetectedAt?.toMillis ? t.usedDetectedAt.toMillis() : created);
         if((t.statut==='vendu' || t.statut==='utilise') && (now-baseClean) > THIRTY_DAYS){
           if(!replay) deleteDoc(doc(db,"tickets",d.id));
           return;
@@ -3560,7 +3605,9 @@ window.__agentsAdminInit = function(){
           if(claimed.has(code)){ await mark('anomalie', 'Doublon : ce ticket est déjà attribué à une autre vente.'); continue; }
           const snap = await getDocs(query(collection(db, 'tickets'), where('code', '==', code)));
           if(snap.empty){ await mark('anomalie', 'Code introuvable dans votre stock (code erroné, stock physique pas encore importé, ou ticket déjà supprimé). Choisissez le forfait pour confirmer.'); continue; }
-          const stockDoc = snap.docs.find(d => d.data().statut === 'physique') || snap.docs.find(d => d.data().statut === 'stock');
+          // Un ticket physique que Mikhmon a vu utilisé (client connecté) peut quand même être déclaré par l'agent qui l'a vendu
+          const stockDoc = snap.docs.find(d => d.data().statut === 'physique') || snap.docs.find(d => d.data().statut === 'stock')
+            || snap.docs.find(d => { const x = d.data(); return x.statut === 'utilise' && x.utiliseMikhmon && x.etaitPhysique && !x.vendAt && !x.vendAgent; });
           if(!stockDoc){
             const t = snap.docs[0].data();
             await mark('anomalie', 'Ce ticket est déjà ' + (t.statut === 'utilise' ? 'utilisé' : 'vendu') + ' (peut-être acheté en ligne) : il n\'a pas été attribué à cet agent. Choisissez le forfait pour confirmer quand même.');
@@ -3569,7 +3616,7 @@ window.__agentsAdminInit = function(){
           const t = stockDoc.data();
           const f = FORFAITS.find(x => x.id === t.forfaitId);
           if(!f){ await mark('anomalie', 'Forfait du ticket inconnu.'); continue; }
-          await updateDoc(doc(db, 'tickets', stockDoc.id), { statut: 'vendu', vendAt: serverTimestamp(), vendPhone: '', vendAgent: s.agentNom || '', vendAgentCode: s.agentCode || '' });
+          await updateDoc(doc(db, 'tickets', stockDoc.id), { statut: t.statut === 'utilise' ? 'utilise' : 'vendu', vendAt: serverTimestamp(), vendPhone: '', vendAgent: s.agentNom || '', vendAgentCode: s.agentCode || '' });
           await updateDoc(doc(db, 'agent_sales', s.id), { statut: 'confirmee', forfaitId: f.id, forfaitLabel: f.label, montant: f.prix, ticketDocId: stockDoc.id, resolvedAt: serverTimestamp(), motif: '' });
           claimed.add(code);
           confirmedNow++;
