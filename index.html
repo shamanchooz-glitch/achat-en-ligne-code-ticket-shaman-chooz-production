@@ -1947,7 +1947,7 @@
     if(adminBooted) return;
     adminBooted = true;
 
-    const { collection, addDoc, doc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, orderBy, serverTimestamp, writeBatch, limit, getCountFromServer } = window.__fb;
+    const { collection, addDoc, doc, updateDoc, deleteDoc, getDoc, getDocs, onSnapshot, query, where, orderBy, serverTimestamp, writeBatch, limit, getCountFromServer } = window.__fb;
     const db = window.__db;
 
     function showAdminError(msg){
@@ -2035,13 +2035,23 @@
 
     async function validateOrder(orderId, order){
       try{
-        const q = query(collection(db,"tickets"), where("forfaitId","==",order.forfaitId), where("statut","==","stock"), limit(1));
+        const q = query(collection(db,"tickets"), where("forfaitId","==",order.forfaitId), where("statut","==","stock"), limit(10));
         const snap = await getDocs(q);
         if(snap.empty){
           alert("Aucun code disponible pour ce forfait. Importez du stock avant de valider.");
           return;
         }
-        const ticketDoc = snap.docs[0];
+        // Sécurité : si le routeur a signalé qu'un code a déjà servi, on le bloque et on prend le suivant
+        let ticketDoc = null, bloques = 0;
+        for(const cand of snap.docs){
+          const sig = await getDoc(doc(db,"mk_usage",String(cand.data().code)));
+          if(sig.exists()){ await appliquerUsage(String(cand.data().code), sig.data().fin); bloques++; continue; }
+          ticketDoc = cand; break;
+        }
+        if(!ticketDoc){
+          alert(bloques + " code(s) en stock avaient déjà été utilisés dans Mikhmon : ils viennent d'être bloqués. Appuyez de nouveau sur Valider.");
+          return;
+        }
         await updateDoc(doc(db,"tickets",ticketDoc.id), {
           statut:"vendu",
           vendPhone: order.phone,
@@ -2440,6 +2450,48 @@
     tkAttach('tkSearch', '#admin-recherche');   // page « Rechercher un ticket »
     tkAttach('dashTk', null);                   // boîte de recherche du tableau de bord
     tkAttach('trashTk', null);                  // boîte de recherche de la corbeille
+
+    // --- Tickets utilisés signalés automatiquement par le routeur MikroTik (collection mk_usage) ---
+    const mkParseFin = str => {
+      const m = String(str || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+      return m ? new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]).getTime() : null;
+    };
+    // Bloque les exemplaires « stock » / « physique » du code ; renvoie le nombre de tickets modifiés
+    async function appliquerUsage(code, fin){
+      const expireMs = mkParseFin(fin);
+      const vals = [code];
+      if(/^\d+$/.test(code)) vals.push(Number(code));
+      const snap = await getDocs(query(collection(db,"tickets"), where("code","in",vals)));
+      let n = 0;
+      for(const d of snap.docs){
+        const t = d.data();
+        if(t.statut === 'stock' || t.statut === 'physique'){
+          await updateDoc(doc(db,"tickets",d.id), { statut:'utilise', utiliseMikhmon:true, etaitPhysique: t.statut === 'physique', expireMs: expireMs || null, usedDetectedAt: serverTimestamp() });
+          n++;
+        } else if(t.statut === 'utilise' && (t.utiliseMikhmon || t.importUtilise) && expireMs && t.expireMs !== expireMs){
+          await updateDoc(doc(db,"tickets",d.id), { utiliseMikhmon:true, expireMs });
+        }
+      }
+      return n;
+    }
+    const mkUsageBusy = new Set();
+    let mkUsageTimer = null;
+    onSnapshot(collection(db,"mk_usage"), snap=>{
+      snap.docs.forEach(async d=>{
+        if(mkUsageBusy.has(d.id)) return;
+        mkUsageBusy.add(d.id);
+        try{
+          const e = d.data();
+          const n = await appliquerUsage(String(e.code || d.id), e.fin);
+          await deleteDoc(doc(db,"mk_usage",d.id));          // signal traité
+          if(n){ clearTimeout(mkUsageTimer); mkUsageTimer = setTimeout(()=>{ if(window.refreshPhysCounts) window.refreshPhysCounts(); }, 1500); }
+        }catch(err){
+          console.error('mk_usage', err);
+        }finally{
+          mkUsageBusy.delete(d.id);
+        }
+      });
+    }, err => console.warn('mk_usage indisponible (règles Firestore à mettre à jour ?)', err.message));
 
     // Tickets physiques : on ne charge pas leur détail (plusieurs milliers) ; on ne fait que les compter.
     window.__physCounts = {};
