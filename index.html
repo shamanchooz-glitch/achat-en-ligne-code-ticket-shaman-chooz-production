@@ -316,6 +316,12 @@
   table{width:100%;border-collapse:collapse;font-size:13px;}
   th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);}
   td{padding:8px;border-bottom:1px solid var(--line);font-family:'IBM Plex Mono',monospace;}
+  /* Tableaux : on glisse à gauche/droite pour voir toutes les colonnes (la page, elle, défile toujours vers le haut/bas) */
+  .tbl-scroll{display:block;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain;border-radius:8px;padding-bottom:4px;}
+  .tbl-scroll>table{width:100%;min-width:600px;}
+  .tbl-scroll>table.tbl-wide{min-width:760px;}
+  .tbl-scroll th,.tbl-scroll td{white-space:nowrap;}
+  .tbl-hint{font-size:11px;color:var(--muted);margin:0 0 6px;}
   .badge{font-size:10px;padding:3px 8px;border-radius:10px;font-family:'Inter',sans-serif;font-weight:600;}
   .badge.stock{background:var(--info-bg);color:var(--accent2);}
   .badge.physique{background:var(--vio-bg);color:var(--vio-text);}
@@ -1606,10 +1612,13 @@ html[data-kind="frame"] .theme-ground::before{
         <div class="card">
           <h2>Stock par forfait</h2>
           <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Touchez une ligne pour voir le détail complet de chaque code (statut, dates, client).</p>
+          <div class="tbl-hint">↔ Glissez le tableau à gauche / à droite pour voir toutes les colonnes</div>
+          <div class="tbl-scroll">
           <table>
             <thead><tr><th>Forfait</th><th>En stock</th><th>Physiques</th><th>Vendus</th><th>Utilisés</th></tr></thead>
             <tbody id="forfaitStockTable"></tbody>
           </table>
+          </div>
         </div>
       </div>
 
@@ -1675,10 +1684,13 @@ html[data-kind="frame"] .theme-ground::before{
           <h2>Stock de tickets</h2>
           <p style="font-size:12px;color:var(--muted);margin:0 0 8px;">Les tickets physiques en réserve sont comptés dans les totaux mais ne sont pas listés ici (pour garder l'application rapide). Ils sont vérifiés automatiquement quand un agent déclare une vente.</p>
           <input type="text" id="stockSearch" placeholder="🔎 Rechercher un code, un forfait, un client..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);font-size:13px;margin-bottom:10px;">
-          <table>
+          <div class="tbl-hint">↔ Glissez le tableau à gauche / à droite pour voir toutes les colonnes</div>
+          <div class="tbl-scroll">
+          <table class="tbl-wide">
             <thead><tr><th>Code</th><th>Forfait</th><th>Statut</th><th>Ajouté</th><th></th></tr></thead>
             <tbody id="ticketsTable"></tbody>
           </table>
+          </div>
         </div>
       </div>
 
@@ -1688,10 +1700,13 @@ html[data-kind="frame"] .theme-ground::before{
           <h2>Historique des achats & factures</h2>
           <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Chaque ligne = un achat, du paiement jusqu'à la connexion. Imprimez une facture détaillée pour n'importe lequel.</p>
           <input type="text" id="historySearch" placeholder="🔎 Rechercher un numéro, un forfait..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);font-size:13px;margin-bottom:10px;">
-          <table>
+          <div class="tbl-hint">↔ Glissez le tableau à gauche / à droite pour voir toutes les colonnes</div>
+          <div class="tbl-scroll">
+          <table class="tbl-wide">
             <thead><tr><th>Client</th><th>Forfait</th><th>Statut</th><th>Heures</th><th></th></tr></thead>
             <tbody id="historyTable"></tbody>
           </table>
+          </div>
         </div>
       </div>
 
@@ -2872,7 +2887,7 @@ html[data-kind="frame"] .theme-ground::before{
         row.className = 'order-row';
         row.innerHTML = `
           <div class="order-info">
-            <b>${o.phone}</b> — ${o.forfaitLabel} (${o.montant} FCFA)
+            <b>${window.SHAMAN_AGENT.esc(o.phone)}</b> — ${window.SHAMAN_AGENT.esc(o.forfaitLabel)} (${window.SHAMAN_AGENT.esc(o.montant)} FCFA)
             ${o.agentNom ? `<div class="meta" style="color:var(--ok-text);font-weight:600;">🤝 Agent : ${window.SHAMAN_AGENT.esc(o.agentNom)} (${window.SHAMAN_AGENT.esc(o.agentCode || '')})</div>` : ''}
             <div class="meta">Reçu le ${heure} · Vérifiez ce paiement dans votre appli Wave avant de valider.</div>
           </div>
@@ -2882,7 +2897,8 @@ html[data-kind="frame"] .theme-ground::before{
           </div>`;
         row.querySelector('.btn-valid').onclick = ()=>validateOrder(d.id, o);
         row.querySelector('.btn-refuse').onclick = async ()=>{
-          await updateDoc(doc(db,"orders",d.id), { statut:"refusee" });
+          try{ await updateDoc(doc(db,"orders",d.id), { statut:"refusee" }); }
+          catch(e){ console.error(e); showAdminError("Échec du refus : " + e.message); }
         };
         list.appendChild(row);
       });
@@ -2899,24 +2915,32 @@ html[data-kind="frame"] .theme-ground::before{
         // Sécurité : si le routeur a signalé qu'un code a déjà servi, on le bloque et on prend le suivant
         let ticketDoc = null, bloques = 0;
         for(const cand of snap.docs){
-          const sig = await getDoc(doc(db,"mk_usage",String(cand.data().code)));
-          if(sig.exists()){ await appliquerUsage(String(cand.data().code), sig.data().fin); bloques++; continue; }
+          // Le signal du routeur est un contrôle de sécurité en plus : s'il est illisible
+          // (règles non publiées, routeur absent), il ne doit jamais bloquer la validation.
+          let sig = null;
+          try{ sig = await getDoc(doc(db,"mk_usage",String(cand.data().code))); }
+          catch(e){ console.warn('mk_usage illisible, contrôle ignoré :', e.message); }
+          if(sig && sig.exists()){ await appliquerUsage(String(cand.data().code), sig.data().fin); bloques++; continue; }
           ticketDoc = cand; break;
         }
         if(!ticketDoc){
           alert(bloques + " code(s) en stock avaient déjà été utilisés dans Mikhmon : ils viennent d'être bloqués. Appuyez de nouveau sur Valider.");
           return;
         }
-        await updateDoc(doc(db,"tickets",ticketDoc.id), {
+        // Les deux écritures partent ensemble : soit tout est enregistré, soit rien
+        // (jamais un ticket « vendu » sans commande validée).
+        const vb = writeBatch(db);
+        vb.update(doc(db,"tickets",ticketDoc.id), {
           statut:"vendu",
           vendPhone: order.phone,
           vendAt: serverTimestamp()
         });
-        await updateDoc(doc(db,"orders",orderId), {
+        vb.update(doc(db,"orders",orderId), {
           statut:"validee",
           ticketCode: ticketDoc.data().code,
           validatedAt: serverTimestamp()
         });
+        await vb.commit();
       }catch(e){
         console.error(e);
         showAdminError("Échec de la validation : " + e.message);
@@ -3472,8 +3496,8 @@ html[data-kind="frame"] .theme-ground::before{
       if(!tbody) return;
       tbody.innerHTML = rows.map(r=>`
         <tr>
-          <td>${r.phone||''}</td>
-          <td>${r.forfaitLabel||''}<br><span style="color:var(--muted);">${r.montant||0} FCFA</span></td>
+          <td>${window.SHAMAN_AGENT.esc(r.phone||'')}</td>
+          <td>${window.SHAMAN_AGENT.esc(r.forfaitLabel||'')}<br><span style="color:var(--muted);">${window.SHAMAN_AGENT.esc(r.montant||0)} FCFA</span></td>
           <td><span class="badge ${badgeClass[r.statut]||'stock'}">${statutLabel[r.statut]||r.statut}</span></td>
           <td>Achat : ${fmt(r.created)||'—'}${r.validatedAt ? `<br>Validé : ${fmt(r.validatedAt.toMillis ? r.validatedAt.toMillis() : null)}` : ''}</td>
           <td><button class="row-action" data-id="${r.id}">Facture</button>${r.statut==='validee' && r.ticketCode ? `<button class="wa-row" data-wa="${r.id}" title="Renvoyer le code au client sur WhatsApp">💬 Code</button>` : ''}</td>
