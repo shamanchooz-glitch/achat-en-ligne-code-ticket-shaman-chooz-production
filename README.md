@@ -2,6 +2,18 @@
 
 Application en un seul fichier `index.html` : boutique client + tableau de bord admin, avec connexion automatique au Wi-Fi et fonctionnement hors-ligne.
 
+## 🌍 Mode automatique : le design suit les fêtes du monde
+
+**Nouveau :** l'application change toute seule de design, chaque jour, sans que vous touchiez à rien.
+- **Tous les pays du monde** : fête d'indépendance ou fête nationale de chaque pays, aux **couleurs de son drapeau**, avec le nom du pays dans le message (ex. « 🇸🇳 Fête de l'Indépendance — Sénégal »). Quand plusieurs pays fêtent le même jour, ils tournent toutes les 4 heures.
+- **Fêtes qui bougent, calculées toutes seules chaque année** : Pâques, Ramadan, Korité, Tabaski, Nouvel An lunaire, Diwali, Black Friday, fêtes des mères et des pères.
+- **Fêtes fixes** : Noël, Nouvel An, Saint-Valentin, Journée de la Femme, Fête du Travail, Halloween, Indépendance de la Côte d'Ivoire (priorité maximale), Journée de l'Afrique, Fête de la musique, Francophonie, Octobre rose, journées internationales de l'ONU.
+- Les jours sans fête : design initial (bleu). Minuit passé, le design change **sans recharger la page**.
+- Onglet admin **🎨 Style et design** → carte **🌍 Mode automatique** : voir « Aujourd'hui dans le monde » et les fêtes à venir. Toucher une fête ou une couleur passe en **mode manuel** ; le bouton **🌍 Activer le mode automatique** remet l'automatique.
+- Temps réel : les téléphones écoutent Firestore (`meta/theme`) ; un changement fait par l'admin s'affiche aussitôt chez tous les clients. Le calendrier est intégré à l'application : il marche même sans internet.
+- ⚠️ Korité et Tabaski sont calculés avec le calendrier islamique officiel (Umm al-Qura) : en Côte d'Ivoire la date réelle peut différer d'**un jour** (observation de la lune). Ce jour-là, passez en manuel (🕌 Korité / 🐑 Tabaski) puis revenez en automatique.
+- **Règles Firestore : aucune nouvelle règle** (tout est dans `meta/theme`, déjà prévu dans `firestore.rules`).
+
 ## 🎨 Style et design de l'application (Noël, fêtes, 100 couleurs)
 
 **Ce qui a changé :** toute l'application (boutique des clients, écran de connexion admin, tous les onglets de l'espace admin, fenêtres QR/Wi-Fi) porte maintenant le design de Noël animé du portail : carte verte au cadre doré, guirlande lumineuse qui clignote, boules qui se balancent, bonnet de Père Noël sur la photo, message « Joyeux Noël & Bonne Année », boutons façon sucre d'orge, tableaux à en-tête rouge, neige qui tombe et neige au sol.
@@ -19,7 +31,7 @@ Application en un seul fichier `index.html` : boutique client + tableau de bord 
 3. Sans l'étape 2, le design choisi reste visible seulement sur l'appareil où vous l'avez appliqué (l'appli vous le dit).
 
 **À savoir :**
-- Le design est lu une fois à l'ouverture de l'appli (1 lecture Firestore) et gardé sur le téléphone : il s'affiche aussitôt, même hors connexion. Un téléphone sans accès à Firebase (Wi-Fi SHAMAN sans Walled Garden) garde son dernier design, ou Noël s'il n'en a jamais reçu.
+- Le design est écouté en direct (1 lecture à l'ouverture, puis 1 par changement) et gardé sur le téléphone : il s'affiche aussitôt, même hors connexion. Un téléphone sans accès à Firebase (Wi-Fi SHAMAN sans Walled Garden) garde son dernier design, ou Noël s'il n'en a jamais reçu.
 - Les décors sont dessinés dans le code (aucune image à ajouter) ; le Walled Garden n'a rien de plus à autoriser.
 - Si le téléphone d'un client désactive les animations (économie d'énergie / accessibilité), il voit les décors fixes, sans mouvement.
 - Pour retirer définitivement Noël après les fêtes : onglet Style et design → ↩️ Revenir au design initial.

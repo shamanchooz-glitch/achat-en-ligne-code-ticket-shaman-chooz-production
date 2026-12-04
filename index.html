@@ -580,7 +580,7 @@ html[data-kind="frame"] .theme-ground::before{
 (function(){
   'use strict';
   var LS_KEY = 'shaman_theme_v1';
-  var DEFAULT_CFG = { id:'noel', fx:'auto', anim:true };   // design de départ : Noël
+  var DEFAULT_CFG = { id:'initial', fx:'auto', anim:true, auto:true };   // design de départ : automatique (fêtes du monde)
 
   /* ---------- outils couleur ---------- */
   function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
@@ -822,12 +822,129 @@ html[data-kind="frame"] .theme-ground::before{
     return '<svg viewBox="0 0 '+w+' '+H+'" width="'+w+'" height="'+H+'" preserveAspectRatio="xMinYMin meet" aria-hidden="true"><path d="'+d+'" fill="none" stroke="#14231b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'+bulbs+'</svg>';
   }
 
+
+  /* ---------- CALENDRIER MONDIAL AUTOMATIQUE ----------
+     Pays : CODE + MMJJ + type + couleurs du drapeau (principale, accent, 3e).
+     Types : I indépendance, N fête nationale, C constitution, L libération, R république. */
+  var PAL = {r:'#CE1126',g:'#00964B',b:'#0F47AF',n:'#0B2A6B',l:'#3F9BDB',y:'#FCD116',o:'#F77F00',k:'#17171C',w:'#FFFFFF',m:'#8A1538',s:'#D6336C'};
+  var NTYPE = {I:"Fête de l'Indépendance",N:'Fête nationale',C:'Fête de la Constitution',L:'Fête de la Libération',R:'Fête de la République'};
+  var NAT = ('DZ0705Igwr AO1111Iryk BJ0801Igyr BW0930Ilkw BF0805Irgy BI0701Irgw CV0705Ibry CM0520Ngry CF1201Nbyg TD0811Inyr KM0706Igyb CG0815Igyr CD0630Ibyr CI0807Igow DJ0627Ilgr EG0723Nrky GQ1012Igrb ER0524Ibgr SZ0906Ibyr ET0528Ngyr GA0817Igyb GM0218Irbg GH0306Iryg GN1002Iryg GW0924Iryg KE1212Igrw LS1004Ibgw LR0726Irbw LY1224Irgk MG0626Irgw MW0706Irgk ML0922Igyr MR1128Igyr MU0312Irby MA1118Irgw MZ0625Igyr NA0321Ibrg NE0803Iogw NG1001Igw RW0701Ilyg ST0712Igyr SN0404Igyr SC0629Ibyr SL0427Igbw SO0701Ilw ZA0427Lgyr SS0709Igrb SD0101Irgk TZ1209Igly TG0427Igyr TN0320Irw UG1009Iryk ZM1024Igro ZW0418Igyr '
+   + 'AL1128Irkw AD0908Nbyr AT1026Nrw BY0703Irgw BE0721Nryk BA0301Ibyw BG0303Igrw HR0530Nrbw CY1001Igow CZ1028Nbrw DK0605Crw EE0224Ibkw FI1206Ibw FR0714Nbrw DE1003Nryk GR0325Ibw HU0820Nrgw IS0617Nbrw IE0317Ngow IT0602Rgrw LV1118Imw LI0815Nbr LT0216Igyr LU0623Nrlw MT0921Irw MD0827Ibyr MC1119Nrw ME0521Iry NL0427Nbor MK0908Iry NO0517Nrnw PL1111Irw PT0610Ngry RO1201Nbyr RU0612Nbrw SM0903Nlw RS0215Nrbw SK0901Cbrw SI0625Nbrw ES1012Nry SE0606Nby CH0801Nrw UA0824Iby '
+   + 'AF0819Irgk AM0921Irbo AZ0528Ilrg BH1216Nrw BD0326Igr BT1217Noy BN0223Nryk KH1109Ibrw CN1001Nry GE0526Irw IN0815Igon ID0817Irw IR0211Ngrw IQ1003Irgk JP0223Nrw JO0525Irgk KZ1216Ily KW0225Ngrk KG0831Iry LA1202Nrbw LB1122Irgw MY0831Ibry MV0726Irgw MN0711Nrby MM0104Igyr NP0920Crbw KP0909Nbrw OM1118Nrgw PK0814Igw PS1115Igrk PH0612Ibry QA1218Nmw SA0923Ngw SG0809Nrw KR0815Lrbw LK0204Imyo SY0417Irgk TJ0909Irgw TH1205Nrbw TL0520Iryk TR1029Rrw TM0927Igry AE1202Ngrk UZ0901Ibgw VN0902Nry YE0522Nrwk '
+   + 'AG1101Irby AR0525Nlyw BS0710Ilyk BB1130Iby BZ0921Ibrw BO0806Igry BR0907Igyb CA0701Nrw CL0918Nbrw CO0720Ibyr CR0915Ibrw CU1010Nbrw DM1103Igyr DO0227Ibrw EC0810Nbyr SV0915Ibw GD0207Igyr GT0915Ilw GY0526Igyr HT0518Nbrw HN0915Ibw JM0806Igyk MX0916Igrw NI0915Ibw PA1103Irbw PY0514Irbw PE0728Irw KN0919Igry LC0222Ilyk VC1027Ibyg SR1125Igry TT0831Irkw US0704Ibrw UY0825Ibyw VE0705Ibyr '
+   + 'AU0126Nbrw FJ1010Ilrw KI0712Ibry MH0501Cbow FM1103Ilw NR0131Ibyw NZ0206Nbrw PW1001Ily PG0916Iryk WS0601Irbw SB0707Ibgy TO1104Crw TV1001Ily VU0730Irgy').split(' ');
+  /* Journées internationales : début, fin, nom, emoji, couleurs, animation, priorité */
+  var DAYS = [
+    ['0320','0320','Journée de la Francophonie','🗣️','bry','confetti',50],
+    ['0321','0321','Norouz — Nouvel An persan','🌷','grw','petals',50],
+    ['0422','0422','Journée de la Terre','🌍','gbw','leaves',50],
+    ['0525','0525',"Journée de l'Afrique",'🌍','gyr','confetti',70],
+    ['0605','0605',"Journée mondiale de l'environnement",'🌱','gbw','leaves',50],
+    ['0621','0621','Fête de la musique','🎶','rby','confetti',55],
+    ['0921','0921','Journée internationale de la paix','🕊️','lbw','stars',50],
+    ['1001','1031','Octobre rose','🎀','sw','petals',20],
+    ['1024','1024','Journée des Nations Unies','🇺🇳','lw','stars',50],
+    ['1120','1120',"Journée universelle de l'enfance",'🧒','lyg','balloons',50],
+    ['1210','1210',"Journée des droits de l'homme",'🕊️','lbw','stars',50]
+  ];
+  var DIWALI = {2026:'1108',2027:'1029',2028:'1017',2029:'1105',2030:'1026'};
+  function pad(n){ return ('0'+n).slice(-2); }
+  function mdOf(d){ return pad(d.getMonth()+1) + pad(d.getDate()); }
+  function inR(m,a,b){ return a <= b ? (m >= a && m <= b) : (m >= a || m <= b); }
+  function easter(y){
+    var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+        h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+        t=h+l-7*m+114; return new Date(y, Math.floor(t/31)-1, t%31+1);
+  }
+  function dayDiff(a,b){ return Math.round((new Date(a.getFullYear(),a.getMonth(),a.getDate()) - new Date(b.getFullYear(),b.getMonth(),b.getDate()))/864e5); }
+  function nthDow(y,m,dow,n){   // n-ième jour de semaine du mois (n=-1 : le dernier)
+    if(n > 0){ var f = new Date(y,m,1).getDay(); return 1 + ((dow - f + 7) % 7) + 7*(n-1); }
+    var l = new Date(y,m+1,0); return l.getDate() - ((l.getDay() - dow + 7) % 7);
+  }
+  function calParts(d, c, long){
+    try{
+      var o = {}; new Intl.DateTimeFormat('en-u-ca-'+c, { day:'numeric', month:long?'long':'numeric' }).formatToParts(d).forEach(function(x){ o[x.type] = x.value; });
+      return { m:long ? o.month : parseInt(o.month,10), d:parseInt(o.day,10) };
+    }catch(e){ return null; }
+  }
+  function flag(cc){ try{ return String.fromCodePoint.apply(null, cc.split('').map(function(c){ return 127397 + c.charCodeAt(0); })); }catch(e){ return '🏳️'; } }
+  function cname(cc){ try{ return new Intl.DisplayNames(['fr'], { type:'region' }).of(cc); }catch(e){ return cc; } }
+  function natEv(cc, t, cols){
+    var fl = flag(cc), nm = cname(cc), lab = fl + ' ' + NTYPE[t] + ' — ' + nm;
+    if(cc === 'CI') return { th:'independance', lbl:lab };
+    return { lbl:lab, ev:{ n:nm, e:fl, c:cols, f:'confetti', g:fl + ' ' + NTYPE[t] + ' — ' + nm + ' ' + fl } };
+  }
+  /* Tous les événements d'un jour donné (avec leur priorité) */
+  function eventsOn(d){
+    var L = [], m = mdOf(d), y = d.getFullYear(), dow = d.getDay();
+    function add(pr, o){ o.pr = pr; L.push(o); }
+    function hol(id, pr){ var h = find(HOLIDAYS, id); add(pr, { th:id, lbl:h.emoji + ' ' + h.name }); }
+    NAT.forEach(function(t){ if(t.slice(2,6) === m) add(t.slice(0,2) === 'CI' ? 100 : 60, natEv(t.slice(0,2), t[6], t.slice(7))); });
+    DAYS.forEach(function(x){ if(inR(m, x[0], x[1])) add(x[6], { lbl:x[3] + ' ' + x[2], ev:{ n:x[2], e:x[3], c:x[4], f:x[5], g:x[3] + ' ' + x[2] + ' ' + x[3] } }); });
+    if(m === '0214') hol('saint-valentin', 80);
+    if(m === '0308') hol('journee-femme', 80);
+    if(m === '0501') hol('fete-travail', 85);
+    if(m === '1031') hol('halloween', 80);
+    if(dow === 5 && d.getMonth() === 10 && d.getDate() === nthDow(y,10,4,4) + 1) hol('black-friday', 80);
+    if(dow === 0 && d.getMonth() === 4 && d.getDate() === nthDow(y,4,0,-1)) hol('fete-meres', 80);
+    if(dow === 0 && d.getMonth() === 5 && d.getDate() === nthDow(y,5,0,3)) hol('fete-peres', 80);
+    if(inR(m,'1201','1230')) hol('noel', 30);
+    if(inR(m,'1224','1226')) hol('noel', 100);
+    if(inR(m,'1231','0102')) hol('nouvel-an', 100);
+    var dd = dayDiff(d, easter(y)); if(dd >= -2 && dd <= 1) hol('paques', 90);
+    var hj = calParts(d, 'islamic-umalqura');
+    if(hj){
+      if(hj.m === 9) hol('ramadan', 40);
+      if(hj.m === 10 && hj.d <= 3) hol('korite', 100);
+      if(hj.m === 12 && (hj.d === 10 || hj.d === 11)) hol('tabaski', 100);
+    }
+    var cn = calParts(d, 'chinese');
+    if(cn && cn.m === 1 && cn.d <= 3) add(75, { lbl:'🧧 Nouvel An lunaire', ev:{ n:'Nouvel An lunaire', e:'🧧', c:'ryo', f:'fireworks', g:'🧧 Bonne année lunaire 🧧' } });
+    if(DIWALI[y] && Math.abs(dayDiff(d, new Date(y, +DIWALI[y].slice(0,2)-1, +DIWALI[y].slice(2)))) <= 1) add(75, { lbl:'🪔 Diwali — fête des lumières', ev:{ n:'Diwali', e:'🪔', c:'moy', f:'stars', g:'🪔 Joyeux Diwali — la fête des lumières 🪔' } });
+    var he = calParts(d, 'hebrew', true);   // Israël : 5 Iyar (avec les décalages officiels)
+    if(he && he.m === 'Iyar' && ((he.d === 5 && [1,5,6].indexOf(dow) < 0) || (he.d === 4 && dow === 4) || (he.d === 3 && dow === 4) || (he.d === 6 && dow === 2))) add(60, natEv('IL','I','bw'));
+    return L;
+  }
+  function autoCfg(now){
+    var L = eventsOn(now || new Date()), top = 0;
+    if(!L.length) return { id:'initial' };
+    L.forEach(function(o){ if(o.pr > top) top = o.pr; });
+    var C = L.filter(function(o){ return o.pr === top; });
+    var o = C[Math.floor((now || new Date()).getTime() / 144e5) % C.length];   // change toutes les 4 h s'il y a plusieurs fêtes
+    return o.th ? { id:o.th } : { id:'ev', ev:o.ev };
+  }
+  function upcoming(n, from){
+    var out = [], d0 = from || new Date(), i, d, L, top, o;
+    for(i = 0; i <= n; i++){
+      d = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + i, 12);
+      L = eventsOn(d).filter(function(x){ return x.pr >= 50; });
+      if(L.length){ top = L.reduce(function(a,b){ return b.pr > a.pr ? b : a; }); out.push({ d:d, lbl:top.lbl, n:L.length }); }
+    }
+    return out;
+  }
+  /* Thème construit à partir des couleurs d'une fête du calendrier (drapeau, journée internationale...) */
+  function dyn(ev){
+    var c = String(ev.c || 'bw').split('').map(function(k){ return PAL[k] || PAL.b; });
+    var a = c[0], b = c[1] || a, d = c[2] || b;
+    if(rgb2hsl(hex2rgb(d))[1] < 15) d = mix(a, '#000000', .3);   /* blanc/noir/gris : pas de pastille grise */
+    function br(x){ return lightenTo(x, 3.2, '#101a14'); }
+    var card1 = darkenTo(a, 7), card2 = mix(card1, '#000000', .4);
+    var cta1 = lum(b) < .2 ? br(b) : b, onCta = contrast(cta1, '#1a1200') > contrast(cta1, '#ffffff') ? '#1a1200' : '#ffffff';
+    var pr = darkenTo(d, 4.6);
+    return { id:'ev', name:ev.n, emoji:ev.e, fx:ev.f || 'confetti', hat:'', orn:['ball:'+br(b), 'ball:'+br(d)],
+      bulbs:[br(b), br(a), br(d), '#ffffff', br(c[1] || a)], greet:ev.g || (ev.e + ' ' + ev.n + ' ' + ev.e), conf:[br(b), br(a), br(d), '#ffffff'],
+      p:{ page1:mix(card2,'#000000',.55), page2:mix(card1,'#000000',.35), card1:card1, card2:card2, border:lightenTo(b, 3, card2), primary:pr, primary2:darkenTo(mix(d,'#ffffff',.14), 4.6),
+          cta1:cta1, cta2:mix(cta1,'#000000',.18), onCta:onCta, accent:lightenTo(b, 4.8, card2), surface:mix(card1,'#000000',.28), paper:mix(card1,'#000000',.38), pill:pr,
+          hill:'#f5f6f8', groundInk:darkenTo(d, 4.6), ring:[lightenTo(b,3,card2), br(d), '#ffffff'], candyA:[br(b), '#ffffff'], candyB:[br(d), '#ffffff'] } };
+  }
+
   /* ---------- calcul du thème à partir de la configuration ---------- */
   function year(){ var d=new Date(), y=d.getFullYear(); return d.getMonth() >= 10 ? y+1 : y; }
   function find(arr,id){ for(var i=0;i<arr.length;i++) if(arr[i].id===id) return arr[i]; return null; }
   function normalize(c){
     c = c && typeof c === 'object' ? c : {};
-    var o = { id:String(c.id||'noel'), fx:String(c.fx||'auto'), anim:c.anim !== false };
+    var o = { id:String(c.id||'initial'), fx:String(c.fx||'auto'), anim:c.anim !== false, auto:c.auto !== false };
+    if(c.ev && typeof c.ev === 'object') o.ev = { n:String(c.ev.n||'').slice(0,60), e:String(c.ev.e||'🎉').slice(0,8), c:(String(c.ev.c||'bw').replace(/[^rgbnlyokwms]/g,'').slice(0,3) || 'bw'), f:String(c.ev.f||'confetti').slice(0,12), g:String(c.ev.g||'').slice(0,90) };
     if(c.dark === true) o.dark = true;
     if(typeof c.ci === 'number') o.ci = clamp(Math.round(c.ci),0,COLORS.length-1);
     if(/^#[0-9a-fA-F]{6}$/.test(c.base||'')) o.base = c.base;
@@ -835,15 +952,23 @@ html[data-kind="frame"] .theme-ground::before{
     if(c.greetOn === false) o.greetOn = false;
     return o;
   }
-  function resolve(cfg){
+  function resolve(cfg, now){
     cfg = normalize(cfg);
-    var r = { cfg:cfg, kind:'initial', vars:{}, fx:'none', hat:'', orn:[], bulbs:['#ff3b4e','#ffd23f','#3aa0ff','#43d36b','#ff7ac8'], conf:null, greet:'', tc:'#0B3D91', name:'Design initial' };
-    var hol = find(HOLIDAYS, cfg.id);
+    var isAuto = cfg.auto === true;
+    if(isAuto){   /* mode automatique : le calendrier du monde choisit le design du jour */
+      var a = autoCfg(now), eff = { id:a.id, fx:cfg.fx, anim:cfg.anim, auto:false };
+      if(a.ev) eff.ev = a.ev;
+      if(cfg.greet) eff.greet = cfg.greet;
+      if(cfg.greetOn === false) eff.greetOn = false;
+      cfg = normalize(eff);
+    }
+    var r = { auto:isAuto, emoji:'', cfg:cfg, kind:'initial', vars:{}, fx:'none', hat:'', orn:[], bulbs:['#ff3b4e','#ffd23f','#3aa0ff','#43d36b','#ff7ac8'], conf:null, greet:'', tc:'#0B3D91', name:'Design initial' };
+    var hol = (cfg.id === 'ev' && cfg.ev) ? dyn(cfg.ev) : find(HOLIDAYS, cfg.id);
     if(cfg.id === 'initial'){
       /* rien : l'apparence d'origine */
     } else if(hol){
       r.kind = 'frame'; r.vars = frameVars(hol.p); r.fx = hol.fx; r.hat = hol.hat; r.orn = hol.orn; r.bulbs = hol.bulbs; r.conf = hol.conf || null;
-      r.greet = hol.greet; r.tc = hol.p.page1; r.name = hol.name;
+      r.greet = hol.greet; r.tc = hol.p.page1; r.name = hol.name; r.emoji = hol.emoji;
     } else {
       var base = null, nm = 'Couleur';
       if(cfg.id === 'custom' && cfg.base){ base = cfg.base; nm = 'Couleur personnalisée'; }
@@ -1048,19 +1173,40 @@ html[data-kind="frame"] .theme-ground::before{
     }).then(function(){ return true; });
   }
 
+  /* ---------- temps réel : Firestore en direct + horloge ---------- */
+  var unsub = null;
+  function listenRemote(){
+    if(unsub || !fbReady()) return;
+    withTimeout(window.__authReady, 6000).then(function(){
+      var f = window.__fb;
+      unsub = f.onSnapshot(f.doc(window.__db, 'meta', 'theme'), function(snap){
+        if(!snap.exists() || !snap.data().cfg) return;
+        var c = normalize(snap.data().cfg); state.committed = c; lsSet(c);
+        if(!state.previewing) apply(c);
+      }, function(){ unsub = null; });
+    }).catch(function(){});
+  }
+  function keyOf(r){ return r ? r.cfg.id + '|' + (r.cfg.ev ? r.cfg.ev.n : '') + '|' + r.fx + '|' + r.greet : ''; }
+  function tick(){   /* minuit passé, nouvelle fête, ou rotation : on met à jour sans recharger */
+    if(state.previewing || !state.committed.auto) return;
+    if(keyOf(resolve(state.committed)) !== keyOf(state.res)) apply(state.committed);
+  }
+  setInterval(tick, 60000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) tick(); });
+
   /* ---------- démarrage ---------- */
   var first = lsGet();
   state.committed = normalize(first || DEFAULT_CFG);
   apply(state.committed);
   function boot(){ ensureDom(); decorate(); }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-  window.addEventListener('firebase-ready', function(){ pullRemote(true); });
-  if(fbReady()) pullRemote(true);
+  window.addEventListener('firebase-ready', function(){ pullRemote(true); listenRemote(); });
+  if(fbReady()){ pullRemote(true); listenRemote(); }
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) pullRemote(false); });
 
   window.SHAMAN_THEME = {
     COLORS:COLORS, HOLIDAYS:HOLIDAYS, FX_LIST:FX_LIST, DEFAULT_CFG:DEFAULT_CFG,
-    normalize:normalize, resolve:resolve, apply:apply, commit:commit, pull:pullRemote,
+    normalize:normalize, resolve:resolve, apply:apply, eventsOn:eventsOn, autoCfg:autoCfg, upcoming:upcoming, commit:commit, pull:pullRemote,
     getCfg:function(){ return state.cfg; }, getCommitted:function(){ return state.committed; },
     reduced:reduced, hex:{ lum:lum, contrast:contrast, mix:mix }
   };
@@ -1403,6 +1549,14 @@ html[data-kind="frame"] .theme-ground::before{
       <div id="page-design" class="admin-page" style="display:none;">
         <a href="#admin" class="page-back">← Retour</a>
         <div id="designPage">
+          <div class="card">
+            <h2>🌍 Mode automatique — fêtes du monde</h2>
+            <p class="th-note">Le design change tout seul, chaque jour : fêtes nationales et d'indépendance de tous les pays (aux couleurs de leur drapeau), Noël, Nouvel An, Ramadan, Korité, Tabaski, Pâques, Nouvel An lunaire, Diwali, journées internationales... Rien à faire. Toucher une fête ou une couleur plus bas passe en mode manuel.</p>
+            <div id="thAutoState" style="font-size:13px;font-weight:700;margin:0 0 8px;"></div>
+            <div id="thToday" style="font-size:13px;margin:0 0 8px;"></div>
+            <div id="thNext" style="font-size:12.5px;color:var(--muted);margin:0 0 12px;"></div>
+            <div class="th-actions"><button type="button" class="btn-primary" id="thBtnAuto">🌍 Activer le mode automatique</button></div>
+          </div>
           <div class="card">
             <h2>🎨 Style et design de l'application</h2>
             <p class="th-note">Touchez un style pour le voir tout de suite sur votre téléphone (vous pouvez même ouvrir les autres onglets pour juger). Il ne devient officiel — boutique des clients et espace admin — qu'après avoir touché « Appliquer ».</p>
@@ -4670,7 +4824,7 @@ window.__agentsAdminInit = function(){
   function choose(partial, isTheme){
     var cur = base(), n = {};
     for(var k in cur) n[k] = cur[k];
-    if(isTheme){ delete n.ci; delete n.base; }
+    if(isTheme){ delete n.ci; delete n.base; n.auto = false; }
     for(var k2 in partial) n[k2] = partial[k2];
     pending = T.normalize(n); dirty = true;
     T.apply(pending, { preview:true });
@@ -4686,7 +4840,7 @@ window.__agentsAdminInit = function(){
   function themeLabel(cfg){
     var r = T.resolve(cfg), h = null, i;
     for(i=0;i<T.HOLIDAYS.length;i++) if(T.HOLIDAYS[i].id === r.cfg.id) h = T.HOLIDAYS[i];
-    return (h ? h.emoji + ' ' : '') + r.name;
+    return (r.auto ? '🌍 Automatique · ' : '') + (r.emoji ? r.emoji + ' ' : (h ? h.emoji + ' ' : '')) + r.name;
   }
   function syncUI(){
     var cfg = base(), com = T.getCommitted();
@@ -4701,6 +4855,12 @@ window.__agentsAdminInit = function(){
     var g = $('thGreet'); if(document.activeElement !== g) g.value = cfg.greet || '';
     if(cfg.base){ $('thCustom').value = cfg.base; $('thCustomHex').value = cfg.base.toUpperCase(); }
     $('thMotion').style.display = T.reduced() ? 'block' : 'none';
+    var au = com.auto !== false, now = new Date();
+    $('thAutoState').textContent = au ? '✅ Mode automatique activé' : '✋ Mode manuel : le design est fixé par vous';
+    var tl = T.eventsOn(now).map(function(o){ return o.lbl; });
+    $('thToday').innerHTML = '<b>Aujourd\'hui dans le monde :</b> ' + (tl.length ? tl.map(esc).join(' · ') : 'aucune fête listée');
+    var up = T.upcoming(21, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+    $('thNext').innerHTML = up.length ? '<b>À venir :</b><br>' + up.slice(0,6).map(function(x){ return esc(x.d.toLocaleDateString('fr-FR', { day:'numeric', month:'short' }) + ' — ' + x.lbl); }).join('<br>') : '';
   }
 
   /* --- réglages --- */
@@ -4735,7 +4895,7 @@ window.__agentsAdminInit = function(){
     return 'Le design est gardé sur cet appareil, mais l\'envoi vers Firebase a échoué (connexion ?). Réessayez avec internet pour l\'appliquer aux clients.';
   }
   function commitCfg(cfg, okText){
-    var btns = [$('thApply'), $('thBtnInitial'), $('thBtnNoel')];
+    var btns = [$('thApply'), $('thBtnInitial'), $('thBtnNoel'), $('thBtnAuto')];
     btns.forEach(function(b){ b.disabled = true; });
     say('Enregistrement…', '');
     return T.commit(cfg).then(function(){
@@ -4746,9 +4906,10 @@ window.__agentsAdminInit = function(){
   }
   $('thApply').addEventListener('click', function(){ commitCfg(base(), '✅ Design appliqué à toute l\'application (boutique des clients et espace admin).'); });
   $('thCancel').addEventListener('click', function(){ pending = null; dirty = false; T.apply(T.getCommitted()); showBar(false); syncUI(); say('Aperçu annulé : le design précédent est rétabli.', ''); });
-  $('thBtnInitial').addEventListener('click', function(){ commitCfg({ id:'initial', fx:'auto', anim:true }, '✅ Design initial rétabli pour toute l\'application.'); });
-  $('thBtnNoel').addEventListener('click', function(){ commitCfg({ id:'noel', fx:'auto', anim:true }, '✅ Design de Noël rétabli pour toute l\'application.'); });
+  $('thBtnInitial').addEventListener('click', function(){ commitCfg({ id:'initial', fx:'auto', anim:true, auto:false }, '✅ Design initial rétabli pour toute l\'application.'); });
+  $('thBtnNoel').addEventListener('click', function(){ commitCfg({ id:'noel', fx:'auto', anim:true, auto:false }, '✅ Design de Noël rétabli pour toute l\'application.'); });
 
+  $('thBtnAuto').addEventListener('click', function(){ commitCfg({ id:'initial', fx:'auto', anim:true, auto:true }, '✅ Mode automatique activé : le design suit maintenant les fêtes du monde, tout seul.'); });
   window.addEventListener('theme-applied', syncUI);
   window.addEventListener('hashchange', function(){ if(location.hash === '#admin-design'){ T.pull(true).then(syncUI); } });
   if(location.hash === '#admin-design') T.pull(true).then(syncUI);
