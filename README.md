@@ -2,6 +2,28 @@
 
 Application en un seul fichier `index.html` : boutique client + tableau de bord admin, avec connexion automatique au Wi-Fi et fonctionnement hors-ligne.
 
+## 🎨 Style et design de l'application (Noël, fêtes, 100 couleurs)
+
+**Ce qui a changé :** toute l'application (boutique des clients, écran de connexion admin, tous les onglets de l'espace admin, fenêtres QR/Wi-Fi) porte maintenant le design de Noël animé du portail : carte verte au cadre doré, guirlande lumineuse qui clignote, boules qui se balancent, bonnet de Père Noël sur la photo, message « Joyeux Noël & Bonne Année », boutons façon sucre d'orge, tableaux à en-tête rouge, neige qui tombe et neige au sol.
+
+**Nouvel onglet admin : 🎨 Style et design** (`index.html#admin-design`, aussi dans le menu de `#admin`) :
+- **↩️ Revenir au design initial** : un seul bouton rétablit exactement l'ancien design bleu, pour tout le monde. **🎄 Remettre Noël** fait l'inverse.
+- **🎉 15 fêtes** : Noël, Nouvel An, Saint-Valentin, Pâques, Ramadan, Korité, Tabaski, Indépendance CI, Fête du Travail, Fête des mères, Fête des pères, Halloween, Black Friday, Journée de la Femme, Anniversaire — chacune avec ses couleurs, ses décors et son animation (neige, feux d'artifice, cœurs, ballons, chauves-souris...).
+- **🌈 100 couleurs numérotées** (+ **mode sombre**) et une **couleur personnalisée** au choix.
+- **✨ Animations** : choisissez l'animation (neige, cœurs, confettis, étoiles...) ou aucune, activez/désactivez les décors qui bougent, et écrivez votre **message de fête** (ou masquez-le).
+- **Aperçu avant d'appliquer** : toucher un style le montre tout de suite sur votre téléphone (vous pouvez ouvrir les autres onglets pour juger). Il n'est enregistré pour toute l'application qu'après **✅ Appliquer à toute l'application** ; **Annuler** rétablit le design précédent.
+
+**À faire une seule fois pour que le design choisi soit visible chez tous les clients :**
+1. Uploadez sur GitHub `index.html` et `sw.js` (remplacez les anciens) et ajoutez `firestore.rules`.
+2. **Firebase → Firestore Database → Règles** : effacez tout, collez **tout** le contenu de `firestore.rules`, puis **Publier**. (Seule ligne nouvelle : la lecture du document `meta/theme` par les téléphones ; l'écriture reste réservée à l'administrateur.)
+3. Sans l'étape 2, le design choisi reste visible seulement sur l'appareil où vous l'avez appliqué (l'appli vous le dit).
+
+**À savoir :**
+- Le design est lu une fois à l'ouverture de l'appli (1 lecture Firestore) et gardé sur le téléphone : il s'affiche aussitôt, même hors connexion. Un téléphone sans accès à Firebase (Wi-Fi SHAMAN sans Walled Garden) garde son dernier design, ou Noël s'il n'en a jamais reçu.
+- Les décors sont dessinés dans le code (aucune image à ajouter) ; le Walled Garden n'a rien de plus à autoriser.
+- Si le téléphone d'un client désactive les animations (économie d'énergie / accessibilité), il voit les décors fixes, sans mouvement.
+- Pour retirer définitivement Noël après les fêtes : onglet Style et design → ↩️ Revenir au design initial.
+
 ## Fichiers à uploader ensemble sur GitHub
 - `index.html` — **le seul fichier à ouvrir** : boutique publique (par défaut) + tableau de bord admin (via `#admin` à la fin du lien)
 - `manifest.json` + `sw.js` — rendent l'app installable et consultable hors connexion internet
@@ -545,8 +567,9 @@ service cloud.firestore {
 
     // ---------- Réglages ----------
     match /meta/{docId} {
-      // annuaire des agents (empreintes + codes désactivés) : lisible par les téléphones
-      allow get: if docId == 'agent_dir' && signedIn();
+      // annuaire des agents (empreintes + codes désactivés) et design de l'application (meta/theme) : lisibles par les téléphones ;
+      // seul l'administrateur peut modifier le design (écriture ci-dessous)
+      allow get: if (docId == 'agent_dir' || docId == 'theme') && signedIn();
       // réglages (pourcentage de gains…) : administrateur uniquement
       allow read, write: if isAdmin();
     }

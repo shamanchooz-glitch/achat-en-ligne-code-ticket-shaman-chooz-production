@@ -1,0 +1,112 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ============================================================
+    //  SHAMAN CHOOZ — Achat de codes tickets Wi-Fi
+    //  Règles complètes : à copier-coller en une fois dans
+    //  Firebase > Firestore Database > Règles > Publier.
+    //  L'e-mail ci-dessous doit être celui de l'utilisateur
+    //  administrateur créé dans Firebase > Authentication.
+    // ============================================================
+
+    // ---------- Outils ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+    // Administrateur : connecté par e-mail + mot de passe avec CET e-mail précis
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email == 'admin@shamanchooz.wifi';
+    }
+    // Propriétaire du document (clients et agents sont connectés anonymement)
+    function isOwner() {
+      return signedIn() && resource.data.uid == request.auth.uid;
+    }
+    function strOk(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+    function codeDoc(code) {
+      return /databases/$(database)/documents/agent_codes/$(code);
+    }
+    // Code agent valide : actif, ou remplacé depuis moins de 7 jours (ventes déjà faites hors-ligne)
+    function codeActive(code) {
+      return get(codeDoc(code)).data.actif == true
+        || request.time.toMillis() < get(codeDoc(code)).data.expireMs;
+    }
+
+    // ---------- Commandes en ligne ----------
+    match /orders/{orderId} {
+      allow list: if isAdmin();
+      allow get: if isAdmin() || isOwner();
+      // Un client crée SA commande, uniquement "en attente", sans pouvoir la valider lui-même
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['phone', 'forfaitId', 'forfaitLabel', 'montant', 'statut', 'createdAt', 'uid', 'hasAgent', 'agentNom', 'agentCode', 'agentAt'])
+        && request.resource.data.keys().hasAll(['phone', 'forfaitId', 'forfaitLabel', 'montant', 'statut', 'createdAt', 'uid'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.statut == 'attente'
+        && request.resource.data.createdAt == request.time
+        && strOk(request.resource.data.phone, 8, 25)
+        && strOk(request.resource.data.forfaitId, 1, 12)
+        && strOk(request.resource.data.forfaitLabel, 1, 40)
+        && request.resource.data.montant is number
+        && request.resource.data.montant > 0
+        && request.resource.data.montant <= 100000
+        && (!('agentCode' in request.resource.data)
+            || (request.resource.data.hasAgent == true
+                && strOk(request.resource.data.agentCode, 6, 12)
+                && strOk(request.resource.data.agentNom, 1, 60)
+                && exists(codeDoc(request.resource.data.agentCode))));
+      // Le client ne peut modifier que deux repères de suivi sur sa propre commande
+      allow update: if isAdmin()
+        || (isOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['connectAt', 'waSentAt']));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Stock de tickets : administrateur uniquement ----------
+    match /tickets/{ticketId} {
+      allow read, write: if isAdmin();
+    }
+
+    // ---------- Agents commerciaux ----------
+    match /agents/{agentId} {
+      allow read, write: if isAdmin();
+    }
+    // Index des codes agents : un téléphone peut lire UN code précis (jamais la liste)
+    match /agent_codes/{code} {
+      allow get: if signedIn();
+      allow list, write: if isAdmin();
+    }
+    // Ventes physiques déclarées par les agents
+    match /agent_sales/{saleId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        || (signedIn()
+            && request.resource.data.keys().hasOnly(['agentNom', 'agentCode', 'ticketCode', 'clientTime', 'mode', 'syncedAt', 'uid'])
+            && request.resource.data.keys().hasAll(['agentNom', 'agentCode', 'ticketCode', 'clientTime', 'mode', 'uid'])
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.mode == 'physique'
+            && strOk(request.resource.data.agentCode, 6, 12)
+            && strOk(request.resource.data.agentNom, 1, 60)
+            && strOk(request.resource.data.ticketCode, 1, 20)
+            && request.resource.data.clientTime is number
+            && codeActive(request.resource.data.agentCode));
+      allow update: if isAdmin()
+        || (isOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['syncedAt']));
+      allow delete: if isAdmin();
+    }
+    match /agent_payouts/{payoutId} {
+      allow read, write: if isAdmin();
+    }
+
+    // ---------- Réglages ----------
+    match /meta/{docId} {
+      // annuaire des agents (empreintes + codes désactivés) et design de l'application (meta/theme) : lisibles par les téléphones ;
+      // seul l'administrateur peut modifier le design (écriture ci-dessous)
+      allow get: if (docId == 'agent_dir' || docId == 'theme') && signedIn();
+      // réglages (pourcentage de gains…) : administrateur uniquement
+      allow read, write: if isAdmin();
+    }
+  }
+}
