@@ -1557,11 +1557,12 @@ html[data-kind="frame"] .theme-ground::before{
         <div id="designPage">
           <div class="card">
             <h2>🌍 Mode automatique — fêtes du monde</h2>
-            <p class="th-note">Le design change tout seul, chaque jour : fêtes nationales et d'indépendance de tous les pays (aux couleurs de leur drapeau), Noël, Nouvel An, Ramadan, Korité, Tabaski, Pâques, Nouvel An lunaire, Diwali, journées internationales... Rien à faire. Toucher une fête ou une couleur plus bas passe en mode manuel.</p>
+            <p class="th-note">Le design change tout seul, chaque jour : fêtes nationales et d'indépendance de tous les pays (aux couleurs de leur drapeau), Noël, Nouvel An, Ramadan, Korité, Tabaski, Pâques, Nouvel An lunaire, Diwali, journées internationales... Rien à faire. Utilisez l'interrupteur ci-dessous pour activer ou désactiver ce mode à tout moment ; toucher une fête ou une couleur plus bas le désactive aussi (mode manuel).</p>
             <div id="thAutoState" style="font-size:13px;font-weight:700;margin:0 0 8px;"></div>
             <div id="thToday" style="font-size:13px;margin:0 0 8px;"></div>
             <div id="thNext" style="font-size:12.5px;color:var(--muted);margin:0 0 12px;"></div>
-            <div class="th-actions"><button type="button" class="btn-primary" id="thBtnAuto">🌍 Activer le mode automatique</button></div>
+            <label class="th-switch" id="thAutoRow" style="margin:0;"><input type="checkbox" id="thAutoSwitch"> <span id="thAutoLabel">🌍 Mode automatique</span></label>
+            <p class="th-note" style="margin:6px 0 0;">Activé : le design suit les fêtes du monde, tout seul. Désactivé : le design du moment reste fixe jusqu'à ce que vous en choisissiez un autre.</p>
           </div>
           <div class="card">
             <h2>🎨 Style et design de l'application</h2>
@@ -4880,7 +4881,9 @@ window.__agentsAdminInit = function(){
     if(cfg.base){ $('thCustom').value = cfg.base; $('thCustomHex').value = cfg.base.toUpperCase(); }
     $('thMotion').style.display = T.reduced() ? 'block' : 'none';
     var au = com.auto !== false, now = new Date();
-    $('thAutoState').textContent = au ? '✅ Mode automatique activé' : '✋ Mode manuel : le design est fixé par vous';
+    $('thAutoState').textContent = au ? '✅ Mode automatique activé' : '✋ Mode automatique désactivé : le design est fixé par vous';
+    $('thAutoSwitch').checked = au;
+    $('thAutoLabel').textContent = au ? '🌍 Mode automatique : ACTIVÉ' : '🌍 Mode automatique : DÉSACTIVÉ';
     var tl = T.eventsOn(now).map(function(o){ return o.lbl; });
     $('thToday').innerHTML = '<b>Aujourd\'hui dans le monde :</b> ' + (tl.length ? tl.map(esc).join(' · ') : 'aucune fête listée');
     var up = T.upcoming(21, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
@@ -4919,7 +4922,7 @@ window.__agentsAdminInit = function(){
     return 'Le design est gardé sur cet appareil, mais l\'envoi vers Firebase a échoué (connexion ?). Réessayez avec internet pour l\'appliquer aux clients.';
   }
   function commitCfg(cfg, okText){
-    var btns = [$('thApply'), $('thBtnInitial'), $('thBtnNoel'), $('thBtnAuto')];
+    var btns = [$('thApply'), $('thBtnInitial'), $('thBtnNoel'), $('thAutoSwitch')];
     btns.forEach(function(b){ b.disabled = true; });
     say('Enregistrement…', '');
     return T.commit(cfg).then(function(){
@@ -4933,7 +4936,18 @@ window.__agentsAdminInit = function(){
   $('thBtnInitial').addEventListener('click', function(){ commitCfg({ id:'initial', fx:'auto', anim:true, auto:false }, '✅ Design initial rétabli pour toute l\'application.'); });
   $('thBtnNoel').addEventListener('click', function(){ commitCfg({ id:'noel', fx:'auto', anim:true, auto:false }, '✅ Design de Noël rétabli pour toute l\'application.'); });
 
-  $('thBtnAuto').addEventListener('click', function(){ commitCfg({ id:'initial', fx:'auto', anim:true, auto:true }, '✅ Mode automatique activé : le design suit maintenant les fêtes du monde, tout seul.'); });
+  /* Interrupteur du mode automatique : activer / désactiver */
+  $('thAutoSwitch').addEventListener('change', function(){
+    var com = T.normalize(T.getCommitted());
+    if(this.checked){
+      commitCfg({ id:'initial', fx:'auto', anim:com.anim !== false, auto:true }, '✅ Mode automatique activé : le design suit maintenant les fêtes du monde, tout seul.');
+    } else {
+      /* on fige le design affiché aujourd'hui : rien ne change à l'écran, mais il ne bougera plus tout seul */
+      var r = T.resolve(com);
+      var frozen = T.normalize(Object.assign({}, r.cfg, { auto:false }));
+      commitCfg(frozen, '✋ Mode automatique désactivé : le design « ' + r.name + ' » reste fixe pour toute l\'application. Réactivez l\'interrupteur pour reprendre les fêtes du monde.');
+    }
+  });
   window.addEventListener('theme-applied', syncUI);
   window.addEventListener('hashchange', function(){ if(location.hash === '#admin-design'){ T.pull(true).then(syncUI); } });
   if(location.hash === '#admin-design') T.pull(true).then(syncUI);
