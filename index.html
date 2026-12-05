@@ -430,6 +430,27 @@
   .ag-sale select{padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:12px;}
   .ag-sale.rejetee{opacity:.55;}
   .ag-badge{display:inline-block;min-width:20px;text-align:center;background:var(--danger);color:#fff;border-radius:10px;font-size:11px;padding:1px 7px;margin-left:6px;font-weight:700;}
+  /* ---------- Notifications de ventes ---------- */
+  .nt-cards{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;margin:0 0 4px;}
+  .nt-card{flex:0 0 auto;min-width:132px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;font-size:12px;cursor:pointer;text-align:left;color:var(--ink);font-family:inherit;}
+  .nt-card.on{border-color:var(--accent);background:var(--info-bg);}
+  .nt-card b{display:block;font-size:13px;margin-bottom:3px;}
+  .nt-card .sub{display:block;color:var(--muted);font-size:11px;line-height:1.5;}
+  .nt-card .un{display:inline-block;background:var(--danger);color:#fff;border-radius:10px;font-size:10.5px;padding:1px 7px;font-weight:700;margin-top:3px;}
+  .nt-item{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px;background:var(--surface);font-size:13px;}
+  .nt-item.new{border-color:var(--accent);box-shadow:0 0 0 2px var(--info-bg);}
+  .nt-item.excl{opacity:.6;}
+  .nt-item .nt-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+  .nt-item .nt-code{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:14px;}
+  .nt-item .nt-meta{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.55;}
+  .nt-item .nt-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+  .nt-item .nt-acts button,.nt-tools button{border:1px solid var(--line);background:var(--surface);color:var(--accent);border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;}
+  .nt-seller{margin-top:8px;border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.55;}
+  .nt-seller.agent{background:var(--ok-bg);color:var(--ok-text);}
+  .nt-seller.direct{background:var(--gray-bg);color:var(--gray-text);}
+  .nt-seller.warn{background:var(--warn-bg);color:var(--warn-text);}
+  .nt-tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;}
+  .nt-toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;width:min(92vw,420px);background:var(--blue-deep);color:#fff;border-radius:12px;padding:12px 16px;font-size:13px;line-height:1.5;box-shadow:0 6px 24px rgba(0,0,0,.35);cursor:pointer;}
   .ag-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;}
   .ag-filter select{flex:1;min-width:140px;}
 </style>
@@ -1450,6 +1471,7 @@ html[data-kind="frame"] .theme-ground::before{
         <nav id="adminMenu" style="display:flex;flex-direction:column;gap:8px;padding:4px 2px;">
           <a href="#admin-dashboard" class="menu-pill">📊 Tableau de bord</a>
           <a href="#admin-recherche" class="menu-pill">🔎 Rechercher un ticket</a>
+          <a href="#admin-notifications" class="menu-pill"><span>🔔 Notifications de ventes <b class="ag-badge" id="ntBadge" hidden></b></span></a>
           <a href="#admin-reseau" class="menu-pill">📡 Connexions Wi-Fi en direct (Mikhmon)</a>
           <a href="#admin-lien" class="menu-pill">Lien de la boutique à partager</a>
           <a href="#admin-qrgen" class="menu-pill">🔲 Générateur de QR code universel</a>
@@ -1773,11 +1795,44 @@ html[data-kind="frame"] .theme-ground::before{
         </div>
       </div>
 
+      <div id="page-notifications" class="admin-page" style="display:none;">
+        <a href="#admin" class="page-back">← Retour</a>
+        <div class="card">
+          <h2>🔔 Notifications de ventes</h2>
+          <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Chaque ticket vendu (<b>en ligne</b> ou <b>physique</b>, <b>par un agent commercial ou non</b>) crée une notification : quel ticket, quel forfait, par qui (nom et code de l'agent) et à quelle heure. Touchez un agent pour ne voir que ses notifications.</p>
+          <div class="nt-cards" id="ntAgentCards"></div>
+          <div class="ag-chips" id="ntChips" style="margin-bottom:8px;">
+            <button type="button" class="ag-chip on" data-f="all">Toutes</button>
+            <button type="button" class="ag-chip" data-f="en_ligne">🛒 En ligne</button>
+            <button type="button" class="ag-chip" data-f="physique">🏷️ Physique</button>
+            <button type="button" class="ag-chip" data-f="nonlues">🔴 Non lues</button>
+          </div>
+          <div class="nt-tools">
+            <button type="button" id="ntReadAll">✅ Tout marquer comme lu</button>
+            <button type="button" id="ntPerm" hidden>📲 Activer les alertes sur ce téléphone</button>
+            <button type="button" id="ntBackfill" hidden></button>
+          </div>
+          <div id="ntMsg" style="font-size:12px;min-height:16px;margin-bottom:4px;"></div>
+          <div id="ntList"><div class="empty">Aucune notification pour le moment.</div></div>
+          <div style="text-align:center;margin-top:10px;"><button type="button" class="ag-chip" id="ntMore" hidden>Voir plus</button></div>
+        </div>
+
+        <div class="card">
+          <h2>Vente d'un ticket physique sans agent</h2>
+          <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Vous avez vendu vous-même un ticket imprimé ? Tapez son code : il passe en « vendu » et une notification « sans agent commercial » est enregistrée.</p>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="ntDirectCode" placeholder="Code du ticket physique" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:0;padding:12px;border-radius:8px;border:1px solid var(--line);font-size:16px;font-family:'IBM Plex Mono',monospace;">
+            <button type="button" class="btn-primary" id="ntDirectBtn">Enregistrer</button>
+          </div>
+          <div id="ntDirectMsg" style="font-size:12px;margin-top:8px;min-height:16px;"></div>
+        </div>
+      </div>
+
       <div id="page-recherche" class="admin-page" style="display:none;">
         <a href="#admin" class="page-back">← Retour</a>
         <div class="card">
           <h2>🔎 Rechercher un ticket</h2>
-          <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Saisissez ou collez un code ticket : la recherche se lance toute seule. Elle indique où se trouve le ticket (stock en ligne ou physique), s'il a été vendu (en ligne ou en physique, par quel agent), s'il est en cours d'utilisation, déjà utilisé ou dans la corbeille, ou s'il n'existe pas.</p>
+          <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Saisissez ou collez un code ticket : la recherche se lance toute seule. Elle indique où se trouve le ticket (stock en ligne ou physique), s'il a été vendu (en ligne ou en physique, par quel agent — nom et code — ou sans agent, et à quelle heure), s'il est en cours d'utilisation, déjà utilisé ou dans la corbeille, ou s'il n'existe pas.</p>
           <div style="display:flex;gap:8px;">
             <input type="text" id="tkSearchInput" placeholder="Code du ticket" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:0;padding:12px;border-radius:8px;border:1px solid var(--line);font-size:16px;font-family:'IBM Plex Mono',monospace;">
             <button class="btn-primary" id="tkSearchBtn" type="button">Chercher</button>
@@ -2393,6 +2448,7 @@ html[data-kind="frame"] .theme-ground::before{
     '#admin-reseau': 'page-reseau',
     '#admin-dashboard': 'page-dashboard',
     '#admin-recherche': 'page-recherche',
+    '#admin-notifications': 'page-notifications',
     '#admin-lien': 'page-lien',
     '#admin-qrgen': 'page-qrgen',
     '#admin-design': 'page-design',
@@ -2868,6 +2924,7 @@ html[data-kind="frame"] .theme-ground::before{
       }catch(e){}
       if(navigator.vibrate) navigator.vibrate([200,100,200]);
     }
+    window.__playAlertSound = playAlertSound;   // réutilisé par les notifications de ventes
     onSnapshot(ordersQ, snap=>{
       const list = document.getElementById('ordersList');
       if(!firstOrdersLoad){
@@ -3159,9 +3216,15 @@ html[data-kind="frame"] .theme-ground::before{
     };
     const tkBadge = (txt, couleur) => `<span style="display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid;${TK_COULEURS[couleur]}">${tkEsc(txt)}</span>`;
     const tkLigne = (k, v) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;"><span style="color:var(--muted);">${tkEsc(k)}</span><span style="text-align:right;font-weight:600;">${v}</span></div>`;
+    // Informations de l'agent commercial (nom, code, statut) — même rendu dans toute la recherche
+    const tkAgent = (nom, code) => {
+      const i = window.__notifAgentInfo ? window.__notifAgentInfo(nom, code) : null;
+      return `🤝 <b>${tkEsc(i ? i.nom : nom)}</b>${code ? ' · code ' + tkEsc(code) : ''}${i && i.statutTxt && i.statutTxt !== 'Actif' ? '<br><span style="font-weight:500;color:var(--warn-text);">' + tkEsc(i.statutTxt) + '</span>' : ''}`;
+    };
 
     // Construit l'affichage à partir des documents trouvés. tickets/orders/sales = tableaux d'objets de données.
-    function tkBuildResult(code, tickets, orders, sales, now){
+    function tkBuildResult(code, tickets, orders, sales, now, notifs){
+      notifs = notifs || [];
       const THIRTY = 30 * 24 * 60 * 60 * 1000;
       let html = '';
       const cartes = [];
@@ -3212,14 +3275,19 @@ html[data-kind="frame"] .theme-ground::before{
         }
         if(t.statut === 'vendu' || t.statut === 'utilise'){
           if(vendAt || t.vendAgent || t.vendPhone){
+            let vendeur;
             if(t.vendAgent){
-              lignes.push(tkLigne('Vendu', `en physique par l'agent ${tkEsc(t.vendAgent)}${t.vendAgentCode ? ' (' + tkEsc(t.vendAgentCode) + ')' : ''}`));
+              lignes.push(tkLigne('Vendu', 'en physique'));
+              vendeur = tkAgent(t.vendAgent, t.vendAgentCode);
             } else if(t.vendPhone){
               const cmd = orders.find(o => o.agentNom);
-              lignes.push(tkLigne('Vendu', `en ligne au client ${tkEsc(t.vendPhone)}` + (cmd ? `<br>via l'agent ${tkEsc(cmd.agentNom)}${cmd.agentCode ? ' (' + tkEsc(cmd.agentCode) + ')' : ''}` : '')));
+              lignes.push(tkLigne('Vendu', `en ligne au client ${tkEsc(t.vendPhone)}`));
+              vendeur = cmd ? tkAgent(cmd.agentNom, cmd.agentCode) : 'Sans agent commercial';
             } else {
               lignes.push(tkLigne('Vendu', physique ? 'en physique' : 'en ligne'));
+              vendeur = 'Sans agent commercial';
             }
+            lignes.push(tkLigne('Vendeur', vendeur));
             if(vendAt) lignes.push(tkLigne('Date de vente', tkFmt(vendAt)));
           }
           if(usedAt) lignes.push(tkLigne('Utilisé le', tkFmt(usedAt)));
@@ -3242,7 +3310,7 @@ html[data-kind="frame"] .theme-ground::before{
 
       if(tickets.length === 0){
         const trace = orders.length > 0 || sales.length > 0;
-        const venduTrace = orders.some(o => o.statut === 'validee') || sales.some(s => s.statut === 'confirmee');
+        const venduTrace = orders.some(o => o.statut === 'validee') || sales.some(s => s.statut === 'confirmee') || notifs.length > 0;
         if(venduTrace){
           html += `<div style="border:1px solid;border-radius:12px;padding:14px;margin-top:12px;${TK_COULEURS.ambre}">
             <div style="font-weight:700;font-size:14px;">🗑️ Ticket vendu puis supprimé</div>
@@ -3257,6 +3325,17 @@ html[data-kind="frame"] .theme-ground::before{
       } else {
         if(tickets.length > 1) html += `<div style="margin-top:10px;font-size:12px;font-weight:700;color:var(--warn-text);">⚠️ Ce code existe en ${tickets.length} exemplaires dans l'application.</div>`;
         html += cartes.join('');
+      }
+
+      if(notifs.length){
+        html += `<div style="margin-top:14px;font-size:13px;font-weight:700;">🔔 Notification(s) de vente</div>`;
+        notifs.slice().sort((a, b) => (Number(b.venteMs) || 0) - (Number(a.venteMs) || 0)).forEach(n => {
+          html += `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:6px;font-size:13px;background:var(--surface);">
+            ${n.canal === 'en_ligne' ? '🛒 Vente en ligne' : '🏷️ Vente physique'}${n.forfaitLabel ? ' · ' + tkEsc(n.forfaitLabel) : ''}${n.montant ? ' · ' + Number(n.montant).toLocaleString('fr-FR') + ' F' : ''}<br>
+            ${n.parAgent ? tkAgent(n.agentNom, n.agentCode) : '👤 Sans agent commercial'}${n.client ? '<br>Client <b>' + tkEsc(n.client) + '</b>' : ''}<br>
+            <span style="color:var(--muted);">Vendu le ${tkFmt(Number(n.venteMs) || null)}${n.rattrape ? ' (notification rattrapée)' : ' · notifié le ' + tkFmt(Number(n.createdMs) || null)}</span>
+          </div>`;
+        });
       }
 
       if(orders.length){
@@ -3299,13 +3378,15 @@ html[data-kind="frame"] .theme-ground::before{
         try{
           const vals = [code];
           if(/^\d+$/.test(code)) vals.push(Number(code));
-          const [ts, os, ss] = await Promise.all([
+          const [ts, os, ss, ns] = await Promise.all([
             getDocs(query(collection(db,"tickets"), where("code","in",vals))),
             getDocs(query(collection(db,"orders"), where("ticketCode","in",vals))),
-            getDocs(query(collection(db,"agent_sales"), where("ticketCode","in",vals)))
+            getDocs(query(collection(db,"agent_sales"), where("ticketCode","in",vals))),
+            // notifications de vente : si les règles Firestore ne sont pas encore publiées, la recherche marche quand même
+            getDocs(query(collection(db,"notifications"), where("ticketCode","in",[...new Set(vals.map(String))]))).catch(()=>null)
           ]);
           if(mine !== seq) return; // une recherche plus récente a pris la place
-          result.innerHTML = tkBuildResult(code, ts.docs.map(d=>d.data()), os.docs.map(d=>d.data()), ss.docs.map(d=>d.data()), Date.now());
+          result.innerHTML = tkBuildResult(code, ts.docs.map(d=>d.data()), os.docs.map(d=>d.data()), ss.docs.map(d=>d.data()), Date.now(), ns ? ns.docs.map(d=>d.data()) : []);
         }catch(e){
           console.error(e);
           if(mine !== seq) return;
@@ -3493,18 +3574,30 @@ html[data-kind="frame"] .theme-ground::before{
       const fmt = (ms)=> ms ? new Date(ms).toLocaleString('fr-FR', {dateStyle:'short', timeStyle:'short'}) : null;
       const statutLabel = { attente:'En attente', validee:'Validée', refusee:'Refusée' };
       const badgeClass = { attente:'vendu', validee:'utilise', refusee:'stock' };
+      const E = window.SHAMAN_AGENT.esc;
+      // Qui a vendu : l'agent commercial (nom + code) ou « Sans agent »
+      const vendeur = (nom, code) => nom
+        ? `<br><span style="color:var(--ok-text);font-weight:600;">🤝 ${E(nom)} (${E(code||'')})</span>`
+        : `<br><span style="color:var(--muted);">Sans agent</span>`;
       const tbody = document.getElementById('historyTable');
       if(!tbody) return;
-      tbody.innerHTML = rows.map(r=>`
+      tbody.innerHTML = rows.map(r=> r.__phys ? `
         <tr>
-          <td>${window.SHAMAN_AGENT.esc(r.phone||'')}</td>
-          <td>${window.SHAMAN_AGENT.esc(r.forfaitLabel||'')}<br><span style="color:var(--muted);">${window.SHAMAN_AGENT.esc(r.montant||0)} FCFA</span></td>
+          <td>🏷️ Ticket physique<br><span style="font-family:'IBM Plex Mono',monospace;">${E(r.ticketCode||'')}</span>${vendeur(r.agentNom, r.agentCode)}</td>
+          <td>${E(r.forfaitLabel||'')}<br><span style="color:var(--muted);">${E(r.montant||0)} FCFA</span></td>
+          <td><span class="badge utilise">Vendu</span></td>
+          <td>Vente : ${fmt(r.venteMs)||'—'}</td>
+          <td><button class="row-action" data-phys="${E(r.key)}">Facture</button></td>
+        </tr>` : `
+        <tr>
+          <td>${E(r.phone||'')}${vendeur(r.agentNom, r.agentCode)}</td>
+          <td>${E(r.forfaitLabel||'')}<br><span style="color:var(--muted);">${E(r.montant||0)} FCFA</span></td>
           <td><span class="badge ${badgeClass[r.statut]||'stock'}">${statutLabel[r.statut]||r.statut}</span></td>
           <td>Achat : ${fmt(r.created)||'—'}${r.validatedAt ? `<br>Validé : ${fmt(r.validatedAt.toMillis ? r.validatedAt.toMillis() : null)}` : ''}</td>
           <td><button class="row-action" data-id="${r.id}">Facture</button>${r.statut==='validee' && r.ticketCode ? `<button class="wa-row" data-wa="${r.id}" title="Renvoyer le code au client sur WhatsApp">💬 Code</button>` : ''}</td>
         </tr>`).join('') || '<tr><td colspan="5" class="empty">Aucun résultat.</td></tr>';
       tbody.querySelectorAll('.row-action').forEach(btn=>{
-        btn.onclick = ()=> afficherFacture(btn.dataset.id);
+        btn.onclick = ()=> btn.dataset.phys ? window.afficherFactureVente(btn.dataset.phys) : afficherFacture(btn.dataset.id);
       });
       // Renvoyer le code au client sur WhatsApp (utile s'il l'a perdu)
       tbody.querySelectorAll('.wa-row').forEach(btn=>{
@@ -3515,15 +3608,21 @@ html[data-kind="frame"] .theme-ground::before{
         };
       });
     }
-    const historySearch = document.getElementById('historySearch');
-    if(historySearch){
-      historySearch.addEventListener('input', ()=>{
-        const q = historySearch.value.trim().toLowerCase();
-        const all = window.__allOrderRows || [];
-        const filtered = q ? all.filter(r => ((r.phone||'')+' '+(r.forfaitLabel||'')).toLowerCase().includes(q)) : all;
-        renderHistoryTable(filtered);
-      });
+    // Achats en ligne + ventes physiques (avec ou sans agent) dans un même historique
+    function historyRows(){
+      const orders = window.__allOrderRows || [];
+      const phys = (window.__notifVentesPhysiques ? window.__notifVentesPhysiques() : []).map(p => ({ ...p, __phys:true, created:p.venteMs }));
+      return orders.concat(phys).sort((a,b)=> (b.created||0) - (a.created||0));
     }
+    function refreshHistory(){
+      const box = document.getElementById('historySearch');
+      const q = box ? box.value.trim().toLowerCase() : '';
+      const all = historyRows();
+      renderHistoryTable(q ? all.filter(r => [r.phone, r.forfaitLabel, r.agentNom, r.agentCode, r.ticketCode, r.__phys ? 'physique' : 'en ligne', r.agentNom ? 'agent' : 'sans agent'].join(' ').toLowerCase().includes(q)) : all);
+    }
+    window.__refreshHistory = refreshHistory;
+    const historySearch = document.getElementById('historySearch');
+    if(historySearch) historySearch.addEventListener('input', refreshHistory);
 
     // --- Tableau de bord : calculé entièrement à partir des tickets déjà
     // chargés ci-dessus (même écouteur), donc sans lecture Firestore de plus.
@@ -3718,7 +3817,8 @@ html[data-kind="frame"] .theme-ground::before{
       });
       rows.sort((a,b)=>b.created-a.created);
       window.__allOrderRows = rows; // gardé pour la recherche
-      renderHistoryTable(rows);
+      refreshHistory();
+      if(window.__notifSync) window.__notifSync();   // crée les notifications des ventes validées
     });
 
     window.afficherFacture = function(orderId){
@@ -3726,31 +3826,47 @@ html[data-kind="frame"] .theme-ground::before{
       if(!o) return;
       const fmt = (ts)=> ts?.toMillis ? new Date(ts.toMillis()).toLocaleString('fr-FR', {dateStyle:'long', timeStyle:'medium'}) : null;
       const statutLabel = { attente:'En attente de validation', validee:'Validée', refusee:'Refusée' };
+      const E = window.SHAMAN_AGENT.esc;
+      const fmtMs = (t)=> t ? new Date(t).toLocaleString('fr-FR', {dateStyle:'long', timeStyle:'medium'}) : null;
+      // Notification de vente : qui a vendu (agent commercial ou non), quoi, quand
+      const nt = window.__notifById ? window.__notifById('o_' + orderId) : null;
+      const ag = o.agentNom ? (window.__notifAgentInfo ? window.__notifAgentInfo(o.agentNom, o.agentCode) : { nom:o.agentNom, code:o.agentCode, statutTxt:'' }) : null;
+      const blocNotif = [
+        ['', ''],
+        ['#', '🔔 NOTIFICATION DE VENTE'],
+        ['Type de vente', 'En ligne (code envoyé au client)'],
+        ['Vendu par', ag ? 'Agent commercial' : 'Sans agent commercial (achat direct du client)'],
+        ...(ag ? [['Nom de l\'agent', E(ag.nom)], ['Code agent', E(ag.code || '')], ['Statut de l\'agent', E(ag.statutTxt || '—')]] : []),
+        ['Vente enregistrée le', o.statut === 'validee' ? (fmt(o.validatedAt) || '—') : 'Aucune : commande non validée'],
+        ['Notification enregistrée le', o.statut !== 'validee' ? '—' : (nt ? (nt.rattrape ? 'Rattrapée après coup' : (fmtMs(Number(nt.createdMs)) || '—')) : 'Non enregistrée')],
+      ];
       const lignes = [
-        ['N° de commande', orderId],
-        ['Client (numéro)', o.phone || '—'],
-        ['Forfait', o.forfaitLabel || '—'],
-        ['Montant', `${o.montant || 0} FCFA`],
-        ['Statut', statutLabel[o.statut] || o.statut],
-        ['Code ticket', o.ticketCode || '—'],
-        ...(o.agentNom ? [['Agent commercial', window.SHAMAN_AGENT.esc(o.agentNom) + ' (' + window.SHAMAN_AGENT.esc(o.agentCode || '') + ')']] : []),
+        ['N° de commande', E(orderId)],
+        ['Client (numéro)', E(o.phone || '—')],
+        ['Forfait', E(o.forfaitLabel || '—')],
+        ['Montant', `${E(o.montant || 0)} FCFA`],
+        ['Statut', E(statutLabel[o.statut] || o.statut)],
+        ['Code ticket', E(o.ticketCode || '—')],
         ['', ''],
         ['Achat effectué le', fmt(o.createdAt) || '—'],
         ['Paiement validé le', fmt(o.validatedAt) || '—'],
         ['Code envoyé sur WhatsApp le', fmt(o.waSentAt) || 'Non envoyé / non enregistré'],
         ['Connexion Wi-Fi tentée le', fmt(o.connectAt) || 'Non tentée / non enregistrée'],
+        ...blocNotif,
       ];
       document.getElementById('invoiceContent').innerHTML = `
         <div style="text-align:center;font-weight:700;font-size:15px;margin-bottom:4px;">WI-FI 6 SHAMAN HOTSPOT</div>
         <div style="text-align:center;color:var(--muted);margin-bottom:14px;">SHAMAN CHOOZ PRODUCTION · Tel. 07 48 93 56 86</div>
         <hr style="border:none;border-top:1px dashed var(--line);margin:10px 0;">
-        ${lignes.map(([l,v])=> l ? `<div style="display:flex;justify-content:space-between;gap:10px;"><span style="color:var(--muted);">${l}</span><span style="text-align:right;">${v}</span></div>` : '<hr style="border:none;border-top:1px dashed var(--line);margin:10px 0;">').join('')}
+        ${lignes.map(([l,v])=> l === '#' ? `<div style="font-weight:700;margin:2px 0 6px;">${v}</div>` : l ? `<div style="display:flex;justify-content:space-between;gap:10px;"><span style="color:var(--muted);">${l}</span><span style="text-align:right;">${v}</span></div>` : '<hr style="border:none;border-top:1px dashed var(--line);margin:10px 0;">').join('')}
       `;
       ouvrirEcran('invoice');
     };
 
     // Espace "Agents commerciaux" (script séparé en bas de page)
     try{ if(window.__agentsAdminInit) window.__agentsAdminInit(); }catch(e){ console.error(e); }
+    // Notifications de ventes (script séparé en bas de page)
+    try{ if(window.__notifInit) window.__notifInit(); }catch(e){ console.error(e); }
   }
 
   // Si on arrive directement sur #admin et que Firebase est déjà prêt
@@ -4178,6 +4294,7 @@ window.__agentsAdminInit = function(){
   onSnapshot(collection(db, 'agents'), snap => {
     st.agents = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     loaded.agents = true; renderAll(); scheduleSync();
+    if(window.__notifRender) window.__notifRender();
   }, onErr('Agents'));
   onSnapshot(collection(db, 'agent_codes'), snap => {
     st.codesDocs = {}; snap.docs.forEach(d => { st.codesDocs[d.id] = d.data(); });
@@ -4195,6 +4312,7 @@ window.__agentsAdminInit = function(){
     st.salesDocs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     renderAll();
     reconcile();
+    if(window.__notifSync) window.__notifSync();     // notifications des ventes physiques confirmées
   }, onErr('Ventes des agents'));
   onSnapshot(collection(db, 'agent_payouts'), snap => {
     st.payouts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -4383,6 +4501,7 @@ window.__agentsAdminInit = function(){
           <button type="button" data-act="taux" data-id="${esc(a.id)}">% Changer le pourcentage</button>
           <button type="button" data-act="chcode" data-id="${esc(a.id)}">🔑 Changer le code</button>
           <button type="button" data-act="detail" data-id="${esc(a.id)}">Détail</button>
+          <button type="button" data-act="notif" data-id="${esc(a.id)}">🔔 Notifications${(window.__notifAgentUnread && window.__notifAgentUnread(a)) ? ' (' + window.__notifAgentUnread(a) + ' nouvelle' + (window.__notifAgentUnread(a) > 1 ? 's' : '') + ')' : ''}</button>
           <button type="button" data-act="share" data-id="${esc(a.id)}">💬 Envoyer l'accès</button>
           <button type="button" data-act="copy" data-id="${esc(a.id)}">Copier le code</button>
           <button type="button" data-act="${actif ? 'off' : 'on'}" data-id="${esc(a.id)}">${actif ? 'Désactiver' : 'Réactiver'}</button>
@@ -4620,6 +4739,7 @@ window.__agentsAdminInit = function(){
       if(act === 'copy'){ try{ await navigator.clipboard.writeText(agent.code); b.textContent = 'Copié ✓'; }catch(err){ prompt('Code à copier :', agent.code); } }
       else if(act === 'share'){ openWa(accessMessage(agent.nom, agent.code)); }
       else if(act === 'detail'){ $('agFilter').value = agent.id; renderAll(); $('agSalesCard').scrollIntoView({ behavior: 'smooth' }); }
+      else if(act === 'notif'){ if(window.__notifOpenAgent) window.__notifOpenAgent(agent.id); }
       else if(act === 'taux'){
         const cur = tauxActuel(agent);
         const txt = prompt('Nouveau pourcentage de gains pour ' + agent.nom + '\n(actuellement ' + fmtTaux(cur) + ') :', String(cur).replace('.', ','));
@@ -4708,7 +4828,7 @@ window.__agentsAdminInit = function(){
       } else if(b.dataset.act === 'confirm'){
         const sel = document.querySelector('select[data-sel="' + v.key.replace(/"/g, '') + '"]');
         const f = FORFAITS.find(x => x.id === (sel && sel.value)); if(!f) return;
-        await updateDoc(doc(db, 'agent_sales', v.key), { statut: 'confirmee', forfaitId: f.id, forfaitLabel: f.label, montant: f.prix, manuel: true, motif: '' });
+        await updateDoc(doc(db, 'agent_sales', v.key), { statut: 'confirmee', forfaitId: f.id, forfaitLabel: f.label, montant: f.prix, manuel: true, motif: '', resolvedAt: serverTimestamp() });
       }
     }catch(err){ showErr('Action impossible : ' + err.message); }
   });
@@ -4773,6 +4893,440 @@ window.__agentsAdminInit = function(){
   });
 
   $('agNewTaux').addEventListener('input', () => { $('agNewTaux').dataset.touched = '1'; });
+  // Lecture seule pour le module « Notifications de ventes »
+  window.__agentsAPI = { renderAll, agents: () => st.agents, sales: () => st.salesDocs, byCode: agentsByCode, canon };
+  renderAll();
+  if(window.__notifSync) window.__notifSync();
+};
+</script>
+
+<!-- ============================================================
+  NOTIFICATIONS DE VENTES — espace administrateur
+  Chaque ticket vendu (en ligne ou physique, par un agent commercial ou non)
+  crée UNE notification dans la collection "notifications" :
+   - o_<commande>  : vente en ligne (commande validée par vous)
+   - p_<vente>     : vente physique déclarée par un agent et confirmée
+   - d_<ticket>    : vente physique sans agent, enregistrée par vous
+  L'identifiant est fixe : une vente ne crée jamais deux notifications.
+  Lu / non lu : meta/notif_state (un seul document, pas une écriture par notification).
+============================================================= -->
+<script>
+window.__notifInit = function(){
+  if(window.__notifStarted) return;
+  window.__notifStarted = true;
+
+  const A = window.SHAMAN_AGENT, db = window.__db, fb = window.__fb;
+  if(!A || !db || !fb) return;
+  const { collection, doc, setDoc, getDocs, updateDoc, onSnapshot, query, where, writeBatch, serverTimestamp } = fb;
+  const $ = id => document.getElementById(id);
+  const esc = A.esc, canon = A.normCode;
+  const ms = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : (typeof t === 'number' ? t : 0);
+  const fmt = t => t ? new Date(t).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+  const fmtLong = t => t ? new Date(t).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'medium' }) : '—';
+  const fcfa = n => (Number(n) || 0).toLocaleString('fr-FR') + ' FCFA';
+  const showErr = m => { if(window.__showAdminError) window.__showAdminError(m); else console.error(m); };
+  const STATE_REF = () => doc(db, 'meta', 'notif_state');
+  const api = () => window.__agentsAPI || null;
+
+  const S = { notifs: [], state: null, stateLoaded: false, notifsLoaded: false, first: true,
+              filter: 'all', agentSel: '', limit: 60, pending: new Set(), initWriting: false, errShown: false, sig: '' };
+
+  function fail(e){
+    console.error(e);
+    if(S.errShown) return;
+    S.errShown = true;
+    showErr('Notifications de ventes : ' + (e && e.message ? e.message : e) + ' — publiez le fichier firestore.rules mis à jour dans Firebase (voir README, « Notifications de ventes »).');
+  }
+
+  // ---------------- agents : retrouver l'agent d'après le code (anciens codes compris) ----------------
+  function agentOf(code){
+    const a = api();
+    return (a && code) ? (a.byCode().get(a.canon(code)) || null) : null;
+  }
+  function infoOf(nom, code){
+    const a = agentOf(code), ready = !!api();
+    let statut = 'actif', txt = 'Actif';
+    if(!ready){ statut = ''; txt = ''; }
+    else if(!a){ statut = 'inconnu'; txt = '⚠️ Code agent inconnu (absent de votre liste d\'agents)'; }
+    else if(a.supprime){ statut = 'supprimé'; txt = 'Agent supprimé (corbeille)'; }
+    else if(a.actif === false){ statut = 'désactivé'; txt = 'Agent désactivé'; }
+    return { nom: a ? a.nom : nom, code: code, statut, statutTxt: txt, agent: a };
+  }
+  window.__notifAgentInfo = infoOf;
+  window.__notifById = id => S.notifs.find(n => n.id === id) || null;
+
+  // ---------------- lu / non lu ----------------
+  const readAll = () => Number(S.state && S.state.readAllMs) || 0;
+  const keyOf = n => {
+    if(!n.parAgent) return '_sans';
+    const a = agentOf(n.agentCode);
+    return a ? a.id : 'code_' + canon(n.agentCode || '');
+  };
+  const readFor = key => Math.max(readAll(), Number(S.state && S.state.readAgents && S.state.readAgents[key]) || 0);
+  const isUnread = n => !n.rattrape && (Number(n.createdMs) || 0) > readFor(keyOf(n));
+  window.__notifAgentUnread = a => S.notifs.filter(n => n.parAgent && keyOf(n) === a.id && isUnread(n)).length;
+
+  // ---------------- toutes les ventes connues (source : commandes + ventes d'agents) ----------------
+  function collectSales(){
+    const out = [];
+    (window.__allOrderRows || []).forEach(o => {
+      if(o.statut !== 'validee') return;
+      const t = ms(o.validatedAt);
+      if(!t) return;                     // validation en cours d'enregistrement : on attend la valeur du serveur
+      out.push({ id: 'o_' + o.id, canal: 'en_ligne', parAgent: !!o.agentNom, agentNom: o.agentNom || '', agentCode: o.agentCode || '',
+        ticketCode: String(o.ticketCode || ''), forfaitId: o.forfaitId || '', forfaitLabel: o.forfaitLabel || '', montant: Number(o.montant) || 0,
+        client: o.phone || '', orderId: o.id, saleId: '', ticketDocId: '', venteMs: t, confirmMs: t });
+    });
+    const a = api();
+    (a ? a.sales() : []).forEach(x => {
+      if(x.id.indexOf('o_') === 0 || x.statut !== 'confirmee') return;
+      const vente = Number(x.clientTime) || ms(x.syncedAt) || ms(x.resolvedAt);
+      out.push({ id: 'p_' + x.id, canal: 'physique', parAgent: true, agentNom: x.agentNom || '', agentCode: x.agentCode || '',
+        ticketCode: String(x.ticketCode || ''), forfaitId: x.forfaitId || '', forfaitLabel: x.forfaitLabel || '', montant: Number(x.montant) || 0,
+        client: '', orderId: '', saleId: x.id, ticketDocId: x.ticketDocId || '', venteMs: vente, confirmMs: ms(x.resolvedAt) || vente });
+    });
+    return out;
+  }
+  function toDoc(v, rattrape){
+    const vente = Number(v.venteMs) || Date.now();
+    return { canal: v.canal, parAgent: !!v.parAgent, agentNom: v.agentNom || '', agentCode: v.agentCode || '',
+      ticketCode: String(v.ticketCode || ''), forfaitId: v.forfaitId || '', forfaitLabel: v.forfaitLabel || '', montant: Number(v.montant) || 0,
+      client: v.client || '', orderId: v.orderId || '', saleId: v.saleId || '', ticketDocId: v.ticketDocId || '',
+      venteMs: vente, createdMs: rattrape ? vente : Date.now(), rattrape: !!rattrape, createdAt: serverTimestamp() };
+  }
+  // Ventes physiques (avec ou sans agent), pour l'historique et les factures
+  window.__notifVentesPhysiques = function(){
+    const map = new Map();
+    collectSales().filter(v => v.canal === 'physique').forEach(v => map.set(v.id, v));
+    S.notifs.filter(n => n.canal === 'physique').forEach(n => { if(!map.has(n.id)) map.set(n.id, n); });
+    return Array.from(map.values()).map(v => ({ key: v.id, canal: 'physique', parAgent: !!v.parAgent, agentNom: v.agentNom || '', agentCode: v.agentCode || '',
+      ticketCode: v.ticketCode, forfaitLabel: v.forfaitLabel || '', montant: v.montant || 0, venteMs: Number(v.venteMs) || 0 }));
+  };
+
+  // ---------------- création automatique des notifications ----------------
+  let syncing = false, again = false;
+  async function sync(){
+    if(!S.stateLoaded || !S.notifsLoaded) return;
+    if(!S.state){
+      if(!S.initWriting){
+        S.initWriting = true;
+        // première utilisation : les ventes d'avant ne déclenchent aucune alerte
+        try{ await setDoc(STATE_REF(), { activatedMs: Date.now(), readAllMs: Date.now(), readAgents: {} }); }
+        catch(e){ S.initWriting = false; fail(e); }
+      }
+      return;
+    }
+    if(!S.state.activatedMs){
+      if(!S.initWriting){
+        S.initWriting = true;
+        try{ await setDoc(STATE_REF(), { activatedMs: Date.now() }, { merge: true }); }catch(e){ S.initWriting = false; fail(e); }
+      }
+      return;
+    }
+    if(syncing){ again = true; return; }
+    syncing = true;
+    try{
+      do{
+        again = false;
+        const have = new Set(S.notifs.map(n => n.id));
+        const act = Number(S.state.activatedMs) || 0;
+        const todo = collectSales().filter(v => !have.has(v.id) && !S.pending.has(v.id) && v.confirmMs >= act);
+        for(let k = 0; k < todo.length; k += 400){
+          const chunk = todo.slice(k, k + 400), batch = writeBatch(db);
+          chunk.forEach(v => { S.pending.add(v.id); batch.set(doc(db, 'notifications', v.id), toDoc(v, false)); });
+          try{ await batch.commit(); }catch(e){ chunk.forEach(v => S.pending.delete(v.id)); throw e; }
+        }
+      } while(again);
+    }catch(e){ fail(e); }
+    finally{ syncing = false; }
+  }
+  window.__notifSync = function(){ renderAll(); sync(); };
+  window.__notifRender = function(){ renderAll(); };
+
+  // ---------------- écoutes Firestore ----------------
+  const onErr = nom => e => fail(new Error(nom + ' : ' + e.message));
+  onSnapshot(collection(db, 'notifications'), snap => {
+    S.notifs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    S.notifsLoaded = true;
+    if(!S.first){
+      const fresh = snap.docChanges().filter(c => c.type === 'added').map(c => ({ id: c.doc.id, ...c.doc.data() })).filter(n => !n.rattrape);
+      if(fresh.length) alertNew(fresh);
+    }
+    S.first = false;
+    renderAll(); sync();
+  }, onErr('Notifications'));
+  onSnapshot(STATE_REF(), snap => {
+    S.state = snap.exists() ? snap.data() : null;
+    S.stateLoaded = true;
+    renderAll(); sync();
+  }, onErr('Réglages des notifications'));
+
+  // ---------------- alerte à l'écran, son, notification du téléphone ----------------
+  function toast(txt){
+    const old = document.getElementById('ntToast'); if(old) old.remove();
+    const d = document.createElement('div');
+    d.id = 'ntToast'; d.className = 'nt-toast'; d.textContent = txt;
+    d.onclick = () => { d.remove(); location.hash = '#admin-notifications'; };
+    document.body.appendChild(d);
+    setTimeout(() => { if(d.parentNode) d.remove(); }, 9000);
+  }
+  function sysNotify(txt, tag){
+    try{
+      if(!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+      const opts = { body: txt, tag: tag, icon: 'icon-192.png' };
+      if(navigator.serviceWorker && navigator.serviceWorker.ready)
+        navigator.serviceWorker.ready.then(r => r.showNotification('SHAMAN CHOOZ', opts)).catch(() => { try{ new Notification('SHAMAN CHOOZ', opts); }catch(e){} });
+      else new Notification('SHAMAN CHOOZ', opts);
+    }catch(e){}
+  }
+  function alertNew(list){
+    const n = list[0];
+    const who = n.parAgent ? "par l'agent " + n.agentNom : 'sans agent commercial';
+    const txt = '🔔 Nouvelle vente ' + (n.canal === 'en_ligne' ? 'en ligne' : 'physique') + ' : ticket ' + n.ticketCode
+      + (n.forfaitLabel ? ' · ' + n.forfaitLabel : '') + (n.montant ? ' · ' + fcfa(n.montant) : '') + ' — ' + who
+      + (list.length > 1 ? ' (+' + (list.length - 1) + ' autre' + (list.length > 2 ? 's' : '') + ')' : '');
+    try{ if(window.__playAlertSound) window.__playAlertSound(); }catch(e){}
+    toast(txt);
+    sysNotify(txt, n.id);
+  }
+
+  // ---------------- affichage ----------------
+  const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  function isExcluded(n){
+    const a = api(); if(!a) return false;
+    const id = n.canal === 'en_ligne' ? (n.orderId ? 'o_' + n.orderId : '') : (n.saleId || '');
+    if(!id) return false;
+    const s = a.sales().find(x => x.id === id);
+    return !!s && s.statut === 'rejetee';
+  }
+  function scoped(){
+    return S.notifs.filter(n => !S.agentSel || keyOf(n) === S.agentSel);
+  }
+  function visible(){
+    return scoped().filter(n => {
+      if(S.filter === 'en_ligne') return n.canal === 'en_ligne';
+      if(S.filter === 'physique') return n.canal === 'physique';
+      if(S.filter === 'nonlues') return isUnread(n);
+      return true;
+    }).sort((a, b) => (Number(b.createdMs) || 0) - (Number(a.createdMs) || 0) || (Number(b.venteMs) || 0) - (Number(a.venteMs) || 0));
+  }
+
+  function renderBadge(){
+    const b = $('ntBadge'); if(!b) return;
+    const n = S.notifs.filter(isUnread).length;
+    b.hidden = !n; b.textContent = n;
+  }
+
+  function renderCards(){
+    const box = $('ntAgentCards'); if(!box) return;
+    const t0 = today0(), m = {};
+    S.notifs.forEach(n => {
+      const k = keyOf(n), r = m[k] || (m[k] = { n: 0, today: 0, unread: 0, last: 0 });
+      r.n++; if((Number(n.venteMs) || 0) >= t0) r.today++; if(isUnread(n)) r.unread++; r.last = Math.max(r.last, Number(n.venteMs) || 0);
+    });
+    const tot = Object.keys(m).reduce((s, k) => ({ n: s.n + m[k].n, today: s.today + m[k].today, unread: s.unread + m[k].unread, last: Math.max(s.last, m[k].last) }), { n: 0, today: 0, unread: 0, last: 0 });
+    const a = api(), list = [];
+    list.push({ k: '', nom: 'Tous', r: tot });
+    list.push({ k: '_sans', nom: '👤 Sans agent', r: m['_sans'] });
+    (a ? a.agents() : []).filter(x => !x.supprime || m[x.id]).slice().sort((x, y) => String(x.nom).localeCompare(String(y.nom)))
+      .forEach(x => list.push({ k: x.id, nom: '🤝 ' + x.nom + (x.actif === false ? ' (désactivé)' : ''), r: m[x.id] }));
+    Object.keys(m).filter(k => k.indexOf('code_') === 0).forEach(k => list.push({ k, nom: '⚠️ Agent inconnu', r: m[k], sub: k.slice(5) }));
+    box.innerHTML = list.map(c => {
+      const r = c.r || { n: 0, today: 0, unread: 0, last: 0 };
+      return `<button type="button" class="nt-card ${S.agentSel === c.k ? 'on' : ''}" data-k="${esc(c.k)}">
+        <b>${esc(c.nom)}</b>
+        ${c.sub ? `<span class="sub">code ${esc(c.sub)}</span>` : ''}
+        <span class="sub">${r.today} aujourd'hui · ${r.n} au total</span>
+        <span class="sub">Dernière vente : ${r.last ? esc(fmt(r.last)) : '—'}</span>
+        ${r.unread ? `<span class="un">${r.unread} nouvelle${r.unread > 1 ? 's' : ''}</span>` : ''}
+      </button>`;
+    }).join('');
+  }
+
+  function itemHtml(n){
+    const unread = isUnread(n), ex = isExcluded(n);
+    const info = n.parAgent ? infoOf(n.agentNom, n.agentCode) : null;
+    const flag = info && (info.statut === 'inconnu' || info.statut === 'supprimé' || info.statut === 'désactivé');
+    const seller = info
+      ? `<div class="nt-seller ${info.statut === 'inconnu' ? 'warn' : 'agent'}">🤝 Vendu par l'agent <b>${esc(info.nom)}</b> · code <b>${esc(n.agentCode)}</b>${flag ? '<br>' + esc(info.statutTxt) : ''}</div>`
+      : `<div class="nt-seller direct">👤 Vendu <b>sans agent commercial</b> (${n.canal === 'en_ligne' ? 'achat direct du client' : 'vente directe'})</div>`;
+    return `<div class="nt-item ${unread ? 'new' : ''} ${ex ? 'excl' : ''}">
+      <div class="nt-top"><span><span class="nt-code">${esc(n.ticketCode || '—')}</span>
+        <span class="ag-pill ${n.canal === 'en_ligne' ? 'online' : 'phys'}">${n.canal === 'en_ligne' ? '🛒 En ligne' : '🏷️ Physique'}</span>
+        ${unread ? '<span class="ag-pill warn">Nouvelle</span>' : ''}${ex ? '<span class="ag-pill off">Exclue des commissions</span>' : ''}</span></div>
+      <div class="nt-meta">${n.forfaitLabel ? esc(n.forfaitLabel) + ' · ' : ''}<b>${fcfa(n.montant)}</b>${n.client ? ' · client ' + esc(n.client) : ''}<br>
+        Vente : ${esc(fmt(Number(n.venteMs)))}${n.rattrape ? ' · <i>notification rattrapée</i>' : ' · notifiée : ' + esc(fmt(Number(n.createdMs)))}</div>
+      ${seller}
+      <div class="nt-acts">
+        <button type="button" data-act="facture" data-id="${esc(n.id)}">Facture</button>
+        <button type="button" data-act="ticket" data-code="${esc(n.ticketCode)}">🔎 Voir le ticket</button>
+      </div>
+    </div>`;
+  }
+
+  function renderList(){
+    const box = $('ntList'); if(!box) return;
+    if(!S.notifsLoaded){ box.innerHTML = '<div class="empty">Chargement…</div>'; return; }
+    const all = visible(), shown = all.slice(0, S.limit);
+    box.innerHTML = shown.map(itemHtml).join('') || '<div class="empty">Aucune notification pour ce filtre.</div>';
+    $('ntMore').hidden = all.length <= S.limit;
+    $('ntMore').textContent = 'Voir plus (' + (all.length - S.limit) + ')';
+    const unreadScope = scoped().filter(isUnread).length;
+    const label = S.agentSel === '' ? '✅ Tout marquer comme lu' : '✅ Marquer comme lues (cette sélection)';
+    const rb = $('ntReadAll'); rb.textContent = label; rb.disabled = !unreadScope;
+    document.querySelectorAll('#ntChips .ag-chip').forEach(c => c.classList.toggle('on', c.dataset.f === S.filter));
+  }
+
+  function renderBackfill(){
+    const b = $('ntBackfill'); if(!b) return;
+    const act = Number(S.state && S.state.activatedMs) || 0;
+    if(!S.notifsLoaded || !act){ b.hidden = true; return; }
+    const have = new Set(S.notifs.map(n => n.id));
+    const n = collectSales().filter(v => !have.has(v.id) && v.confirmMs < act).length;
+    b.hidden = !n;
+    b.textContent = '📥 Rattraper ' + n + ' vente' + (n > 1 ? 's' : '') + ' passée' + (n > 1 ? 's' : '');
+  }
+  function renderPerm(){
+    const b = $('ntPerm'); if(!b) return;
+    b.hidden = !('Notification' in window) || Notification.permission !== 'default';
+  }
+
+  function renderAll(){
+    try{
+      renderBadge(); renderCards(); renderList(); renderBackfill(); renderPerm();
+      if(window.__refreshHistory) window.__refreshHistory();
+      // le compteur « nouvelles » de chaque fiche agent suit les notifications
+      const sig = S.notifs.filter(isUnread).map(n => n.id).join(',') + '|' + (api() ? api().agents().length : 0);
+      if(sig !== S.sig){ S.sig = sig; if(api()) api().renderAll(); }
+    }catch(e){ console.error(e); }
+  }
+
+  // ---------------- actions ----------------
+  $('ntAgentCards').addEventListener('click', e => {
+    const b = e.target.closest('.nt-card'); if(!b) return;
+    S.agentSel = b.dataset.k; S.limit = 60; renderAll();
+  });
+  $('ntChips').addEventListener('click', e => {
+    const b = e.target.closest('.ag-chip'); if(!b) return;
+    S.filter = b.dataset.f; S.limit = 60; renderAll();
+  });
+  $('ntMore').addEventListener('click', () => { S.limit += 60; renderAll(); });
+  $('ntList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]'); if(!b) return;
+    if(b.dataset.act === 'facture'){
+      const n = S.notifs.find(x => x.id === b.dataset.id); if(!n) return;
+      if(n.canal === 'en_ligne' && n.orderId && window.afficherFacture) window.afficherFacture(n.orderId);
+      else window.afficherFactureVente(n.id);
+    } else if(b.dataset.act === 'ticket'){
+      const inp = $('tkSearchInput'); if(!inp) return;
+      inp.value = b.dataset.code; location.hash = '#admin-recherche';
+      inp.dispatchEvent(new Event('input'));
+    }
+  });
+  $('ntReadAll').addEventListener('click', async () => {
+    if(!S.state) return;
+    try{
+      if(S.agentSel) await setDoc(STATE_REF(), { readAgents: { [S.agentSel]: Date.now() } }, { merge: true });
+      else await setDoc(STATE_REF(), { readAllMs: Date.now() }, { merge: true });
+    }catch(e){ fail(e); }
+  });
+  $('ntPerm').addEventListener('click', async () => {
+    try{
+      const r = await Notification.requestPermission();
+      $('ntMsg').style.color = r === 'granted' ? 'var(--ok-text)' : 'var(--bad-text)';
+      $('ntMsg').textContent = r === 'granted'
+        ? "✅ Alertes activées : le téléphone vous prévient d'une nouvelle vente quand l'application est ouverte en arrière-plan."
+        : "Alertes refusées : vous les verrez toujours à l'écran et par le son quand l'application est ouverte.";
+    }catch(e){}
+    renderPerm();
+  });
+  $('ntBackfill').addEventListener('click', async () => {
+    const act = Number(S.state && S.state.activatedMs) || 0;
+    const have = new Set(S.notifs.map(n => n.id));
+    const todo = collectSales().filter(v => !have.has(v.id) && v.confirmMs < act);
+    if(!todo.length) return;
+    if(!confirm('Créer ' + todo.length + ' notification(s) pour les ventes faites avant l\'activation des notifications ?\n\nElles seront marquées « rattrapées » et ne déclenchent aucune alerte.')) return;
+    const msg = $('ntMsg'); msg.style.color = 'var(--muted)'; msg.textContent = 'Enregistrement en cours…';
+    try{
+      for(let k = 0; k < todo.length; k += 400){
+        const batch = writeBatch(db);
+        todo.slice(k, k + 400).forEach(v => batch.set(doc(db, 'notifications', v.id), toDoc(v, true)));
+        await batch.commit();
+      }
+      msg.style.color = 'var(--ok-text)'; msg.textContent = '✅ ' + todo.length + ' vente(s) passée(s) ajoutée(s) aux notifications.';
+      setTimeout(() => { msg.textContent = ''; }, 6000);
+    }catch(e){ msg.textContent = ''; fail(e); }
+  });
+
+  // Vente d'un ticket physique par vous-même (sans agent)
+  async function venteDirecte(){
+    const msg = $('ntDirectMsg');
+    const set = (t, ok) => { msg.style.color = ok ? 'var(--ok-text)' : 'var(--bad-text)'; msg.textContent = t; };
+    const code = $('ntDirectCode').value.trim();
+    if(!code){ set('Tapez le code du ticket physique vendu.'); return; }
+    const vals = [code]; if(/^\d+$/.test(code)) vals.push(Number(code));
+    try{
+      const snap = await getDocs(query(collection(db, 'tickets'), where('code', 'in', vals)));
+      if(snap.empty){ set("Ce code n'existe pas dans votre stock."); return; }
+      const phys = snap.docs.find(d => d.data().statut === 'physique');
+      if(!phys){
+        const t0 = snap.docs[0].data();
+        if(t0.statut === 'stock') set("Ce ticket est dans le stock EN LIGNE (réservé aux achats en ligne). Importez-le d'abord comme ticket physique.");
+        else set('Ce ticket est déjà ' + (t0.statut === 'utilise' ? 'utilisé' : 'vendu') + ' : il ne peut pas être vendu de nouveau (voir « Rechercher un ticket »).');
+        return;
+      }
+      const t = phys.data(), f = FORFAITS.find(x => x.id === t.forfaitId);
+      if(!f){ set('Forfait du ticket inconnu.'); return; }
+      if(!confirm('Enregistrer la vente du ticket ' + t.code + ' (' + f.label + ', ' + f.prix + ' FCFA) SANS agent commercial ?')) return;
+      await updateDoc(doc(db, 'tickets', phys.id), { statut: 'vendu', vendAt: serverTimestamp(), vendPhone: '', vendAgent: '', vendAgentCode: '', vendDirect: true });
+      try{
+        await setDoc(doc(db, 'notifications', 'd_' + phys.id), toDoc({ canal: 'physique', parAgent: false, ticketCode: String(t.code), forfaitId: f.id, forfaitLabel: f.label, montant: f.prix, ticketDocId: phys.id, venteMs: Date.now() }, false));
+      }catch(e){ fail(e); }
+      $('ntDirectCode').value = '';
+      set('✅ Vente enregistrée : ticket ' + t.code + ' (' + f.label + ') · sans agent commercial.', true);
+      if(window.refreshPhysCounts) window.refreshPhysCounts();
+    }catch(e){ set('Impossible d\'enregistrer : ' + e.message); }
+  }
+  $('ntDirectBtn').addEventListener('click', venteDirecte);
+  $('ntDirectCode').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); venteDirecte(); } });
+
+  // Ouvrir la page filtrée sur un agent (bouton « Notifications » de sa fiche)
+  window.__notifOpenAgent = function(id){
+    S.agentSel = id; S.filter = 'all'; S.limit = 60;
+    location.hash = '#admin-notifications';
+    renderAll();
+  };
+
+  // ---------------- facture d'une vente physique ----------------
+  window.afficherFactureVente = function(key){
+    const v = window.__notifVentesPhysiques().find(x => x.key === key);
+    if(!v) return;
+    const nt = S.notifs.find(n => n.id === key);
+    const info = v.parAgent ? infoOf(v.agentNom, v.agentCode) : null;
+    const lignes = [
+      ['N° de vente', esc(key)],
+      ['Type', 'Ticket physique'],
+      ['Forfait', esc(v.forfaitLabel || '—')],
+      ['Montant', esc(v.montant || 0) + ' FCFA'],
+      ['Code ticket', esc(v.ticketCode || '—')],
+      ['', ''],
+      ['Vente effectuée le', esc(fmtLong(v.venteMs))],
+      ['', ''],
+      ['#', '🔔 NOTIFICATION DE VENTE'],
+      ['Type de vente', 'Physique (ticket imprimé)'],
+      ['Vendu par', info ? 'Agent commercial' : 'Sans agent commercial (vente directe)'],
+      ...(info ? [["Nom de l'agent", esc(info.nom)], ['Code agent', esc(v.agentCode || '')], ["Statut de l'agent", esc(info.statutTxt || '—')]] : []),
+      ['Notification enregistrée le', nt ? (nt.rattrape ? 'Rattrapée après coup' : esc(fmtLong(Number(nt.createdMs)))) : 'Non enregistrée'],
+    ];
+    document.getElementById('invoiceContent').innerHTML = `
+      <div style="text-align:center;font-weight:700;font-size:15px;margin-bottom:4px;">WI-FI 6 SHAMAN HOTSPOT</div>
+      <div style="text-align:center;color:var(--muted);margin-bottom:14px;">SHAMAN CHOOZ PRODUCTION · Tel. 07 48 93 56 86</div>
+      <hr style="border:none;border-top:1px dashed var(--line);margin:10px 0;">
+      ${lignes.map(([l, val]) => l === '#' ? `<div style="font-weight:700;margin:2px 0 6px;">${val}</div>` : l ? `<div style="display:flex;justify-content:space-between;gap:10px;"><span style="color:var(--muted);">${l}</span><span style="text-align:right;">${val}</span></div>` : '<hr style="border:none;border-top:1px dashed var(--line);margin:10px 0;">').join('')}
+    `;
+    window.ouvrirEcran('invoice');
+  };
+
   renderAll();
 };
 </script>

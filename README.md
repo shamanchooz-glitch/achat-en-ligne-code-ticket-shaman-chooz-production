@@ -2,6 +2,27 @@
 
 Application en un seul fichier `index.html` : boutique client + tableau de bord admin, avec connexion automatique au Wi-Fi et fonctionnement hors-ligne.
 
+## 🔔 Notifications de ventes (tickets en ligne et physiques, avec ou sans agent)
+
+**Principe :** chaque ticket vendu crée une notification qui dit **quoi** (code ticket, forfait, montant), **comment** (en ligne ou physique), **par qui** (nom + code de l'agent commercial, ou « sans agent commercial ») et **quand** (heure de la vente, heure de la notification). C'est votre journal de contrôle : qui a fait quoi, et quand.
+
+**Où la voir :** `#admin` → **🔔 Notifications de ventes** (pastille rouge = nombre de nouvelles ventes).
+- **Une carte par agent** (+ « Sans agent ») : ventes du jour, total, dernière vente, nouvelles. Touchez une carte pour ne voir que cet agent. Le bouton **🔔 Notifications** sur la fiche de chaque agent (page Agents commerciaux) ouvre directement ses notifications.
+- Filtres : Toutes · 🛒 En ligne · 🏷️ Physique · 🔴 Non lues. **✅ Tout marquer comme lu** (ou « marquer comme lues » pour l'agent sélectionné).
+- Quand une vente arrive pendant que vous êtes dans l'admin : bandeau en haut de l'écran + son + vibration. Bouton **📲 Activer les alertes sur ce téléphone** : le téléphone affiche aussi une alerte quand l'application est ouverte en arrière-plan (pas quand elle est fermée : il n'y a pas de serveur d'envoi).
+
+**Dans les factures :** la facture d'un achat en ligne contient maintenant un bloc **🔔 NOTIFICATION DE VENTE** (type de vente, vendu par : agent + nom + code + statut de l'agent, ou « sans agent commercial », date/heure). Les **ventes physiques** ont aussi leur facture : elles apparaissent dans **Historique des achats & factures** (🏷️ Ticket physique), avec le même bloc. Chaque ligne de l'historique indique l'agent ou « Sans agent ».
+
+**Dans la recherche d'un ticket :** la fiche du ticket affiche **Vendeur** (agent : nom + code + statut, ou « Sans agent commercial ») et la **notification de vente** (canal, vendeur, date de vente, date de notification), même si le ticket a été supprimé de la corbeille.
+
+**Vente physique sans agent :** page Notifications → **Vente d'un ticket physique sans agent** : tapez le code, le ticket passe en « vendu » et la notification « sans agent commercial » est enregistrée.
+
+**Premier passage :** les ventes faites **avant** l'activation ne déclenchent aucune alerte. Le bouton **📥 Rattraper N ventes passées** (affiché seulement s'il y en a) les ajoute au journal, marquées « rattrapées ». Les factures et la recherche fonctionnent déjà pour les ventes passées, sans ce bouton.
+
+**⚠️ À faire une seule fois :** ce ticket ajoute la collection `notifications` (le lu/non lu est dans `meta/notif_state`, déjà couvert). Remplacez `index.html` et `sw.js` sur GitHub, puis copiez de nouveau le fichier `firestore.rules` complet dans Firebase > Firestore Database > Règles > **Publier**. Sans cette étape, les ventes et les factures fonctionnent comme avant, mais aucune notification n'est enregistrée (l'application vous l'indique).
+
+**À savoir :** une notification est créée à l'instant où la vente est enregistrée chez vous : pour un achat en ligne, quand vous touchez **Valider** ; pour une vente physique d'agent, quand elle est vérifiée dans votre stock (à l'ouverture de l'espace admin, comme avant). L'heure de la vente reste celle du téléphone de l'agent.
+
 ## 🌍 Mode automatique : le design suit les fêtes du monde
 
 **Nouveau :** l'application change toute seule de design, chaque jour, sans que vous touchiez à rien.
