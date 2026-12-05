@@ -20,6 +20,12 @@ service cloud.firestore {
         && request.auth.token.firebase.sign_in_provider == 'password'
         && request.auth.token.email == 'admin@shamanchooz.wifi';
     }
+    // Routeur MikroTik : compte e-mail dédié (Firebase > Authentication), qui ne peut QUE signaler un ticket utilisé (mk_usage)
+    function isRouter() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email == 'routeur@shamanchooz.wifi';
+    }
     // Propriétaire du document (clients et agents sont connectés anonymement)
     function isOwner() {
       return signedIn() && resource.data.uid == request.auth.uid;
@@ -98,6 +104,20 @@ service cloud.firestore {
     }
     match /agent_payouts/{payoutId} {
       allow read, write: if isAdmin();
+    }
+    // Remises à zéro / règlements des agents (archivage des cycles)
+    match /agent_cycles/{cycleId} {
+      allow read, write: if isAdmin();
+    }
+
+    // ---------- Tickets signalés « utilisés » par le routeur (lus et effacés par l'application admin) ----------
+    match /mk_usage/{code} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isRouter()
+        && request.resource.data.keys().hasOnly(['code', 'fin'])
+        && request.resource.data.code == code
+        && strOk(request.resource.data.code, 1, 30)
+        && strOk(request.resource.data.fin, 19, 25);
     }
 
     // ---------- Notifications de ventes (en ligne / physique, avec ou sans agent) : administrateur uniquement ----------

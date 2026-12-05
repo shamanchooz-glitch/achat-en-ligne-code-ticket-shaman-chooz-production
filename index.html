@@ -1657,7 +1657,7 @@ html[data-kind="frame"] .theme-ground::before{
         <a href="#admin" class="page-back">← Retour</a>
         <div class="card">
           <h2>Synchroniser avec Mikhmon (CSV)</h2>
-          <p style="font-size:12px;color:var(--muted);margin:0 0 8px;">L'application ne voit pas directement le routeur : elle connaît l'état des tickets grâce au CSV. Dans Mikhmon, appuyez sur « CSV » (page Utilisateurs) puis choisissez ce fichier ici. Les tickets <b>déjà utilisés</b> dans Mikhmon sont bloqués (ils ne peuvent plus être vendus, ni en ligne ni par un agent) et la recherche les indique « en cours d'utilisation » ou « déjà utilisé ». Faites-le régulièrement : plus il est récent, plus les statuts sont exacts.</p>
+          <p style="font-size:12px;color:var(--muted);margin:0 0 8px;">Avec le script « shaman-sync » installé sur le routeur (voir README), les tickets utilisés sont signalés automatiquement : ce CSV ne sert plus que pour rattraper l'historique ou ajouter de nouveaux tickets. Sans le script, l'application ne voit pas le routeur : elle connaît l'état des tickets grâce au CSV. Dans Mikhmon, appuyez sur « CSV » (page Utilisateurs) puis choisissez ce fichier ici. Les tickets <b>déjà utilisés</b> dans Mikhmon sont bloqués (ils ne peuvent plus être vendus, ni en ligne ni par un agent) et la recherche les indique « en cours d'utilisation » ou « déjà utilisé ». Faites-le régulièrement : plus il est récent, plus les statuts sont exacts.</p>
           <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--ink);margin:0 0 8px;cursor:pointer;">
             <input type="checkbox" id="mkFull" style="margin-top:2px;">
             <span>J'ai créé de nouveaux tickets dans Mikhmon : les ajouter aussi au stock physique <span style="color:var(--muted);">(vérification complète, plus longue)</span></span>
@@ -1819,7 +1819,7 @@ html[data-kind="frame"] .theme-ground::before{
 
         <div class="card">
           <h2>Vente d'un ticket physique sans agent</h2>
-          <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Vous avez vendu vous-même un ticket imprimé ? Tapez son code : il passe en « vendu » et une notification « sans agent commercial » est enregistrée.</p>
+          <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Vous avez vendu vous-même un ticket imprimé ? Tapez son code : il passe en « vendu » et une notification « sans agent commercial » est enregistrée. S'il a déjà servi d'après Mikhmon (CSV synchronisé), il reste « utilisé » et la vente est ajoutée à son historique. Vous pouvez aussi le faire depuis « Rechercher un ticket ».</p>
           <div style="display:flex;gap:8px;">
             <input type="text" id="ntDirectCode" placeholder="Code du ticket physique" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:0;padding:12px;border-radius:8px;border:1px solid var(--line);font-size:16px;font-family:'IBM Plex Mono',monospace;">
             <button type="button" class="btn-primary" id="ntDirectBtn">Enregistrer</button>
@@ -3299,10 +3299,13 @@ html[data-kind="frame"] .theme-ground::before{
           const base = (physique && vendAt) ? vendAt : (tkMs(t.usedDetectedAt) || created);
           lignes.push(tkLigne('Corbeille', '🗑️ Oui : visible dans la page Corbeille' + (base ? `<br><span style="font-weight:500;color:var(--muted);">Suppression automatique vers le ${tkFmt(base + THIRTY)}</span>` : '')));
         }
+        // Vente d'un ticket physique par vous-même : possible s'il est en stock physique, ou déjà utilisé d'après Mikhmon sans vente enregistrée
+        const vendable = t.__id && (t.statut === 'physique' || (t.statut === 'utilise' && (t.utiliseMikhmon || t.importUtilise) && physique && !(vendAt || t.vendAgent || t.vendPhone)));
         cartes.push(`<div style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px;background:var(--surface);">
           <div>${tkBadge(titre, couleur)}</div>
           ${detail ? `<div style="font-size:13px;margin:8px 0 6px;">${detail}</div>` : ''}
           ${lignes.join('')}
+          ${vendable ? `<div style="margin-top:10px;"><button type="button" class="tk-sell" data-code="${tkEsc(t.code)}" style="border:1px solid var(--line);background:var(--surface);color:var(--accent);border-radius:8px;padding:9px 12px;font-size:13px;font-weight:700;cursor:pointer;">💰 Enregistrer la vente (sans agent)</button><div class="tk-sell-msg" style="font-size:12px;margin-top:6px;"></div></div>` : ''}
         </div>`);
       });
 
@@ -3378,6 +3381,11 @@ html[data-kind="frame"] .theme-ground::before{
         try{
           const vals = [code];
           if(/^\d+$/.test(code)) vals.push(Number(code));
+          // Signal du routeur pas encore traité (ticket utilisé à l'instant) : on l'applique avant d'afficher
+          try{
+            const sg = await getDoc(doc(db,"mk_usage",code));
+            if(sg.exists()){ await appliquerUsage(code, sg.data().fin); await deleteDoc(doc(db,"mk_usage",code)); }
+          }catch(e){ /* aucun signal, ou règles pas encore publiées : on ignore */ }
           const [ts, os, ss, ns] = await Promise.all([
             getDocs(query(collection(db,"tickets"), where("code","in",vals))),
             getDocs(query(collection(db,"orders"), where("ticketCode","in",vals))),
@@ -3386,13 +3394,24 @@ html[data-kind="frame"] .theme-ground::before{
             getDocs(query(collection(db,"notifications"), where("ticketCode","in",[...new Set(vals.map(String))]))).catch(()=>null)
           ]);
           if(mine !== seq) return; // une recherche plus récente a pris la place
-          result.innerHTML = tkBuildResult(code, ts.docs.map(d=>d.data()), os.docs.map(d=>d.data()), ss.docs.map(d=>d.data()), Date.now(), ns ? ns.docs.map(d=>d.data()) : []);
+          result.innerHTML = tkBuildResult(code, ts.docs.map(d=>({ ...d.data(), __id: d.id })), os.docs.map(d=>d.data()), ss.docs.map(d=>d.data()), Date.now(), ns ? ns.docs.map(d=>d.data()) : []);
         }catch(e){
           console.error(e);
           if(mine !== seq) return;
           result.innerHTML = `<div style="border:1px solid;border-radius:12px;padding:14px;margin-top:12px;${TK_COULEURS.rouge}font-size:13px;">La recherche a échoué : ${tkEsc(e.message)}</div>`;
         }
       }
+      // Bouton « Enregistrer la vente (sans agent) » d'une fiche ticket
+      result.addEventListener('click', async e=>{
+        const b = e.target.closest('.tk-sell'); if(!b) return;
+        const msg = b.parentNode.querySelector('.tk-sell-msg');
+        const say = (t, ok)=>{ msg.style.color = ok ? 'var(--ok-text)' : 'var(--bad-text)'; msg.textContent = t; };
+        if(!window.__venteDirecteCode){ say('Les notifications de ventes ne sont pas encore chargées : réessayez dans un instant.'); return; }
+        b.disabled = true;
+        const ok = await window.__venteDirecteCode(b.dataset.code, say);
+        b.disabled = false;
+        if(ok) setTimeout(()=>run(b.dataset.code), 600);   // la fiche se met à jour (vendeur, notification)
+      });
       // Recherche automatique dès que la saisie s'arrête (et tout de suite avec la touche Entrée)
       input.addEventListener('input', ()=>{
         clearTimeout(timer);
@@ -5258,34 +5277,46 @@ window.__notifInit = function(){
     }catch(e){ msg.textContent = ''; fail(e); }
   });
 
-  // Vente d'un ticket physique par vous-même (sans agent)
-  async function venteDirecte(){
-    const msg = $('ntDirectMsg');
-    const set = (t, ok) => { msg.style.color = ok ? 'var(--ok-text)' : 'var(--bad-text)'; msg.textContent = t; };
-    const code = $('ntDirectCode').value.trim();
-    if(!code){ set('Tapez le code du ticket physique vendu.'); return; }
+  // Vente d'un ticket physique par vous-même (sans agent).
+  // Possible tant que le ticket est « physique » (il passe en « vendu »), ou s'il a déjà servi d'après Mikhmon
+  // sans vente enregistrée (il reste « utilisé » et la vente est ajoutée à son historique).
+  const vendable = t => t.statut === 'physique'
+    || (t.statut === 'utilise' && (t.utiliseMikhmon || t.importUtilise) && t.origine === 'physique' && !(t.vendAt || t.vendAgent || t.vendPhone));
+  async function venteDirecteCode(rawCode, say){
+    const code = String(rawCode || '').trim();
+    if(!code){ say('Tapez le code du ticket physique vendu.'); return false; }
     const vals = [code]; if(/^\d+$/.test(code)) vals.push(Number(code));
     try{
       const snap = await getDocs(query(collection(db, 'tickets'), where('code', 'in', vals)));
-      if(snap.empty){ set("Ce code n'existe pas dans votre stock."); return; }
-      const phys = snap.docs.find(d => d.data().statut === 'physique');
-      if(!phys){
+      if(snap.empty){ say("Ce code n'existe pas dans votre stock."); return false; }
+      const cand = snap.docs.find(d => vendable(d.data()));
+      if(!cand){
         const t0 = snap.docs[0].data();
-        if(t0.statut === 'stock') set("Ce ticket est dans le stock EN LIGNE (réservé aux achats en ligne). Importez-le d'abord comme ticket physique.");
-        else set('Ce ticket est déjà ' + (t0.statut === 'utilise' ? 'utilisé' : 'vendu') + ' : il ne peut pas être vendu de nouveau (voir « Rechercher un ticket »).');
-        return;
+        if(t0.statut === 'stock') say("Ce ticket est dans le stock EN LIGNE (réservé aux achats en ligne). Importez-le d'abord comme ticket physique.");
+        else say('Ce ticket est déjà ' + (t0.statut === 'utilise' ? 'utilisé' : 'vendu') + ' et sa vente est déjà enregistrée (voir « Rechercher un ticket »).');
+        return false;
       }
-      const t = phys.data(), f = FORFAITS.find(x => x.id === t.forfaitId);
-      if(!f){ set('Forfait du ticket inconnu.'); return; }
-      if(!confirm('Enregistrer la vente du ticket ' + t.code + ' (' + f.label + ', ' + f.prix + ' FCFA) SANS agent commercial ?')) return;
-      await updateDoc(doc(db, 'tickets', phys.id), { statut: 'vendu', vendAt: serverTimestamp(), vendPhone: '', vendAgent: '', vendAgentCode: '', vendDirect: true });
+      const t = cand.data(), f = FORFAITS.find(x => x.id === t.forfaitId), used = t.statut === 'utilise';
+      if(!f){ say('Forfait du ticket inconnu.'); return false; }
+      const ask = used
+        ? 'Le ticket ' + t.code + ' a déjà servi à connecter un client (relevé dans Mikhmon).\n\nEnregistrer qu\'il a été vendu par vous (' + f.label + ', ' + f.prix + ' FCFA), SANS agent commercial ?\nLa date de vente enregistrée sera maintenant.'
+        : 'Enregistrer la vente du ticket ' + t.code + ' (' + f.label + ', ' + f.prix + ' FCFA) SANS agent commercial ?';
+      if(!confirm(ask)) return false;
+      const upd = { vendAt: serverTimestamp(), vendPhone: '', vendAgent: '', vendAgentCode: '', vendDirect: true };
+      if(!used) upd.statut = 'vendu';           // un ticket déjà « utilisé » le reste
+      await updateDoc(doc(db, 'tickets', cand.id), upd);
       try{
-        await setDoc(doc(db, 'notifications', 'd_' + phys.id), toDoc({ canal: 'physique', parAgent: false, ticketCode: String(t.code), forfaitId: f.id, forfaitLabel: f.label, montant: f.prix, ticketDocId: phys.id, venteMs: Date.now() }, false));
+        await setDoc(doc(db, 'notifications', 'd_' + cand.id), toDoc({ canal: 'physique', parAgent: false, ticketCode: String(t.code), forfaitId: f.id, forfaitLabel: f.label, montant: f.prix, ticketDocId: cand.id, venteMs: Date.now() }, false));
       }catch(e){ fail(e); }
-      $('ntDirectCode').value = '';
-      set('✅ Vente enregistrée : ticket ' + t.code + ' (' + f.label + ') · sans agent commercial.', true);
+      say('✅ Vente enregistrée : ticket ' + t.code + ' (' + f.label + ') · sans agent commercial.', true);
       if(window.refreshPhysCounts) window.refreshPhysCounts();
-    }catch(e){ set('Impossible d\'enregistrer : ' + e.message); }
+      return true;
+    }catch(e){ say('Impossible d\'enregistrer : ' + e.message); return false; }
+  }
+  window.__venteDirecteCode = venteDirecteCode;
+  const sayForm = (t, ok) => { const m = $('ntDirectMsg'); m.style.color = ok ? 'var(--ok-text)' : 'var(--bad-text)'; m.textContent = t; };
+  async function venteDirecte(){
+    if(await venteDirecteCode($('ntDirectCode').value, sayForm)) $('ntDirectCode').value = '';
   }
   $('ntDirectBtn').addEventListener('click', venteDirecte);
   $('ntDirectCode').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); venteDirecte(); } });

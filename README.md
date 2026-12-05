@@ -2,6 +2,25 @@
 
 Application en un seul fichier `index.html` : boutique client + tableau de bord admin, avec connexion automatique au Wi-Fi et fonctionnement hors-ligne.
 
+## 📡 Le routeur prévient l'application en temps réel (fini l'import CSV)
+
+**Principe :** un navigateur n'a pas le droit de lire directement un routeur local (HTTPS → HTTP, bloqué partout). C'est donc le **routeur qui envoie** à Firebase, par internet, chaque ticket qui vient de servir, et l'application le **lit en temps réel**. Résultat : dès qu'un client se connecte avec un ticket, son statut passe à « déjà vendu / en cours d'utilisation » (stock en ligne et physique), et la recherche le dit tout de suite.
+
+**Installation (une seule fois) :**
+1. Firebase > Authentication > Users > **Add user** : e-mail `routeur@shamanchooz.wifi` + un mot de passe (lettres et chiffres seulement). Ce compte ne peut rien faire d'autre que signaler « ce code a servi » (voir `mk_usage` dans `firestore.rules`).
+2. Publier le fichier `firestore.rules` mis à jour (Firebase > Firestore Database > Règles).
+3. Ouvrir le Terminal du MikroTik (Winbox, SSH ou l'app MikroTik) et coller le contenu de `routeur/installer-shaman-sync.rsc` après avoir remplacé `METTEZ_ICI_LE_MOT_DE_PASSE`.
+4. Test : `/log print where message~"shaman"` doit afficher « installation terminee ». Connectez un ticket neuf : en moins d'une minute le journal affiche « ticket … signale a l'application » et la fiche du ticket change.
+
+**Comment le routeur reconnaît un ticket utilisé :** comme le CSV, Mikhmon remplace le commentaire de l'utilisateur hotspot par la date de fin `AAAA-MM-JJ HH:MM:SS` dès la première connexion. Le script lit ces utilisateurs toutes les minutes (seulement ceux dont la date de fin est dans le futur, 30 maximum par passage) et envoie `code` + `fin` dans la collection `mk_usage`. L'application admin les applique (ticket « utilisé », fin de validité) puis les efface.
+
+**À savoir :**
+- L'application admin doit être ouverte pour appliquer les signaux ; sinon ils attendent dans `mk_usage` et sont appliqués à la prochaine ouverture (la validation d'une commande et la recherche d'un ticket les prennent aussi en compte).
+- Un dernier import CSV à l'installation rattrape l'historique des tickets déjà expirés ; ensuite il n'est plus nécessaire.
+- Après un redémarrage du routeur, le script renvoie une fois les tickets encore valides (sans conséquence).
+- Pour arrêter : `/system scheduler remove shaman-sync`.
+- Ce script n'a pas pu être essayé sur un vrai routeur au moment de sa rédaction : suivez le test de l'étape 4 et, en cas d'erreur, envoyez les lignes `shaman:` du journal.
+
 ## 🔔 Notifications de ventes (tickets en ligne et physiques, avec ou sans agent)
 
 **Principe :** chaque ticket vendu crée une notification qui dit **quoi** (code ticket, forfait, montant), **comment** (en ligne ou physique), **par qui** (nom + code de l'agent commercial, ou « sans agent commercial ») et **quand** (heure de la vente, heure de la notification). C'est votre journal de contrôle : qui a fait quoi, et quand.
@@ -15,7 +34,7 @@ Application en un seul fichier `index.html` : boutique client + tableau de bord 
 
 **Dans la recherche d'un ticket :** la fiche du ticket affiche **Vendeur** (agent : nom + code + statut, ou « Sans agent commercial ») et la **notification de vente** (canal, vendeur, date de vente, date de notification), même si le ticket a été supprimé de la corbeille.
 
-**Vente physique sans agent :** page Notifications → **Vente d'un ticket physique sans agent** : tapez le code, le ticket passe en « vendu » et la notification « sans agent commercial » est enregistrée.
+**Vente physique sans agent :** page Notifications → **Vente d'un ticket physique sans agent** (ou bouton **💰 Enregistrer la vente (sans agent)** dans la fiche d'un ticket de « Rechercher un ticket ») : le ticket passe en « vendu » et la notification « sans agent commercial » est enregistrée. Si le ticket a déjà servi d'après le CSV Mikhmon (« vente non enregistrée dans l'application »), il reste « utilisé » et la vente est ajoutée à son historique, avec la date du moment. **Rappel :** l'application ne lit pas le routeur en direct ; le statut d'un ticket suit le dernier CSV Mikhmon synchronisé (Importer des codes tickets → Synchroniser avec Mikhmon).
 
 **Premier passage :** les ventes faites **avant** l'activation ne déclenchent aucune alerte. Le bouton **📥 Rattraper N ventes passées** (affiché seulement s'il y en a) les ajoute au journal, marquées « rattrapées ». Les factures et la recherche fonctionnent déjà pour les ventes passées, sans ce bouton.
 
