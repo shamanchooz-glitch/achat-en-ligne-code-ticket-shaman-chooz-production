@@ -1,5 +1,13 @@
 # ACHAT EN LIGNE CODES TICKETS SHAMAN CHOOZ PRODUCTION
 
+## 🗑️ Corbeille : 30 jours par ticket, et deux états (mise à jour du 06/12/2026, 2e partie)
+
+- **Deux états seulement** pour un ticket vendu : **« Vendu et en cours d'utilisation »** (🟠) ou **« Vendu et déjà utilisé »** (⚪). Même texte dans la recherche d'un ticket et dans la page Corbeille.
+- **Tous les tickets vendus ou utilisés sont dans la Corbeille**, et chacun y reste **30 jours** (la page indique « Entré le… » et « supprimé automatiquement le… (dans N j) »).
+- **Correction importante :** avant, les 30 jours d'un ticket en ligne partaient de la date d'AJOUT au stock (souvent très ancienne) : un ticket vendu pouvait être supprimé tout de suite. Maintenant ils partent de la **vente** (sinon de la 1re utilisation relevée par le routeur). Un ticket encore valable n'est jamais supprimé, même après 30 jours (cas des forfaits d'un mois).
+- **Après suppression**, la recherche affiche « ❌ Ce ticket n'existe plus dans l'application » ; l'historique de la vente (commande, notification) est conservé.
+- La suppression automatique se fait quand l'espace admin est ouvert (pas de serveur planifié).
+
 ## ✅ Mise à jour du 06/12/2026 : marquage des tickets en temps réel, MAC sur une ligne, journal en français
 
 **1. Marquage des tickets en temps réel.** Un seul script routeur (`installer-shaman-live.rsc`, tâche `shaman-live`, toutes les 30 s) fait maintenant TOUT : état du réseau **et** signal « ce ticket vient de servir » (collection `mk_usage`). Il remplace l'ancien script `shaman-sync`, qui est supprimé par l'installateur (sans lui, plus aucun ticket n'était marqué).

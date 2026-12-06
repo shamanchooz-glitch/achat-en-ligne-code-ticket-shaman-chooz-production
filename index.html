@@ -1918,7 +1918,7 @@ html[data-kind="frame"] .theme-ground::before{
         </div>
         <div class="card">
           <h2>Tickets vendus et utilisés</h2>
-          <p class="trash-sub">Retrouvez ici tous les codes déjà vendus ou utilisés. Supprimez-les un par un, ou tous en une fois.</p>
+          <p class="trash-sub">Retrouvez ici tous les codes vendus : « Vendu et en cours d'utilisation » ou « Vendu et déjà utilisé ». Chaque code reste 30 jours dans la corbeille, puis il est supprimé tout seul et n'existe plus dans l'application. Vous pouvez aussi les supprimer un par un, ou tous en une fois.</p>
           <div class="trash-list" id="trashList"><div class="empty">Aucun ticket vendu ou utilisé pour l'instant.</div></div>
           <button class="btn-del-all" id="btnDelAll" disabled onclick="viderCorbeille()">Tout supprimer</button>
         </div>
@@ -3642,6 +3642,27 @@ html[data-kind="frame"] .theme-ground::before{
     const tkEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const tkFmt = ms => ms ? new Date(ms).toLocaleString('fr-FR', {dateStyle:'medium', timeStyle:'short'}) : '—';
     const tkMs = ts => (ts && ts.toMillis) ? ts.toMillis() : (typeof ts === 'number' ? ts : null);
+    // ---- Corbeille : chaque ticket vendu / utilisé y reste 30 jours ----
+    const TRASH_MS = 30 * 24 * 60 * 60 * 1000;
+    // Moment où le ticket entre dans la corbeille : sa vente, sinon la 1re utilisation relevée (jamais la date d'ajout au stock)
+    const trashStart = t => tkMs(t.vendAt) || tkMs(t.usedDetectedAt) || tkMs(t.usedAt) || tkMs(t.createdAt) || null;
+    // Moment de suppression automatique : 30 jours après l'entrée, et jamais tant que le ticket est encore valable
+    const trashEnd = t => {
+      const s0 = trashStart(t);
+      if(!s0) return null;
+      return Math.max(s0 + TRASH_MS, ticketEtat(t, Date.now()).fin || 0);
+    };
+    // État d'un ticket vendu/utilisé : « Vendu et en cours d'utilisation » ou « Vendu et déjà utilisé »
+    function ticketEtat(t, now){
+      const f = FORFAITS.find(x => x.id === t.forfaitId);
+      const vendAt = tkMs(t.vendAt), det = tkMs(t.usedDetectedAt);
+      let fin = null;
+      if(t.statut === 'vendu') fin = (vendAt && f) ? vendAt + f.dureeMs : null;
+      else if(typeof t.expireMs === 'number') fin = t.expireMs;
+      else if((t.utiliseMikhmon || t.importUtilise) && det && f) fin = det + f.dureeMs;
+      const enCours = !!(fin && now < fin);
+      return { fin, enCours, label: enCours ? "Vendu et en cours d'utilisation" : 'Vendu et déjà utilisé' };
+    }
     const TK_COULEURS = {
       vert:  'background:var(--ok-bg);color:var(--ok-text);border-color:var(--ok-line);',
       ambre: 'background:var(--warn-bg);color:var(--warn-text);border-color:var(--warn-line);',
@@ -3679,23 +3700,23 @@ html[data-kind="frame"] .theme-ground::before{
           detail = "Disponible pour la vente par un agent. Il n'a pas encore été vendu.<br><span style=\"font-size:12px;color:var(--muted);\">Statut d'après le dernier import du CSV Mikhmon : synchronisez le CSV pour le mettre à jour.</span>";
         } else if(t.statut === 'vendu'){
           corbeille = true;
-          const fin = (vendAt && f) ? vendAt + f.dureeMs : null;
-          const enCours = fin && now < fin;
-          titre = enCours ? "🟠 Vendu : en cours d'utilisation" : '🟠 Vendu : durée écoulée';
-          couleur = 'ambre';
-          detail = enCours ? `Valable jusqu'au ${tkFmt(fin)}.` : "La durée du forfait est écoulée : il passera automatiquement en « utilisé ».";
+          const et = ticketEtat(t, now);
+          titre = (et.enCours ? '🟠 ' : '⚪ ') + et.label;
+          couleur = et.enCours ? 'ambre' : 'gris';
+          detail = et.enCours
+            ? `Valable jusqu'au ${tkFmt(et.fin)}.<br><span style="font-size:12px;color:var(--muted);">Le routeur n'a pas encore signalé la connexion de ce code.</span>`
+            : "La durée du forfait est écoulée : il passera automatiquement en « utilisé ».";
         } else if(t.statut === 'utilise'){
           corbeille = true;
           const mk = t.utiliseMikhmon || t.importUtilise;
-          const exp = (typeof t.expireMs === 'number') ? t.expireMs : null;
-          if(mk && exp && now < exp){
-            titre = "🟠 Déjà vendu : en cours d'utilisation"; couleur = 'ambre';
-            detail = `Ce ticket a déjà servi à connecter un client (relevé dans Mikhmon). Il ne peut plus être vendu.<br>Valable jusqu'au ${tkFmt(exp)}.`;
+          const et = ticketEtat(t, now);
+          titre = (et.enCours ? '🟠 ' : '⚪ ') + et.label;
+          couleur = et.enCours ? 'ambre' : 'gris';
+          if(et.enCours){
+            detail = `Ce ticket a déjà servi à connecter un client${mk ? ' (relevé par le routeur)' : ''}. Il ne peut plus être vendu.<br>Valable jusqu'au ${tkFmt(et.fin)}.`;
           } else if(mk){
-            titre = '⚪ Déjà utilisé'; couleur = 'gris';
-            detail = exp ? `Ce ticket a déjà servi (relevé dans Mikhmon) : sa durée s'est terminée le ${tkFmt(exp)}. Il ne peut plus être vendu.` : "Ce ticket a déjà servi (relevé dans Mikhmon). Il ne peut plus être vendu.";
+            detail = et.fin ? `Ce ticket a déjà servi (relevé par le routeur) : sa durée s'est terminée le ${tkFmt(et.fin)}. Il ne peut plus être vendu.` : "Ce ticket a déjà servi (relevé par le routeur). Il ne peut plus être vendu.";
           } else {
-            titre = '⚪ Déjà utilisé'; couleur = 'gris';
             detail = t.usedAtAuto ? "Marqué « utilisé » automatiquement à la fin de la durée du forfait." : "Marqué comme utilisé.";
           }
         } else {
@@ -3731,8 +3752,8 @@ html[data-kind="frame"] .theme-ground::before{
         const detecte = tkMs(t.usedDetectedAt);
         if(detecte) lignes.push(tkLigne('Utilisation relevée le', tkFmt(detecte)));
         if(corbeille){
-          const base = (physique && vendAt) ? vendAt : (tkMs(t.usedDetectedAt) || created);
-          lignes.push(tkLigne('Corbeille', '🗑️ Oui : visible dans la page Corbeille' + (base ? `<br><span style="font-weight:500;color:var(--muted);">Suppression automatique vers le ${tkFmt(base + THIRTY)}</span>` : '')));
+          const debut = trashStart(t), fin30 = trashEnd(t);
+          lignes.push(tkLigne('Corbeille', '🗑️ Oui : visible dans la page Corbeille' + (debut ? `<br><span style="font-weight:500;color:var(--muted);">Dans la corbeille depuis le ${tkFmt(debut)}</span>` : '') + (fin30 ? `<br><span style="font-weight:500;color:var(--muted);">Supprimé automatiquement le ${tkFmt(fin30)} (30 jours)</span>` : '')));
         }
         // Vente d'un ticket physique par vous-même : possible s'il est en stock physique, ou déjà utilisé d'après Mikhmon sans vente enregistrée
         const vendable = t.__id && (t.statut === 'physique' || (t.statut === 'utilise' && (t.utiliseMikhmon || t.importUtilise) && physique && !(vendAt || t.vendAgent || t.vendPhone)));
@@ -3751,8 +3772,8 @@ html[data-kind="frame"] .theme-ground::before{
         const venduTrace = orders.some(o => o.statut === 'validee') || sales.some(s => s.statut === 'confirmee') || notifs.length > 0;
         if(venduTrace){
           html += `<div style="border:1px solid;border-radius:12px;padding:14px;margin-top:12px;${TK_COULEURS.ambre}">
-            <div style="font-weight:700;font-size:14px;">🗑️ Ticket vendu puis supprimé</div>
-            <div style="font-size:13px;margin-top:6px;">Ce code n'est plus dans le stock : il a été supprimé de la Corbeille (ou nettoyé automatiquement 30 jours après la vente). Son historique de vente est conservé ci-dessous.</div>
+            <div style="font-weight:700;font-size:14px;">❌ Ce ticket n'existe plus dans l'application</div>
+            <div style="font-size:13px;margin-top:6px;">Il a été vendu, puis supprimé de la Corbeille (automatiquement 30 jours après son entrée, ou à la main). Seul son historique de vente est conservé ci-dessous.</div>
           </div>`;
         } else {
           html += `<div style="border:1px solid;border-radius:12px;padding:14px;margin-top:12px;${TK_COULEURS.rouge}">
@@ -3980,8 +4001,9 @@ html[data-kind="frame"] .theme-ground::before{
         if(parForfait[t.forfaitId]) parForfait[t.forfaitId][t.statut] = (parForfait[t.forfaitId][t.statut]||0) + 1;
 
         const created = t.createdAt?.toMillis ? t.createdAt.toMillis() : now;
-        const baseClean = (t.origine==='physique' && t.vendAt?.toMillis) ? t.vendAt.toMillis() : (t.usedDetectedAt?.toMillis ? t.usedDetectedAt.toMillis() : created);
-        if((t.statut==='vendu' || t.statut==='utilise') && (now-baseClean) > THIRTY_DAYS){
+        // Corbeille : 30 jours à partir de la vente (ou de la 1re utilisation relevée), jamais à partir de l'ajout au stock
+        const delAt = (t.statut==='vendu' || t.statut==='utilise') ? trashEnd(t) : null;
+        if(delAt && now > delAt){
           if(!replay) deleteDoc(doc(db,"tickets",d.id));
           return;
         }
@@ -4275,15 +4297,17 @@ html[data-kind="frame"] .theme-ground::before{
         const t = d.data();
         trashIds.push(d.id);
         const forfait = FORFAITS.find(f=>f.id===t.forfaitId);
-        const created = t.createdAt?.toMillis ? t.createdAt.toMillis() : Date.now();
-        rows.push({ id:d.id, code:t.code, forfait: forfait?forfait.label:t.forfaitId, statut:t.statut, phone:t.vendPhone||'', created });
+        const created = trashStart(t) || Date.now();
+        const etat = ticketEtat(t, Date.now());
+        rows.push({ id:d.id, code:t.code, forfait: forfait?forfait.label:t.forfaitId, statut:t.statut, phone:t.vendPhone||'', created, etat, delAt: trashEnd(t) });
       });
       rows.sort((a,b)=>b.created-a.created);
       list.innerHTML = rows.map(r=>`
         <div class="trash-row">
           <div>
             <span class="code">${r.code}</span> — ${r.forfait}
-            <div class="meta">${r.statut === 'utilise' ? 'Utilisé' : 'Vendu'}${r.phone ? ' · ' + r.phone : ''} · ${new Date(r.created).toLocaleString('fr-FR', {dateStyle:'short', timeStyle:'short'})}</div>
+            <div class="meta">${r.etat.enCours ? '🟠' : '⚪'} ${r.etat.label}${r.phone ? ' · ' + r.phone : ''}</div>
+            <div class="meta">🗑️ Entré le ${new Date(r.created).toLocaleString('fr-FR', {dateStyle:'short', timeStyle:'short'})}${r.delAt ? ' · supprimé automatiquement le ' + new Date(r.delAt).toLocaleDateString('fr-FR') + ' (dans ' + Math.max(0, Math.ceil((r.delAt - Date.now()) / 86400000)) + ' j)' : ''}</div>
           </div>
           <button class="btn-del" data-id="${r.id}">Supprimer</button>
         </div>`).join('');
