@@ -294,6 +294,38 @@
   .dash-list-row .sub{font-size:11px;color:var(--muted);}
   .mk-btn{display:block;text-align:center;background:var(--surface);border:1px solid var(--line);color:var(--accent);border-radius:10px;padding:16px 8px;font-weight:700;font-size:12.5px;text-decoration:none;line-height:1.3;}
   .mk-btn:active{background:var(--paper);}
+  /* ===== Connexions Wi-Fi en direct ===== */
+  .lv-status{font-size:12.5px;font-weight:600;border-radius:10px;padding:9px 12px;margin:0 0 12px;border:1px solid var(--gray-line);background:var(--gray-bg);color:var(--gray-text);line-height:1.4;}
+  .lv-status.ok{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok-text);}
+  .lv-status.bad{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad-text);}
+  .lv-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:7px;animation:pulse 1.6s ease-in-out infinite;}
+  .lv-tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;margin:0 -2px;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+  .lv-tabs::-webkit-scrollbar{display:none;}
+  .lv-tabs button{flex:0 0 auto;background:var(--surface);border:1px solid var(--line);color:var(--accent);border-radius:999px;padding:9px 14px;font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap;}
+  .lv-tabs button.on{background:var(--accent);color:var(--surface);border-color:var(--accent);}
+  .lv-search{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);font-size:14px;margin:0 0 12px;background:var(--input-bg);color:var(--input-ink);}
+  .lv-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;}
+  .lv-top{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .lv-code{font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:600;color:var(--ink);word-break:break-all;}
+  .lv-sub{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.55;word-break:break-word;}
+  .lv-pill{font-size:10.5px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--info-bg);color:var(--info-text);white-space:nowrap;}
+  .lv-pill.ok{background:var(--ok-bg);color:var(--ok-text);}
+  .lv-pill.warn{background:var(--warn-bg);color:var(--warn-text);}
+  .lv-pill.bad{background:var(--bad-bg);color:var(--bad-text);}
+  .lv-pill.gray{background:var(--gray-bg);color:var(--gray-text);}
+  .lv-bar{height:8px;border-radius:99px;background:var(--gray-bg);overflow:hidden;margin-top:6px;}
+  .lv-bar i{display:block;height:100%;background:var(--accent2);border-radius:99px;}
+  .lv-bar.hot i{background:var(--danger);}
+  .lv-kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;}
+  .lv-kv:last-child{border-bottom:none;}
+  .lv-kv>span:first-child{color:var(--muted);}
+  .lv-kv>b{text-align:right;word-break:break-word;}
+  .lv-log{font-family:'IBM Plex Mono',monospace;font-size:11.5px;padding:8px 0;border-bottom:1px solid var(--line);word-break:break-word;line-height:1.5;}
+  .lv-log:last-child{border-bottom:none;}
+  .lv-log small{color:var(--muted2);display:block;font-size:10.5px;}
+  .lv-note{font-size:11.5px;color:var(--muted);margin:10px 0 0;line-height:1.5;}
+  .lv-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+  details.lv-more>summary{cursor:pointer;font-weight:700;color:var(--accent);font-size:13.5px;}
   .dash-rank{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--blue-deep);color:#fff;font-size:10.5px;font-weight:700;margin-right:8px;}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:20px;}
   .menu-pill{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;padding:16px 18px;border-radius:12px;}
@@ -1472,7 +1504,7 @@ html[data-kind="frame"] .theme-ground::before{
           <a href="#admin-dashboard" class="menu-pill">📊 Tableau de bord</a>
           <a href="#admin-recherche" class="menu-pill">🔎 Rechercher un ticket</a>
           <a href="#admin-notifications" class="menu-pill"><span>🔔 Notifications de ventes <b class="ag-badge" id="ntBadge" hidden></b></span></a>
-          <a href="#admin-reseau" class="menu-pill">📡 Connexions Wi-Fi en direct (Mikhmon)</a>
+          <a href="#admin-reseau" class="menu-pill">📡 Connexions Wi-Fi en direct</a>
           <a href="#admin-lien" class="menu-pill">Lien de la boutique à partager</a>
           <a href="#admin-qrgen" class="menu-pill">🔲 Générateur de QR code universel</a>
           <a href="#admin-design" class="menu-pill">🎨 Style et design</a>
@@ -1490,25 +1522,46 @@ html[data-kind="frame"] .theme-ground::before{
         <a href="#admin" class="page-back">← Retour</a>
         <div class="card">
           <h2>📡 Connexions Wi-Fi en direct</h2>
-          <p style="font-size:12px;color:var(--muted);margin:0 0 12px;">Ouvre directement les pages de votre Mikhmon (qui lit le routeur) : qui est connecté, les appareils, les ventes. Il faut que votre téléphone soit connecté au Wi-Fi 6 SHAMAN.</p>
-
-          <div id="mkSetup">
-            <label style="font-size:12px;font-weight:600;display:block;margin-bottom:6px;">Collez ici l'adresse de votre Mikhmon</label>
-            <input type="text" id="mkAddrInput" placeholder="Copiée depuis la barre d'adresse, ex : http://192.168.88.1:8087/?hotspot=dashboard&session=..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);font-size:13px;">
-            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-              <button class="btn-primary" id="mkSaveBtn">Enregistrer</button>
-              <button type="button" id="mkWifiBtn" style="background:var(--surface);border:1px solid var(--line);color:var(--accent);border-radius:8px;padding:10px 16px;font-weight:700;font-size:13px;cursor:pointer;">📶 Rejoindre le Wi-Fi</button>
-            </div>
-            <div id="mkMsg" style="font-size:12px;margin-top:8px;min-height:16px;color:var(--bad-text);"></div>
-            <p style="font-size:11.5px;color:var(--muted);margin:10px 0 0;">Astuce : ouvrez votre Mikhmon comme d'habitude, copiez l'adresse complète de la barre du navigateur et collez-la ici. L'adresse et le nom de session sont retenus automatiquement sur cet appareil (aucun mot de passe n'est enregistré).</p>
+          <div id="lvStatus" class="lv-status"><span class="lv-dot"></span>Connexion en cours…</div>
+          <div class="stats" id="lvKpis"></div>
+          <div class="lv-tabs" id="lvTabs">
+            <button type="button" data-tab="active" class="on">📡 Connectés en ce moment</button>
+            <button type="button" data-tab="users">👥 Tous les tickets / utilisateurs</button>
+            <button type="button" data-tab="hosts">📱 Appareils détectés</button>
+            <button type="button" data-tab="sales">💰 Rapport des ventes</button>
+            <button type="button" data-tab="router">🏠 Tableau de bord</button>
+            <button type="button" data-tab="profiles">🎫 Profils (forfaits)</button>
+            <button type="button" data-tab="log">📜 Journal</button>
           </div>
-
-          <div id="mkLinks" style="display:none;">
-            <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">Mikhmon : <b id="mkCurrent"></b> <a href="#" id="mkChange" style="color:var(--accent);margin-left:6px;">Modifier</a></div>
-            <div id="mkButtons" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"></div>
-            <p style="font-size:11.5px;color:var(--muted);margin:14px 0 0;">Mikhmon s'ouvre dans un nouvel onglet. Si on vous demande son mot de passe, c'est celui que vous utilisez d'habitude pour Mikhmon. Si une page reste vide, c'est que votre téléphone n'est pas sur le même réseau que Mikhmon.</p>
-          </div>
+          <input type="search" id="lvSearch" class="lv-search" placeholder="Chercher un code, une adresse IP, un appareil…" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <div id="lvPanel"></div>
         </div>
+
+        <div class="card" id="lvSetup" style="display:none;">
+          <h3 style="font-size:14px;color:var(--accent);margin:0 0 8px;">⏳ Le routeur n'a encore rien envoyé</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin:0;line-height:1.55;">Ces pages se remplissent toutes seules dès que le script <b>shaman-live</b> est installé sur le routeur (une seule fois) et que les nouvelles règles Firestore sont publiées. Les étapes sont dans le fichier <b>README.md</b>, rubrique « Connexions Wi-Fi en direct ».</p>
+        </div>
+
+        <details class="card lv-more">
+          <summary>Ouvrir Mikhmon (secours)</summary>
+          <div style="margin-top:14px;">
+            <div id="mkSetup">
+              <label style="font-size:12px;font-weight:600;display:block;margin-bottom:6px;">Collez ici l'adresse de votre Mikhmon</label>
+              <input type="text" id="mkAddrInput" placeholder="Copiée depuis la barre d'adresse, ex : http://10.10.10.1:8087/?hotspot=dashboard&session=..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);font-size:13px;">
+              <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                <button class="btn-primary" id="mkSaveBtn">Enregistrer</button>
+                <button type="button" id="mkWifiBtn" style="background:var(--surface);border:1px solid var(--line);color:var(--accent);border-radius:8px;padding:10px 16px;font-weight:700;font-size:13px;cursor:pointer;">📶 Rejoindre le Wi-Fi</button>
+              </div>
+              <div id="mkMsg" style="font-size:12px;margin-top:8px;min-height:16px;color:var(--bad-text);"></div>
+            </div>
+
+            <div id="mkLinks" style="display:none;">
+              <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">Mikhmon : <b id="mkCurrent"></b> <a href="#" id="mkChange" style="color:var(--accent);margin-left:6px;">Modifier</a></div>
+              <div id="mkButtons" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"></div>
+              <p style="font-size:11.5px;color:var(--muted);margin:14px 0 0;">Mikhmon s'ouvre dans un nouvel onglet (il faut être connecté au Wi-Fi 6 SHAMAN).</p>
+            </div>
+          </div>
+        </details>
       </div>
 
       <div id="page-dashboard" class="admin-page" style="display:none;">
@@ -2442,6 +2495,285 @@ html[data-kind="frame"] .theme-ground::before{
       }
     });
     render();
+  })();
+
+  // ---- Connexions Wi-Fi en direct, DANS l'application ----
+  // Le routeur (script « shaman-live ») envoie son état à Firestore toutes les 30 secondes
+  // (collection mk_live : active, hosts, stats, log). Cette page les lit en temps réel.
+  (function(){
+    const page = document.getElementById('page-reseau');
+    if(!page) return;
+    const $ = id => document.getElementById(id);
+    const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const DOCS = ['active','hosts','stats','log'];
+    const STALE_MS = 150000;           // sans nouvelles depuis 2 min 30 : on prévient
+    let unsubs = [], tick = null, tickN = 0, tab = 'active', q = '', permError = false, got = 0;
+    const D = { active:null, hosts:null, stats:null, log:null };
+
+    // ---------- petits outils ----------
+    function secs(str){
+      str = String(str || '');
+      const U = { w:604800, d:86400, h:3600, m:60, s:1 };
+      let t = 0, m;
+      const re = /(\d+)\s*([wdhms])/g;
+      while((m = re.exec(str))) t += Number(m[1]) * U[m[2]];
+      const c = /(\d+):(\d{2}):(\d{2})/.exec(str);
+      if(c) t += Number(c[1]) * 3600 + Number(c[2]) * 60 + Number(c[3]);
+      return t;
+    }
+    function dur(str){
+      if(!/\d/.test(String(str || ''))) return '—';
+      const t = secs(str);
+      const j = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), mi = Math.floor(t % 3600 / 60), s = t % 60;
+      if(j) return j + ' j' + (h ? ' ' + h + ' h' : '');
+      if(h) return h + ' h' + (mi ? ' ' + mi + ' min' : '');
+      if(mi) return mi + ' min';
+      return s + ' s';
+    }
+    function kb(v){
+      v = Number(v) || 0;
+      if(v < 1024) return Math.round(v) + ' Ko';
+      if(v < 1048576) return (v / 1024).toFixed(v < 10240 ? 1 : 0).replace('.', ',') + ' Mo';
+      return (v / 1048576).toFixed(2).replace('.', ',') + ' Go';
+    }
+    function ago(ms){
+      const s = Math.max(0, Math.round(ms / 1000));
+      if(s < 60) return s + ' s';
+      if(s < 3600) return Math.floor(s / 60) + ' min';
+      if(s < 86400) return Math.floor(s / 3600) + ' h';
+      return Math.floor(s / 86400) + ' j';
+    }
+    const fr = n => Number(n || 0).toLocaleString('fr-FR');
+    const empty = msg => '<div class="empty">' + msg + '</div>';
+    const cell = (v, l) => '<div class="stat"><div class="n">' + E(v) + '</div><div class="l">' + l + '</div></div>';
+    const match = cells => !q || cells.join(' ').toLowerCase().includes(q);
+
+    function parse(snap){
+      if(!snap.exists()) return null;
+      const x = snap.data() || {};
+      const d = typeof x.d === 'string' ? x.d : '';
+      return {
+        rows: d.split('~').filter(Boolean).map(r => r.split('|')),
+        n: Number(x.n) || 0,
+        ts: (x.ts && x.ts.toMillis) ? x.ts.toMillis() : 0
+      };
+    }
+    // En-tête de « stats » : { id, bd, ver, up, cpu, fm, tm, au, ho, ut, uu } ; les lignes suivantes sont les forfaits
+    function head(){
+      const st = D.stats;
+      if(!st || !st.rows.length) return null;
+      const o = {};
+      st.rows[0].forEach(kv => { const i = kv.indexOf('='); if(i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); });
+      return o;
+    }
+    function profs(){ return D.stats ? D.stats.rows.slice(1) : []; }
+    function ticketMap(){
+      const m = {};
+      (window.__allTicketRows || []).forEach(t => { if(t && t.code != null) m[String(t.code)] = t; });
+      return m;
+    }
+    function newest(){
+      let t = 0;
+      DOCS.forEach(k => { if(D[k] && D[k].ts > t) t = D[k].ts; });
+      return t;
+    }
+
+    // ---------- bandeau d'état + compteurs ----------
+    function renderStatus(){
+      const el = $('lvStatus'), setup = $('lvSetup');
+      if(!el) return;
+      const t = newest();
+      let cls = '', html;
+      if(permError){
+        cls = 'bad';
+        html = '⛔ Accès refusé : publie les règles Firestore (fichier firestore.rules), puis rouvre cette page.';
+      } else if(!t){
+        html = '<span class="lv-dot"></span>En attente des données du routeur…';
+      } else {
+        const age = Date.now() - t;
+        if(age <= STALE_MS){ cls = 'ok'; html = '<span class="lv-dot"></span>En direct · mis à jour il y a ' + ago(age); }
+        else { cls = 'bad'; html = '🔴 Pas de nouvelles du routeur depuis ' + ago(age) + ' — vérifie qu\'il est allumé et connecté à internet.'; }
+      }
+      el.className = 'lv-status ' + cls;
+      el.innerHTML = html;
+      if(setup) setup.style.display = (!t && !permError && got >= DOCS.length) ? 'block' : 'none';
+    }
+    function renderKpis(){
+      const h = head();
+      const au = D.active ? D.active.n : (h ? Number(h.au) : null);
+      const ho = D.hosts ? D.hosts.n : (h ? Number(h.ho) : null);
+      const val = n => (n == null || isNaN(n)) ? '—' : n;
+      $('lvKpis').innerHTML = cell(val(au), 'Connectés') + cell(val(ho), 'Appareils')
+        + cell(h ? val(Number(h.uu)) : '—', 'Tickets utilisés') + cell(h ? (Number(h.cpu) || 0) + ' %' : '—', 'Charge routeur');
+    }
+
+    // ---------- les 7 onglets ----------
+    function pActive(){
+      const a = D.active;
+      if(!a) return empty('Pas encore de données du routeur.');
+      const T = ticketMap();
+      const rows = a.rows.filter(match);
+      let out = rows.map(r => {
+        const user = r[0], ip = r[1], mac = r[2], up = r[3], left = r[4], bin = r[5], bout = r[6];
+        const t = T[user];
+        const reste = secs(left) ? dur(left) : '—';
+        return '<div class="lv-row"><div class="lv-top"><span class="lv-code">' + E(user) + '</span><span class="lv-pill ok">reste ' + E(reste) + '</span></div>'
+          + (t ? '<div class="lv-sub">🎫 ' + E(t.forfait || '') + (t.phone ? ' · 📞 ' + E(t.phone) : '') + '</div>' : '')
+          + '<div class="lv-sub">📍 ' + E(ip) + ' · ' + E(mac) + '</div>'
+          + '<div class="lv-sub">⏱ connecté depuis ' + E(dur(up)) + ' · ⬇ ' + kb(bout) + ' · ⬆ ' + kb(bin) + '</div></div>';
+      }).join('');
+      if(!rows.length) out = empty(q ? 'Aucun résultat.' : 'Personne n\'est connecté pour le moment.');
+      if(!q && a.n > a.rows.length) out += '<p class="lv-note">' + a.rows.length + ' affichés sur ' + a.n + ' connectés.</p>';
+      return out;
+    }
+    function pHosts(){
+      const h = D.hosts;
+      if(!h) return empty('Pas encore de données du routeur.');
+      const rows = h.rows.filter(match);
+      let out = rows.map(r => {
+        const mac = r[0], ip = r[1], auth = r[2], byp = r[3], up = r[4], idle = r[5];
+        const pill = auth === '1' ? '<span class="lv-pill ok">Connecté</span>'
+          : (byp === '1' ? '<span class="lv-pill">Sans ticket</span>' : '<span class="lv-pill warn">Pas encore connecté</span>');
+        return '<div class="lv-row"><div class="lv-top"><span class="lv-code" style="font-size:14px;">' + E(mac) + '</span>' + pill + '</div>'
+          + '<div class="lv-sub">📍 ' + E(ip || '—') + (up ? ' · présent depuis ' + E(dur(up)) : '') + (idle ? ' · inactif depuis ' + E(dur(idle)) : '') + '</div></div>';
+      }).join('');
+      if(!rows.length) out = empty(q ? 'Aucun résultat.' : 'Aucun appareil détecté pour le moment.');
+      if(!q && h.n > h.rows.length) out += '<p class="lv-note">' + h.rows.length + ' affichés sur ' + h.n + ' appareils.</p>';
+      return out;
+    }
+    function pUsers(){
+      const h = head();
+      if(!h) return empty('Pas encore de données du routeur.');
+      const ut = Number(h.ut) || 0, uu = Number(h.uu) || 0, neuf = Math.max(0, ut - uu);
+      const pct = ut ? Math.round(uu / ut * 100) : 0;
+      let out = '<div class="stats" style="margin-bottom:10px;">' + cell(fr(ut), 'Tickets sur le routeur') + cell(fr(neuf), 'Jamais utilisés') + cell(fr(uu), 'Déjà utilisés') + '</div>'
+        + '<div class="lv-sub">' + pct + ' % des tickets ont déjà servi</div><div class="lv-bar"><i style="width:' + pct + '%;"></i></div>'
+        + '<h3 style="font-size:13px;color:var(--accent);margin:18px 0 4px;">Tickets par forfait</h3>';
+      const P = profs();
+      out += P.length ? P.map(p => '<div class="lv-kv"><span>' + E(p[0]) + '</span><b>' + fr(p[4]) + '</b></div>').join('') : empty('—');
+      out += '<div class="lv-actions"><a class="mk-btn" href="#admin-recherche">🔎 Rechercher un ticket</a><a class="mk-btn" href="#admin-stock">📦 Stock de tickets</a></div>'
+        + '<p class="lv-note">« Déjà utilisés » = tickets qui ont déjà connecté un client au moins une fois.</p>';
+      return out;
+    }
+    function pSales(){
+      const rows = window.__allTicketRows;
+      if(!rows) return empty('Chargement des ventes…');
+      const prix = id => { const f = FORFAITS.find(x => x.id === id); return f ? f.prix : 0; };
+      const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+      const t0 = d0.getTime();
+      const sold = rows.filter(r => (r.statut === 'vendu' || r.statut === 'utilise') && r.vendAt);
+      const sum = ms => sold.filter(r => r.vendAt >= ms).reduce((s, r) => s + prix(r.forfaitId), 0);
+      const cnt = ms => sold.filter(r => r.vendAt >= ms).length;
+      let out = '<div class="stats" style="margin-bottom:12px;">'
+        + cell(fr(sum(t0)), 'FCFA aujourd\'hui') + cell(cnt(t0), 'Ventes aujourd\'hui')
+        + cell(fr(sum(t0 - 6 * 86400000)), 'FCFA / 7 jours') + cell(fr(sum(t0 - 29 * 86400000)), 'FCFA / 30 jours') + '</div>'
+        + '<h3 style="font-size:13px;color:var(--accent);margin:6px 0 4px;">Dernières ventes</h3>';
+      const recents = sold.slice().sort((a, b) => b.vendAt - a.vendAt).slice(0, 8);
+      out += recents.length ? recents.map(r => {
+        const f = FORFAITS.find(x => x.id === r.forfaitId);
+        return '<div class="dash-list-row"><span>' + E(r.phone || 'Client') + '<div class="sub">' + E(f ? f.label : r.forfaitId) + ' · ' + new Date(r.vendAt).toLocaleString('fr-FR', { dateStyle:'short', timeStyle:'short' }) + '</div></span><b>' + fr(prix(r.forfaitId)) + ' FCFA</b></div>';
+      }).join('') : empty('Aucune vente pour le moment.');
+      out += '<div class="lv-actions"><a class="mk-btn" href="#admin-dashboard">📊 Rapport complet</a><a class="mk-btn" href="#admin-historique">🧾 Achats &amp; factures</a></div>';
+      return out;
+    }
+    function pRouter(){
+      const h = head();
+      if(!h) return empty('Pas encore de données du routeur.');
+      const cpu = Math.max(0, Math.min(100, Number(h.cpu) || 0));
+      const tm = Number(h.tm) || 0, fm = Number(h.fm) || 0, used = Math.max(0, tm - fm);
+      const mp = tm ? Math.round(used / tm * 100) : 0;
+      const bar = p => '<div class="lv-bar' + (p >= 85 ? ' hot' : '') + '" style="min-width:110px;"><i style="width:' + p + '%;"></i></div>';
+      return '<div class="lv-kv"><span>Nom</span><b>' + E(h.id || '—') + '</b></div>'
+        + '<div class="lv-kv"><span>Modèle</span><b>' + E(h.bd || '—') + '</b></div>'
+        + '<div class="lv-kv"><span>RouterOS</span><b>' + E(h.ver || '—') + '</b></div>'
+        + '<div class="lv-kv"><span>Allumé depuis</span><b>' + E(dur(h.up)) + '</b></div>'
+        + '<div class="lv-kv"><span>Charge du processeur</span><b>' + cpu + ' %' + bar(cpu) + '</b></div>'
+        + '<div class="lv-kv"><span>Mémoire utilisée</span><b>' + used + ' / ' + tm + ' Mo' + bar(mp) + '</b></div>'
+        + '<div class="lv-kv"><span>Clients connectés</span><b>' + E(h.au || 0) + '</b></div>'
+        + '<div class="lv-kv"><span>Appareils détectés</span><b>' + E(h.ho || 0) + '</b></div>';
+    }
+    function pProfiles(){
+      const P = profs();
+      if(!D.stats) return empty('Pas encore de données du routeur.');
+      if(!P.length) return empty('Aucun forfait trouvé sur le routeur.');
+      return P.map(p => {
+        const name = p[0], rate = p[1], shared = p[2], tmo = p[3], n = p[4];
+        return '<div class="lv-row"><div class="lv-top"><span class="lv-code" style="font-size:15px;">' + E(name) + '</span><span class="lv-pill">' + fr(n) + ' ticket' + (Number(n) > 1 ? 's' : '') + '</span></div>'
+          + '<div class="lv-sub">⚡ Vitesse : ' + E(rate || 'illimitée') + ' · 📱 ' + E(shared || '1') + ' appareil(s) par ticket · ⏳ Durée : ' + (tmo ? E(dur(tmo)) : 'illimitée') + '</div></div>';
+      }).join('');
+    }
+    function pLog(){
+      const l = D.log;
+      if(!l) return empty('Pas encore de données du routeur.');
+      if(!l.rows.length) return empty('Le journal du hotspot est vide.');
+      const rows = l.rows.slice().reverse().filter(match);
+      if(!rows.length) return empty('Aucun résultat.');
+      return rows.map(r => {
+        const bad = /fail|invalid|error|denied|expired|timeout|limit|not\s/i.test(r[1] || '');
+        return '<div class="lv-log"' + (bad ? ' style="color:var(--bad-text);"' : '') + '><small>' + E(r[0]) + '</small>' + E(r[1] || '') + '</div>';
+      }).join('');
+    }
+    const PANELS = { active:pActive, hosts:pHosts, users:pUsers, sales:pSales, router:pRouter, profiles:pProfiles, log:pLog };
+
+    function renderPanel(){
+      const el = $('lvPanel');
+      if(!el) return;
+      $('lvSearch').style.display = (tab === 'active' || tab === 'hosts' || tab === 'log') ? 'block' : 'none';
+      try{ el.innerHTML = PANELS[tab](); }
+      catch(e){ el.innerHTML = empty('Affichage impossible : ' + E(e && e.message)); }
+    }
+    function renderAll(){ renderStatus(); renderKpis(); renderPanel(); }
+
+    // ---------- écoute en temps réel (seulement quand cette page est ouverte) ----------
+    function start(){
+      if(unsubs.length) return;
+      if(!(window.__fb && window.__db && window.__isAdminUser && window.__isAdminUser())) return;
+      const { doc, onSnapshot } = window.__fb;
+      permError = false; got = 0;
+      DOCS.forEach(id => {
+        let first = true;
+        unsubs.push(onSnapshot(doc(window.__db, 'mk_live', id), snap => {
+          D[id] = parse(snap);
+          if(first){ first = false; got++; }
+          renderAll();
+        }, err => {
+          if(first){ first = false; got++; }
+          if(err && err.code === 'permission-denied') permError = true;
+          renderAll();
+        }));
+      });
+      tick = setInterval(() => {
+        tickN++;
+        renderStatus();
+        if(tab === 'sales' && tickN % 10 === 0) renderPanel();
+      }, 1000);
+      renderAll();
+    }
+    function stop(){
+      unsubs.forEach(u => { try{ u(); }catch(e){} });
+      unsubs = [];
+      if(tick){ clearInterval(tick); tick = null; }
+    }
+    function route(){
+      const admin = !!(window.__isAdminUser && window.__isAdminUser());
+      if(location.hash === '#admin-reseau' && admin) start(); else stop();
+    }
+
+    $('lvTabs').addEventListener('click', e => {
+      const b = e.target.closest('button[data-tab]');
+      if(!b) return;
+      tab = b.dataset.tab;
+      q = '';
+      $('lvSearch').value = '';
+      Array.prototype.forEach.call($('lvTabs').children, x => x.classList.toggle('on', x === b));
+      renderPanel();
+    });
+    $('lvSearch').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); renderPanel(); });
+    window.addEventListener('hashchange', route);
+    window.addEventListener('auth-changed', route);
+    window.addEventListener('firebase-ready', route);
+    renderAll();
+    route();
   })();
 
   const ADMIN_PAGES = {

@@ -120,6 +120,19 @@ service cloud.firestore {
         && strOk(request.resource.data.fin, 19, 25);
     }
 
+    // ---------- Etat du hotspot en direct (le routeur ecrit, l'administrateur lit) ----------
+    // 4 documents : active (connectes), hosts (appareils), stats (routeur + forfaits), log (journal)
+    match /mk_live/{docId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isRouter()
+        && docId in ['active', 'hosts', 'stats', 'log']
+        && request.resource.data.keys().hasOnly(['d', 'n', 'ts'])
+        && request.resource.data.d is string
+        && request.resource.data.d.size() <= 20000
+        && request.resource.data.n is int
+        && request.resource.data.ts == request.time;
+    }
+
     // ---------- Notifications de ventes (en ligne / physique, avec ou sans agent) : administrateur uniquement ----------
     // (l'état lu / non lu est dans meta/notif_state, déjà couvert par la règle « meta » ci-dessous)
     match /notifications/{notifId} {

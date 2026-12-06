@@ -458,20 +458,24 @@ Premier lien du menu admin désormais. Tout est calculé en direct à partir de 
 
 Une recherche a aussi été ajoutée en haut du **Stock de tickets** et de l'**Historique des achats** (par code, forfait ou numéro de client).
 
-## À savoir : ce qui reste impossible à ramener dans l'app depuis le routeur
+## 📡 Connexions Wi-Fi en direct, dans l'application (plus besoin d'ouvrir Mikhmon)
 
-Comme expliqué précédemment, l'application (HTTPS, sur GitHub Pages) ne peut pas lire en direct ce qui se passe sur le routeur local (HTTP) : qui est connecté en ce moment, la bande passante, etc. — c'est bloqué par tous les navigateurs, pas par un manque de code. Le tableau de bord ci-dessus couvre donc tout ce qui concerne vos ventes et vos codes (ce qui recoupe une bonne partie de ce que fait Mikhmon), mais pas l'état réseau en direct du routeur. Pour ça, il faudra l'outil séparé, installé directement sur le routeur, évoqué précédemment.
+**Principe :** un navigateur n'a pas le droit de lire directement un routeur local (HTTPS → HTTP, bloqué partout). C'est donc **le routeur qui envoie** son état à Firebase (par internet) toutes les 30 secondes, et l'application l'affiche **en temps réel**. Le téléphone n'a plus besoin d'être sur le Wi-Fi du hotspot : tu peux suivre ton réseau de n'importe où.
 
-## Nouveau : "📡 Connexions Wi-Fi en direct (Mikhmon)" dans l'espace admin
+**Où :** `#admin` → **📡 Connexions Wi-Fi en direct**. Sept onglets : Connectés en ce moment (code, forfait, client, temps restant, consommation) · Tous les tickets / utilisateurs · Appareils détectés · Rapport des ventes · Tableau de bord (processeur, mémoire, version) · Profils (forfaits) · Journal. Un bandeau indique « En direct » ou prévient si le routeur n'envoie plus rien. Mikhmon reste disponible en bas de page (« secours »).
 
-Aucune modification du routeur n'est nécessaire. Cette page ouvre en un tap les pages de **votre Mikhmon** (qui, lui, lit déjà le routeur) : connectés en ce moment, tous les tickets/utilisateurs, appareils détectés, rapport des ventes, tableau de bord, profils, journal.
-
-**Première utilisation (une seule fois) :** ouvrez votre Mikhmon comme d'habitude, copiez l'adresse complète de la barre du navigateur, collez-la dans le champ et touchez "Enregistrer". L'adresse et le nom de session sont retenus sur cet appareil (le mot de passe n'est jamais enregistré). Le bouton "Modifier" permet de la changer.
+**Installation (une seule fois) :**
+1. Firebase > Authentication > Users : le compte `routeur@shamanchooz.wifi` doit exister (le créer sinon, mot de passe en lettres et chiffres).
+2. Firebase > Firestore Database > Règles : coller le contenu de `firestore.rules` puis **Publier**.
+3. Terminal du MikroTik : coller le contenu de `routeur/installer-shaman-live.rsc` après avoir remplacé `METTEZ_ICI_LE_MOT_DE_PASSE`.
+4. Test : `/log print where message~"shaman"` affiche « installation terminee ». Ouvrir la page : le bandeau passe à « En direct » en moins d'une minute.
 
 **À savoir :**
-- Le téléphone doit être connecté au Wi-Fi 6 SHAMAN (même réseau que Mikhmon), sinon la page reste vide. Un bouton "📶 Rejoindre le Wi-Fi" est fourni.
-- Mikhmon s'ouvre dans un nouvel onglet : l'application ne peut pas afficher elle-même les connexions en direct, car les navigateurs interdisent à une page HTTPS (GitHub Pages) de lire une adresse HTTP locale comme celle du routeur ou de Mikhmon. Ouvrir Mikhmon dans un onglet n'est pas concerné par cette interdiction.
-- Les adresses des pages suivent la structure de Mikhmon v3. Selon la version, "Rapport des ventes" ou "Profils" peuvent différer : en cas de page vide, ouvrez la page à la main dans Mikhmon et dites-moi l'adresse affichée.
+- Le routeur doit avoir internet. Les données sont envoyées toutes les 30 s ; le journal et les forfaits toutes les 60 s.
+- La liste « Connectés » et « Appareils » montre au maximum 35 lignes (le nombre total est toujours affiché).
+- Pour changer le rythme : `/system scheduler set shaman-live interval=1m`. Pour arrêter : `/system scheduler remove shaman-live`.
+- Si le journal est vide : `/system logging add topics=hotspot,account action=memory`.
+- Ce script n'a pas pu être essayé sur un vrai routeur au moment de sa rédaction : suivre le test de l'étape 4 et, en cas d'erreur, envoyer les lignes `shaman-live` du journal (`/log print where message~"shaman"`).
 
 ## Nouveau : le code ticket gardé dans WhatsApp (après un achat)
 
