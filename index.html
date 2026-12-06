@@ -305,7 +305,10 @@
   .lv-tabs button.on{background:var(--accent);color:var(--surface);border-color:var(--accent);}
   .lv-search{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);font-size:14px;margin:0 0 12px;background:var(--input-bg);color:var(--input-ink);}
   .lv-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;}
-  .lv-top{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .lv-top{display:flex;justify-content:space-between;align-items:center;gap:6px 8px;flex-wrap:wrap;}
+  /* Adresse MAC : toujours sur UNE seule ligne (jamais coupée) */
+  .lv-mac{font-family:'IBM Plex Mono',monospace;white-space:nowrap;word-break:normal;overflow-wrap:normal;letter-spacing:0;font-size:clamp(11px,3.4vw,13.5px);color:var(--ink);font-weight:600;}
+  .lv-sub .lv-mac{font-size:clamp(10.5px,3.2vw,12px);color:var(--muted);font-weight:500;}
   .lv-code{font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:600;color:var(--ink);word-break:break-all;}
   .lv-sub{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.55;word-break:break-word;}
   .lv-pill{font-size:10.5px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--info-bg);color:var(--info-text);white-space:nowrap;}
@@ -323,6 +326,13 @@
   .lv-log{font-family:'IBM Plex Mono',monospace;font-size:11.5px;padding:8px 0;border-bottom:1px solid var(--line);word-break:break-word;line-height:1.5;}
   .lv-log:last-child{border-bottom:none;}
   .lv-log small{color:var(--muted2);display:block;font-size:10.5px;}
+  .lv-log{font-family:inherit;font-size:13px;line-height:1.45;}
+  .lv-log .fr{display:block;font-weight:600;}
+  .lv-log .fr.ok{color:var(--ok-text);}
+  .lv-log .fr.bad{color:var(--bad-text);}
+  .lv-log .fr.warn{color:var(--warn-text);}
+  .lv-log .orig{display:block;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted2);margin-top:2px;word-break:break-word;}
+  .lv-log .macs{white-space:nowrap;font-family:'IBM Plex Mono',monospace;}
   .lv-note{font-size:11.5px;color:var(--muted);margin:10px 0 0;line-height:1.5;}
   .lv-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
   details.lv-more>summary{cursor:pointer;font-weight:700;color:var(--accent);font-size:13.5px;}
@@ -2547,6 +2557,96 @@ html[data-kind="frame"] .theme-ground::before{
     const empty = msg => '<div class="empty">' + msg + '</div>';
     const cell = (v, l) => '<div class="stat"><div class="n">' + E(v) + '</div><div class="l">' + l + '</div></div>';
     const match = cells => !q || cells.join(' ').toLowerCase().includes(q);
+    // Adresse MAC : en majuscules, sur une seule ligne (jamais coupée)
+    const macTxt = m => String(m || '').trim().toUpperCase() || '—';
+    const macHtml = m => '<span class="lv-mac">' + E(macTxt(m)) + '</span>';
+
+    // ---------- journal du hotspot traduit en français ----------
+    const MOIS = { jan:'01', feb:'02', mar:'03', apr:'04', may:'05', jun:'06', jul:'07', aug:'08', sep:'09', oct:'10', nov:'11', dec:'12' };
+    function frTime(t){
+      t = String(t || '').trim();
+      let m;
+      if((m = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2}:\d{2})/.exec(t))) return m[3] + '/' + m[2] + '/' + m[1] + ' à ' + m[4];
+      if((m = /^([a-z]{3})\/(\d{2})\/(\d{4})\s+(\d{2}:\d{2}:\d{2})/i.exec(t)) && MOIS[m[1].toLowerCase()]) return m[2] + '/' + MOIS[m[1].toLowerCase()] + '/' + m[3] + ' à ' + m[4];
+      if((m = /^([a-z]{3})\/(\d{2})\s+(\d{2}:\d{2}:\d{2})/i.exec(t)) && MOIS[m[1].toLowerCase()]) return m[2] + '/' + MOIS[m[1].toLowerCase()] + ' à ' + m[3];
+      if((m = /^(\d{2}:\d{2}:\d{2})/.exec(t))) return 'Aujourd\'hui à ' + m[1];
+      return t;
+    }
+    const RAISONS = [
+      [/session time(out| limit)?( reached)?|uptime limit reached|limit uptime/i, 'la durée du ticket est terminée'],
+      [/keepalive timeout/i, 'le téléphone ne répondait plus (il est sorti de la zone Wi-Fi ou s\'est éteint)'],
+      [/idle timeout/i, 'trop longtemps sans utiliser internet'],
+      [/traffic limit( reached)?|limit (bytes|traffic)/i, 'la quantité de données du ticket est épuisée'],
+      [/user request|logout/i, 'la personne s\'est déconnectée elle-même'],
+      [/admin reset|reset by admin|kicked|removed|disconnected by (admin|user)/i, 'tu l\'as déconnecté (ou le ticket a été supprimé)'],
+      [/hotspot (stopped|disabled)|interface (disabled|removed)/i, 'le hotspot a été arrêté'],
+      [/lost\s*(link|connection)|host (is )?(removed|unreachable)/i, 'l\'appareil a quitté le réseau']
+    ];
+    const ECHECS = [
+      [/invalid username or password/i, 'code ticket incorrect (ou inexistant)'],
+      [/no more sessions are allowed/i, 'ce ticket est déjà utilisé sur un autre appareil (limite d\'appareils atteinte)'],
+      [/(uptime|session time|time) limit reached|limit(e)? uptime/i, 'la durée du ticket est terminée'],
+      [/traffic limit|limit (bytes|traffic)/i, 'la quantité de données du ticket est épuisée'],
+      [/user .*not (found|allowed)|not allowed|disabled/i, 'ce ticket est désactivé ou refusé'],
+      [/mac address|calling[- ]station/i, 'ce ticket est réservé à un autre appareil (adresse MAC différente)'],
+      [/radius/i, 'le serveur d\'authentification ne répond pas'],
+      [/dhcp|no ip|ip pool/i, 'problème d\'adresse IP (DHCP)'],
+      [/expired/i, 'ticket expiré'],
+      [/invalid|incorrect/i, 'informations invalides'],
+      [/timeout|timed out/i, 'délai dépassé']
+    ];
+    const METHODES = { 'http-pap':'page de connexion', 'http-chap':'page de connexion', 'https':'page de connexion sécurisée', 'mac':'reconnaissance automatique de l\'appareil', 'cookie':'cookie (reconnexion automatique)', 'mac-cookie':'reconnaissance automatique (cookie)', 'trial':'essai gratuit', 'http-cookie':'cookie (reconnexion automatique)' };
+    function pick(list, txt){ for(const [re, fr] of list) if(re.test(txt)) return fr; return ''; }
+    // Renvoie { fr, lvl } : fr = phrase en français, lvl = 'ok' | 'bad' | 'warn' | ''
+    function frLog(raw){
+      let msg = String(raw || '').trim();
+      let m;
+      // Messages du script du routeur (déjà en français)
+      if(/^shaman[- ]?(live|sync)/i.test(msg)){
+        if(/installation terminee/i.test(msg)) return { fr:'✅ Le script « shaman-live » vient d\'être installé sur le routeur.', lvl:'ok' };
+        if(/impossible/i.test(msg)) return { fr:'⚠️ Le routeur n\'arrive pas à envoyer ses données à l\'application (internet coupé ? mot de passe ? règles Firestore ?).', lvl:'warn' };
+        if(/erreur/i.test(msg)) return { fr:'⚠️ Petite erreur dans le script du routeur : il réessaie tout seul.', lvl:'warn' };
+        return { fr:'ℹ️ ' + msg.replace(/^shaman[- ]?(live|sync):?\s*/i, 'Script du routeur : '), lvl:'' };
+      }
+      // Connexions : « code (adresse IP): message »
+      m = /^(?:->:?\s*)?(\S+?)(?:\s*\(([^)]*)\))?:\s+(.*)$/.exec(msg);
+      let user = m ? m[1] : '', ip = m ? (m[2] || '') : '';
+      const rest = (m ? m[3] : msg) || '';
+      let appareil = '';
+      if(/^\d{1,3}(\.\d{1,3}){3}$/.test(user)){ ip = user; user = ''; }
+      else if(/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(user)){ appareil = user.toUpperCase(); user = ''; }
+      const quiMin = user ? 'le ticket ' + user : (appareil ? 'l\'appareil ' + appareil : 'un appareil');
+      const qui = quiMin.charAt(0).toUpperCase() + quiMin.slice(1);
+      const ou = ip ? ' (adresse ' + ip + ')' : '';
+      if((m = /^trying to log in by ([\w-]+)/i.exec(rest))){
+        const how = METHODES[m[1].toLowerCase()] || m[1];
+        return { fr:'🔑 ' + qui + ' essaie de se connecter' + ou + ' par ' + how + '.', lvl:'' };
+      }
+      if(/^logged in/i.test(rest)) return { fr:'✅ ' + qui + ' vient de se connecter à internet' + ou + '.', lvl:'ok' };
+      if((m = /^logged out:?\s*(.*)$/i.exec(rest))){
+        const why = pick(RAISONS, m[1]) || (m[1] ? 'raison : ' + m[1] : '');
+        return { fr:'🚪 ' + qui + ' a été déconnecté' + ou + (why ? ' : ' + why : '') + '.', lvl:'' };
+      }
+      if((m = /^login failed:?\s*(.*)$/i.exec(rest))){
+        const why = pick(ECHECS, m[1]) || (m[1] ? 'raison : ' + m[1] : 'raison inconnue');
+        return { fr:'❌ Connexion refusée pour ' + quiMin + ou + ' : ' + why + '.', lvl:'bad' };
+      }
+      if(/^(new )?host (is )?(added|detected)/i.test(rest)) return { fr:'📱 Nouvel appareil détecté sur le Wi-Fi' + ou + '.', lvl:'' };
+      if(/host.*(removed|deleted|expired)/i.test(rest)) return { fr:'📴 Un appareil a quitté le Wi-Fi' + ou + '.', lvl:'' };
+      if(/walled[- ]?garden/i.test(msg)) return { fr:'🌐 Site autorisé avant connexion (walled garden) : ' + msg, lvl:'' };
+      // Dernier recours : on traduit les mots courants
+      let t = msg
+        .replace(/\blogged in\b/gi, 'connecté')
+        .replace(/\blogged out\b/gi, 'déconnecté')
+        .replace(/\blogin failed\b/gi, 'connexion refusée')
+        .replace(/\btrying to log in by\b/gi, 'tente de se connecter par')
+        .replace(/\binvalid username or password\b/gi, 'code ticket incorrect')
+        .replace(/\bsession timeout\b/gi, 'durée du ticket terminée')
+        .replace(/\bkeepalive timeout\b/gi, 'appareil injoignable')
+        .replace(/\buser\b/gi, 'ticket');
+      const bad = /fail|invalid|error|denied|refus|incorrect/i.test(msg);
+      return { fr:(bad ? '❌ ' : 'ℹ️ ') + t, lvl: bad ? 'bad' : '' };
+    }
 
     function parse(snap){
       if(!snap.exists()) return null;
@@ -2619,7 +2719,8 @@ html[data-kind="frame"] .theme-ground::before{
         const reste = secs(left) ? dur(left) : '—';
         return '<div class="lv-row"><div class="lv-top"><span class="lv-code">' + E(user) + '</span><span class="lv-pill ok">reste ' + E(reste) + '</span></div>'
           + (t ? '<div class="lv-sub">🎫 ' + E(t.forfait || '') + (t.phone ? ' · 📞 ' + E(t.phone) : '') + '</div>' : '')
-          + '<div class="lv-sub">📍 ' + E(ip) + ' · ' + E(mac) + '</div>'
+          + '<div class="lv-sub">📍 Adresse IP : ' + E(ip) + '</div>'
+          + '<div class="lv-sub">🔗 Adresse MAC : ' + macHtml(mac) + '</div>'
           + '<div class="lv-sub">⏱ connecté depuis ' + E(dur(up)) + ' · ⬇ ' + kb(bout) + ' · ⬆ ' + kb(bin) + '</div></div>';
       }).join('');
       if(!rows.length) out = empty(q ? 'Aucun résultat.' : 'Personne n\'est connecté pour le moment.');
@@ -2634,7 +2735,7 @@ html[data-kind="frame"] .theme-ground::before{
         const mac = r[0], ip = r[1], auth = r[2], byp = r[3], up = r[4], idle = r[5];
         const pill = auth === '1' ? '<span class="lv-pill ok">Connecté</span>'
           : (byp === '1' ? '<span class="lv-pill">Sans ticket</span>' : '<span class="lv-pill warn">Pas encore connecté</span>');
-        return '<div class="lv-row"><div class="lv-top"><span class="lv-code" style="font-size:14px;">' + E(mac) + '</span>' + pill + '</div>'
+        return '<div class="lv-row"><div class="lv-top">' + macHtml(mac) + pill + '</div>'
           + '<div class="lv-sub">📍 ' + E(ip || '—') + (up ? ' · présent depuis ' + E(dur(up)) : '') + (idle ? ' · inactif depuis ' + E(dur(idle)) : '') + '</div></div>';
       }).join('');
       if(!rows.length) out = empty(q ? 'Aucun résultat.' : 'Aucun appareil détecté pour le moment.');
@@ -2706,12 +2807,14 @@ html[data-kind="frame"] .theme-ground::before{
       const l = D.log;
       if(!l) return empty('Pas encore de données du routeur.');
       if(!l.rows.length) return empty('Le journal du hotspot est vide.');
-      const rows = l.rows.slice().reverse().filter(match);
+      const rows = l.rows.slice().reverse().map(r => ({ t: frTime(r[0]), raw: r[1] || '', f: frLog(r[1]) })).filter(x => match([x.t, x.raw, x.f.fr]));
       if(!rows.length) return empty('Aucun résultat.');
-      return rows.map(r => {
-        const bad = /fail|invalid|error|denied|expired|timeout|limit|not\s/i.test(r[1] || '');
-        return '<div class="lv-log"' + (bad ? ' style="color:var(--bad-text);"' : '') + '><small>' + E(r[0]) + '</small>' + E(r[1] || '') + '</div>';
-      }).join('');
+      const intro = q ? '' : '<p class="lv-note" style="margin:0 0 8px;">📖 Journal traduit en français — le plus récent en haut. Le texte d\'origine du routeur est écrit en petit sous chaque ligne.</p>';
+      return intro + rows.map(x =>
+        '<div class="lv-log"><small>' + E(x.t) + '</small>'
+        + '<span class="fr ' + x.f.lvl + '">' + E(x.f.fr) + '</span>'
+        + (x.raw ? '<span class="orig">' + E(x.raw) + '</span>' : '')
+        + '</div>').join('');
     }
     const PANELS = { active:pActive, hosts:pHosts, users:pUsers, sales:pSales, router:pRouter, profiles:pProfiles, log:pLog };
 
@@ -3766,11 +3869,12 @@ html[data-kind="frame"] .theme-ground::before{
     // --- Tickets utilisés signalés automatiquement par le routeur MikroTik (collection mk_usage) ---
     const mkParseFin = str => {
       const m = String(str || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
-      return m ? new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]).getTime() : null;
+      return (m && +m[1] >= 2000) ? new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]).getTime() : null;
     };
     // Bloque les exemplaires « stock » / « physique » du code ; renvoie le nombre de tickets modifiés
-    async function appliquerUsage(code, fin){
-      const expireMs = mkParseFin(fin);
+    // expireOverride : fin de validité déjà connue (calculée d'après le temps restant vu par le routeur)
+    async function appliquerUsage(code, fin, expireOverride){
+      const expireMs = expireOverride || mkParseFin(fin);
       const vals = [code];
       if(/^\d+$/.test(code)) vals.push(Number(code));
       const snap = await getDocs(query(collection(db,"tickets"), where("code","in",vals)));
@@ -3780,8 +3884,14 @@ html[data-kind="frame"] .theme-ground::before{
         if(t.statut === 'stock' || t.statut === 'physique'){
           await updateDoc(doc(db,"tickets",d.id), { statut:'utilise', utiliseMikhmon:true, etaitPhysique: t.statut === 'physique', expireMs: expireMs || null, usedDetectedAt: serverTimestamp() });
           n++;
-        } else if(t.statut === 'utilise' && (t.utiliseMikhmon || t.importUtilise) && expireMs && t.expireMs !== expireMs){
-          await updateDoc(doc(db,"tickets",d.id), { utiliseMikhmon:true, expireMs });
+        } else if(t.statut === 'vendu'){
+          // Ticket vendu dont le client vient de se connecter : « utilisé » tout de suite (temps réel), la vente reste enregistrée
+          await updateDoc(doc(db,"tickets",d.id), { statut:'utilise', utiliseMikhmon:true, expireMs: expireMs || null, usedDetectedAt: serverTimestamp(), usedAt: serverTimestamp() });
+          n++;
+        } else if(t.statut === 'utilise' && (t.utiliseMikhmon || t.importUtilise)){
+          if(expireMs && (expireOverride ? !t.expireMs : t.expireMs !== expireMs)){
+            await updateDoc(doc(db,"tickets",d.id), { utiliseMikhmon:true, expireMs });
+          }
         }
       }
       return n;
@@ -3804,6 +3914,40 @@ html[data-kind="frame"] .theme-ground::before{
         }
       });
     }, err => console.warn('mk_usage indisponible (règles Firestore à mettre à jour ?)', err.message));
+
+    // --- TEMPS RÉEL : tout code actuellement connecté d'après le routeur est marqué « utilisé » aussitôt ---
+    // (le routeur envoie la liste des connectés toutes les 30 s ; plus besoin d'attendre la fin de la durée du forfait)
+    const mkLiveDone = new Set();   // codes déjà traités depuis l'ouverture de la page
+    const mkSecs = str => {
+      str = String(str || '');
+      const U = { w:604800, d:86400, h:3600, m:60, s:1 };
+      let t = 0, m;
+      const re = /(\d+)\s*([wdhms])/g;
+      while((m = re.exec(str))) t += Number(m[1]) * U[m[2]];
+      const c = /(\d+):(\d{2}):(\d{2})/.exec(str);
+      if(c) t += Number(c[1]) * 3600 + Number(c[2]) * 60 + Number(c[3]);
+      return t;
+    };
+    onSnapshot(doc(db,"mk_live","active"), snap=>{
+      if(!snap.exists()) return;
+      const x = snap.data() || {};
+      const ts = (x.ts && x.ts.toMillis) ? x.ts.toMillis() : Date.now();
+      if(Date.now() - ts > 10 * 60000) return;            // données trop anciennes : on ne marque rien
+      String(typeof x.d === 'string' ? x.d : '').split('~').filter(Boolean).forEach(line=>{
+        const r = line.split('|');
+        const code = String(r[0] || '').trim();
+        if(!code || mkLiveDone.has(code)) return;
+        mkLiveDone.add(code);
+        if(mkLiveDone.size > 800) mkLiveDone.delete(mkLiveDone.values().next().value);
+        const left = mkSecs(r[4]);                         // temps restant vu par le routeur
+        appliquerUsage(code, null, left > 0 ? ts + left * 1000 : null).then(n=>{
+          if(n){ clearTimeout(mkUsageTimer); mkUsageTimer = setTimeout(()=>{ if(window.refreshPhysCounts) window.refreshPhysCounts(); }, 1500); }
+        }).catch(err=>{
+          mkLiveDone.delete(code);                         // on réessaiera au prochain passage
+          console.error('marquage temps réel', err);
+        });
+      });
+    }, err => console.warn('mk_live/active indisponible', err.message));
 
     // Tickets physiques : on ne charge pas leur détail (plusieurs milliers) ; on ne fait que les compter.
     window.__physCounts = {};
@@ -3855,7 +3999,8 @@ html[data-kind="frame"] .theme-ground::before{
         const forfait = FORFAITS.find(f=>f.id===t.forfaitId);
         const vendAt = t.vendAt?.toMillis ? t.vendAt.toMillis() : null;
         const usedAt = t.usedAt?.toMillis ? t.usedAt.toMillis() : null;
-        rows.push({ id:d.id, code:t.code, forfaitId:t.forfaitId, forfait: forfait?forfait.label:t.forfaitId, statut:t.statut, created, vendAt, usedAt, usedAtAuto: !!t.usedAtAuto, phone:t.vendPhone||'' });
+        const detectedAt = t.usedDetectedAt?.toMillis ? t.usedDetectedAt.toMillis() : null;
+        rows.push({ id:d.id, code:t.code, forfaitId:t.forfaitId, forfait: forfait?forfait.label:t.forfaitId, statut:t.statut, created, vendAt, usedAt, usedAtAuto: !!t.usedAtAuto, mk: !!(t.utiliseMikhmon || t.importUtilise), detectedAt, phone:t.vendPhone||'' });
       });
 
       // Tickets physiques : comptés à part (voir refreshPhysCounts)
@@ -3903,7 +4048,7 @@ html[data-kind="frame"] .theme-ground::before{
           <td>${r.code}</td>
           <td>${r.forfait}</td>
           <td><span class="badge ${r.statut}">${r.statut}</span></td>
-          <td>${fmt(r.created)}${r.vendAt ? `<br><span style="color:var(--warn-text);">Vendu : ${fmt(r.vendAt)}</span>` : ''}${r.usedAt ? `<br><span style="color:var(--ok-text);">Utilisé${r.usedAtAuto ? ' (auto, validité expirée)' : ''} : ${fmt(r.usedAt)}</span>` : ''}</td>
+          <td>${fmt(r.created)}${r.vendAt ? `<br><span style="color:var(--warn-text);">Vendu : ${fmt(r.vendAt)}</span>` : ''}${(r.usedAt || (r.mk && r.detectedAt)) ? `<br><span style="color:var(--ok-text);">Utilisé${r.usedAtAuto ? ' (auto, validité expirée)' : (r.mk ? ' (connexion détectée par le routeur)' : '')} : ${fmt(r.usedAt || r.detectedAt)}</span>` : ''}</td>
           <td>${r.statut==='vendu' ? `<button class="row-action" data-id="${r.id}">Marquer utilisé</button>` : ''}</td>
         </tr>`).join('') || '<tr><td colspan="5" class="empty">Aucun résultat.</td></tr>';
       tbody.querySelectorAll('.row-action').forEach(btn=>{

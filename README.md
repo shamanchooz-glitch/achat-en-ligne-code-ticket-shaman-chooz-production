@@ -1,5 +1,19 @@
 # ACHAT EN LIGNE CODES TICKETS SHAMAN CHOOZ PRODUCTION
 
+## ✅ Mise à jour du 06/12/2026 : marquage des tickets en temps réel, MAC sur une ligne, journal en français
+
+**1. Marquage des tickets en temps réel.** Un seul script routeur (`installer-shaman-live.rsc`, tâche `shaman-live`, toutes les 30 s) fait maintenant TOUT : état du réseau **et** signal « ce ticket vient de servir » (collection `mk_usage`). Il remplace l'ancien script `shaman-sync`, qui est supprimé par l'installateur (sans lui, plus aucun ticket n'était marqué).
+- Dès qu'un code apparaît dans les connectés, l'application le passe en **« utilisé »** (tickets en stock, physiques **et vendus**), avec la fin de validité. La vente reste enregistrée (ventes, factures, notifications inchangées).
+- Double sécurité : l'application lit aussi la liste des connectés (`mk_live/active`) et marque elle-même les tickets dès qu'elle est ouverte ; et si elle est fermée, les signaux `mk_usage` attendent et sont appliqués à l'ouverture suivante.
+- Dans le tableau du stock, la ligne affiche « Utilisé (connexion détectée par le routeur) ».
+- **Aucune nouvelle règle Firestore** : `firestore.rules` est inchangé.
+
+**2. Adresse MAC sur une seule ligne** (onglets Connectés et Appareils) : jamais coupée, en majuscules, sur sa propre ligne.
+
+**3. Journal en français** (onglet Journal) : chaque ligne du routeur est traduite (« Le ticket 12345 vient de se connecter à internet », « Connexion refusée : code ticket incorrect », « déconnecté : la durée du ticket est terminée »…), la date est en français, et le texte d'origine reste en petit dessous.
+
+**À faire :** remplacer `index.html` et `sw.js` sur GitHub, puis coller `installer-shaman-live.rsc` dans le Terminal du MikroTik (après avoir remplacé `METTEZ_ICI_LE_MOT_DE_PASSE`). Ne jamais écrire le vrai mot de passe dans le fichier envoyé sur GitHub.
+
 Application en un seul fichier `index.html` : boutique client + tableau de bord admin, avec connexion automatique au Wi-Fi et fonctionnement hors-ligne.
 
 ## 📡 Le routeur prévient l'application en temps réel (fini l'import CSV)
@@ -9,7 +23,7 @@ Application en un seul fichier `index.html` : boutique client + tableau de bord 
 **Installation (une seule fois) :**
 1. Firebase > Authentication > Users > **Add user** : e-mail `routeur@shamanchooz.wifi` + un mot de passe (lettres et chiffres seulement). Ce compte ne peut rien faire d'autre que signaler « ce code a servi » (voir `mk_usage` dans `firestore.rules`).
 2. Publier le fichier `firestore.rules` mis à jour (Firebase > Firestore Database > Règles).
-3. Ouvrir le Terminal du MikroTik (Winbox, SSH ou l'app MikroTik) et coller le contenu de `routeur/installer-shaman-sync.rsc` après avoir remplacé `METTEZ_ICI_LE_MOT_DE_PASSE`.
+3. Ouvrir le Terminal du MikroTik (Winbox, SSH ou l'app MikroTik) et coller le contenu de `installer-shaman-live.rsc` (qui remplace l'ancien `installer-shaman-sync.rsc`) après avoir remplacé `METTEZ_ICI_LE_MOT_DE_PASSE`.
 4. Test : `/log print where message~"shaman"` doit afficher « installation terminee ». Connectez un ticket neuf : en moins d'une minute le journal affiche « ticket … signale a l'application » et la fiche du ticket change.
 
 **Comment le routeur reconnaît un ticket utilisé :** comme le CSV, Mikhmon remplace le commentaire de l'utilisateur hotspot par la date de fin `AAAA-MM-JJ HH:MM:SS` dès la première connexion. Le script lit ces utilisateurs toutes les minutes (seulement ceux dont la date de fin est dans le futur, 30 maximum par passage) et envoie `code` + `fin` dans la collection `mk_usage`. L'application admin les applique (ticket « utilisé », fin de validité) puis les efface.
@@ -18,7 +32,7 @@ Application en un seul fichier `index.html` : boutique client + tableau de bord 
 - L'application admin doit être ouverte pour appliquer les signaux ; sinon ils attendent dans `mk_usage` et sont appliqués à la prochaine ouverture (la validation d'une commande et la recherche d'un ticket les prennent aussi en compte).
 - Un dernier import CSV à l'installation rattrape l'historique des tickets déjà expirés ; ensuite il n'est plus nécessaire.
 - Après un redémarrage du routeur, le script renvoie une fois les tickets encore valides (sans conséquence).
-- Pour arrêter : `/system scheduler remove shaman-sync`.
+- Pour arrêter : `/system scheduler remove shaman-live`.
 - Ce script n'a pas pu être essayé sur un vrai routeur au moment de sa rédaction : suivez le test de l'étape 4 et, en cas d'erreur, envoyez les lignes `shaman:` du journal.
 
 ## 🔔 Notifications de ventes (tickets en ligne et physiques, avec ou sans agent)

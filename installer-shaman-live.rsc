@@ -1,6 +1,9 @@
 # ============================================================
 #  SHAMAN LIVE : le routeur envoie son etat a l'application
 #  (connectes, appareils, tickets, forfaits, journal, CPU...)
+#  ET signale en temps reel chaque ticket qui vient de servir
+#  (l'application le marque "utilise" aussitot).
+#  UN SEUL script remplace l'ancien "shaman-sync" (supprime plus bas).
 #  Colle TOUT ce fichier dans le Terminal du MikroTik.
 #  Avant de coller : remplace METTEZ_ICI_LE_MOT_DE_PASSE
 #  (mot de passe du compte routeur@shamanchooz.wifi cree dans
@@ -12,7 +15,9 @@
 :global shamanLiveTok
 :global shamanLiveRun
 :global shamanLiveBusy
+:global shamanSeen
 :if ([:typeof $shamanLiveRun] != "num") do={ :set shamanLiveRun 0 }
+:if ([:typeof $shamanSeen] != "str" || [:len $shamanSeen] > 3000) do={ :set shamanSeen "," }
 :if ([:typeof $shamanLiveBusy] != "num") do={ :set shamanLiveBusy 0 }
 :if ($shamanLiveBusy > 0 && $shamanLiveBusy < 6) do={
   :set shamanLiveBusy ($shamanLiveBusy + 1)
@@ -52,11 +57,65 @@
       } on-error={ :return false }
     }
 
+    # garde seulement les caracteres sains d'un code ticket (lettres, chiffres, _ et -)
+    :local K do={
+      :local ok "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+      :local src [:tostr $1]
+      :local out ""
+      :local n [:len $src]
+      :if ($n > 30) do={ :set n 30 }
+      :if ($n > 0) do={
+        :for k from=0 to=($n - 1) do={
+          :local c [:pick $src $k ($k + 1)]
+          :if ([:typeof [:find $ok $c]] = "num") do={ :set out ($out . $c) }
+        }
+      }
+      :return $out
+    }
+
+    # signale a l'application qu'un ticket vient de servir (collection mk_usage)
+    :local U do={
+      :local body ("{\"writes\":[{\"update\":{\"name\":\"projects/" . $pid . "/databases/(default)/documents/mk_usage/" . $code . "\",\"fields\":{\"code\":{\"stringValue\":\"" . $code . "\"},\"fin\":{\"stringValue\":\"" . $fin . "\"}}}}]}")
+      :do {
+        /tool fetch url=("https://firestore.googleapis.com/v1/projects/" . $pid . "/databases/(default)/documents:commit") http-method=post http-header-field=("Content-Type: application/json,Authorization: Bearer " . $tok) http-data=$body output=none check-certificate=no
+        :return true
+      } on-error={ :return false }
+    }
+
     # connexion du compte routeur (jeton valable 1 h, renouvele toutes les 45 min)
     :if ([:typeof $shamanLiveTok] != "str" || [:len $shamanLiveTok] < 20 || ($run % 90) = 0) do={
       :local r [/tool fetch url=("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword" . "\3F" . "key=" . $key) http-method=post http-header-field="Content-Type: application/json" http-data=("{\"email\":\"" . $mail . "\",\"password\":\"" . $pass . "\",\"returnSecureToken\":true}") output=user as-value check-certificate=no]
       :local j [:deserialize from=json value=($r->"data")]
       :set shamanLiveTok ($j->"idToken")
+    }
+
+    # ---------- 0) Tickets qui viennent de servir -> signal "utilise" (temps reel) ----------
+    # un ticket est "utilise" des qu'il apparait dans la liste des connectes.
+    # la date de fin de validite est lue dans le commentaire que Mikhmon ecrit a la 1re connexion.
+    :local sent 0
+    :foreach a in=[/ip hotspot active find] do={
+      :if ($sent < 6) do={
+        :local code [$K [/ip hotspot active get $a user]]
+        :if ([:len $code] > 0 && [:typeof [:find $shamanSeen ("," . $code . ",")]] != "num") do={
+          :local fin ""
+          :local ids [/ip hotspot user find where name=$code]
+          :if ([:len $ids] > 0) do={
+            :local cm [$C [/ip hotspot user get [:pick $ids 0] comment]]
+            :if ([:len $cm] >= 19 && [:pick $cm 4 5] = "-" && [:pick $cm 7 8] = "-" && [:pick $cm 10 11] = " ") do={ :set fin [:pick $cm 0 19] }
+          }
+          # pas de date apres 1 minute de connexion : on signale quand meme (fin inconnue)
+          :if ([:len $fin] = 0) do={
+            :if ([/ip hotspot active get $a uptime] > 00:01:00) do={ :set fin "0000-00-00 00:00:00" }
+          }
+          :if ([:len $fin] = 19) do={
+            :set sent ($sent + 1)
+            :if ([$U pid=$pid code=$code fin=$fin tok=$shamanLiveTok] = true) do={
+              :set shamanSeen ($shamanSeen . $code . ",")
+              :log info ("shaman-live: ticket " . $code . " utilise, signale a l'application")
+            }
+          }
+        }
+      }
     }
 
     # ---------- 1) Connectes en ce moment ----------
@@ -124,6 +183,9 @@
 }
 }
 
+# l'ancien script "shaman-sync" est remplace par celui-ci : on le supprime
+/system scheduler remove [find where name="shaman-sync"]
+/system script remove [find where name="shaman-sync"]
 /system scheduler remove [find name="shaman-live"]
 /system scheduler add name=shaman-live interval=30s start-time=startup policy=read,write,test,policy,sensitive on-event="/system script run shaman-live"
 /system script run shaman-live
