@@ -1,5 +1,30 @@
 # ACHAT EN LIGNE CODES TICKETS SHAMAN CHOOZ PRODUCTION
 
+## 🔊 Voix off des connexions et déconnexions (mise à jour du 06/12/2026, 3e partie)
+
+**Ce que ça fait :** comme l'alerte vocale de Wave Business quand vous recevez un dépôt, une **voix française** annonce chaque **connexion** (un client entre un code ticket) et chaque **déconnexion**, avec les détails. Exemple : « Connexion. Le ticket 1 2 3, 4 5 vient de se connecter, à 21 heures 17. Forfait 1 jour, 300 francs. Adresse IP 10 point 10 point 10 point 25. Adresse MAC A 4, B 1, … Temps restant : 23 heures et 59 minutes. 7 clients sont connectés en ce moment. » Un petit « ding » précède la voix (montant = connexion, descendant = déconnexion).
+
+**Activer / désactiver :**
+- bouton **🔊 Voix** en haut de l'espace admin (partout) : un toucher = activée, un autre = désactivée ;
+- ou menu admin → **🔊 Voix off des connexions** (`index.html#admin-voix`) : interrupteur ACTIVÉE / DÉSACTIVÉE, choix « annoncer les connexions » et/ou « annoncer les déconnexions », choix des informations annoncées (forfait et prix, adresse IP, adresse MAC, temps restant / durée, données utilisées, nombre total de connectés), bouton **▶️ Écouter un exemple**, option **☀️ Garder l'écran allumé**, et la liste **🕘 Derniers mouvements** (écrite, au cas où vous avez raté l'annonce).
+- Les réglages sont gardés **sur chaque téléphone** : vous pouvez avoir la voix sur le téléphone du commerce et pas sur l'autre.
+
+**Informations annoncées** — connexion : ticket, heure, forfait et prix (ou « ticket physique »), alerte si **plusieurs appareils** utilisent le même ticket, IP, MAC, temps restant, nombre de connectés. Déconnexion : ticket, heure, **motif**, durée de connexion, temps qu'il lui restait, données utilisées, forfait, IP, MAC, nombre de connectés restants. Quand plus de 3 mouvements arrivent en même temps (par exemple le routeur qui redémarre), la voix fait un seul résumé.
+
+**Comment ça marche :** le routeur envoie déjà la liste des connectés toutes les 30 s (`mk_live/active`). L'application compare deux relevés : un ticket qui apparaît = connexion, un ticket qui disparaît = déconnexion. **Aucun changement sur le routeur, aucune nouvelle règle Firestore** : seuls `index.html` et `sw.js` sont à remplacer sur GitHub.
+
+**À savoir (limites) :**
+- La voix ne parle que si **l'application reste ouverte sur le téléphone, écran allumé** (idéalement branché ; l'option « Garder l'écran allumé » aide). Écran verrouillé ou application fermée : le navigateur coupe la voix (il n'y a pas de serveur d'envoi). Pour un suivi permanent, laissez un téléphone ou une tablette dédié branché sur la page.
+- Après **chaque ouverture** de l'application, il faut **toucher l'écran une fois** : le navigateur l'exige avant d'autoriser le son.
+- Délai : une connexion est annoncée dans les **30 secondes** qui suivent (rythme d'envoi du routeur). Une session plus courte que 30 s peut passer inaperçue.
+- Le **motif** de déconnexion est une déduction : « la durée du ticket est terminée » quand il ne lui restait que quelques secondes, sinon « le client a quitté le réseau ou a été déconnecté ».
+- Si le routeur n'envoie plus rien pendant plus de 5 minutes, l'application repart de zéro sans annoncer les mouvements manqués (une ligne « Pause » apparaît dans les derniers mouvements) ; la page indique en rouge « Pas de nouvelles du routeur ».
+- Au-delà de 35 clients connectés en même temps, le routeur n'envoie que les 35 premiers : les mouvements des suivants ne sont pas annoncés.
+- Il faut une voix française sur le téléphone (Android : Réglages → Synthèse vocale ; iPhone : voix par défaut). La page affiche la voix utilisée.
+- Écoute Firestore : 1 lecture toutes les 30 s seulement quand la voix est activée (largement dans le quota gratuit), plus 1 lecture par connexion annoncée pour trouver le forfait.
+
+**À faire :** remplacer `index.html` et `sw.js` sur GitHub (le cache passe à `v57`), rouvrir l'application, aller dans **🔊 Voix off des connexions**, activer, toucher **▶️ Écouter un exemple**. Ce code n'a pas pu être essayé sur votre vrai routeur ni sur votre téléphone : il a été testé avec des relevés simulés. Si une annonce est fausse ou manque, notez l'heure et le code du ticket.
+
 ## 🗑️ Corbeille : 30 jours par ticket, et deux états (mise à jour du 06/12/2026, 2e partie)
 
 - **Deux états seulement** pour un ticket vendu : **« Vendu et en cours d'utilisation »** (🟠) ou **« Vendu et déjà utilisé »** (⚪). Même texte dans la recherche d'un ticket et dans la page Corbeille.

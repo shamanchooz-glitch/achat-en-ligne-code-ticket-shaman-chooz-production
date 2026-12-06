@@ -336,6 +336,13 @@
   .lv-note{font-size:11.5px;color:var(--muted);margin:10px 0 0;line-height:1.5;}
   .lv-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
   details.lv-more>summary{cursor:pointer;font-weight:700;color:var(--accent);font-size:13.5px;}
+  .vx-note{font-size:12.5px;color:var(--muted);margin:0 0 12px;line-height:1.55;}
+  .vx-main{font-size:15px;margin:0 0 12px;}
+  .vx-main input{width:24px;height:24px;}
+  .vx-group{display:grid;gap:2px;margin:6px 0 4px;}
+  details.vx-det{margin:12px 0;border:1px solid var(--line);border-radius:10px;padding:10px 12px;}
+  details.vx-det>summary{cursor:pointer;font-weight:700;color:var(--accent);font-size:13px;}
+  #vxState small{font-weight:500;}
   .dash-rank{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--blue-deep);color:#fff;font-size:10.5px;font-weight:700;margin-right:8px;}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:20px;}
   .menu-pill{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;padding:16px 18px;border-radius:12px;}
@@ -1498,7 +1505,10 @@ html[data-kind="frame"] .theme-ground::before{
         <div class="sub">WI-FI 6 SHAMAN HOTSPOT</div>
         <div class="theme-greeting" role="status"></div>
       </div>
-      <button type="button" id="adminSignOut" style="background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer;">Se déconnecter</button>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+        <button type="button" id="vxQuick" aria-pressed="false" title="Voix off des connexions" style="background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer;">🔇 Voix</button>
+        <button type="button" id="adminSignOut" style="background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer;">Se déconnecter</button>
+      </div>
     </header>
 
     <div id="adminErrBanner" style="display:none;background:var(--bad-bg);color:var(--bad-text);padding:12px 40px 12px 16px;font-size:13px;position:relative;">
@@ -1515,6 +1525,7 @@ html[data-kind="frame"] .theme-ground::before{
           <a href="#admin-recherche" class="menu-pill">🔎 Rechercher un ticket</a>
           <a href="#admin-notifications" class="menu-pill"><span>🔔 Notifications de ventes <b class="ag-badge" id="ntBadge" hidden></b></span></a>
           <a href="#admin-reseau" class="menu-pill">📡 Connexions Wi-Fi en direct</a>
+          <a href="#admin-voix" class="menu-pill"><span>🔊 Voix off des connexions : <b id="vxMenuTxt">DÉSACTIVÉE</b></span></a>
           <a href="#admin-lien" class="menu-pill">Lien de la boutique à partager</a>
           <a href="#admin-qrgen" class="menu-pill">🔲 Générateur de QR code universel</a>
           <a href="#admin-design" class="menu-pill">🎨 Style et design</a>
@@ -1526,6 +1537,41 @@ html[data-kind="frame"] .theme-ground::before{
           <a href="#admin-agents" class="menu-pill"><span>🤝 Agents commerciaux <b class="ag-badge" id="agBadge" hidden></b></span></a>
           <a href="#admin-corbeille" class="menu-pill">🗑️ Corbeille</a>
         </nav>
+      </div>
+
+      <div id="page-voix" class="admin-page" style="display:none;">
+        <a href="#admin" class="page-back">← Retour</a>
+        <div class="card">
+          <h2>🔊 Voix off des connexions</h2>
+          <p class="vx-note">Comme l'alerte vocale de Wave Business quand vous recevez un dépôt : dès qu'un client <b>se connecte</b> avec un code ticket ou <b>se déconnecte</b> du réseau, une voix française annonce le ticket et les détails de la connexion. Vous suivez les mouvements du réseau sans regarder l'écran.</p>
+          <label class="th-switch vx-main"><input type="checkbox" id="vxOn"> <span id="vxOnLabel">🔇 Voix off : DÉSACTIVÉE</span></label>
+          <div id="vxState" class="lv-status"></div>
+          <div class="vx-group">
+            <label class="th-switch"><input type="checkbox" id="vx_conn"> 🟢 Annoncer les connexions</label>
+            <label class="th-switch"><input type="checkbox" id="vx_deco"> 🔴 Annoncer les déconnexions</label>
+          </div>
+          <details class="vx-det">
+            <summary>Choisir les informations annoncées</summary>
+            <p class="lv-note" style="margin:8px 0 0;">Le code du ticket, l'heure, le motif d'une déconnexion et l'alerte « plusieurs appareils sur le même ticket » sont toujours annoncés. Le reste se choisit ici :</p>
+            <label class="th-switch"><input type="checkbox" id="vx_forfait"> 🎫 Forfait et prix</label>
+            <label class="th-switch"><input type="checkbox" id="vx_ip"> 📍 Adresse IP</label>
+            <label class="th-switch"><input type="checkbox" id="vx_mac"> 🔗 Adresse MAC</label>
+            <label class="th-switch"><input type="checkbox" id="vx_temps"> ⏱ Temps restant / durée de connexion</label>
+            <label class="th-switch"><input type="checkbox" id="vx_data"> 📶 Données utilisées (déconnexion)</label>
+            <label class="th-switch"><input type="checkbox" id="vx_total"> 📡 Nombre total de clients connectés</label>
+          </details>
+          <div class="nt-tools">
+            <button type="button" id="vxTest">▶️ Écouter un exemple</button>
+          </div>
+          <label class="th-switch"><input type="checkbox" id="vx_wake"> <span>☀️ Garder l'écran allumé tant que la voix est activée<span id="vxWakeNote"></span></span></label>
+          <p class="lv-note">⚠️ <b>La voix ne parle que si l'application reste ouverte</b> sur ce téléphone : écran allumé (téléphone branché de préférence). Écran verrouillé ou application fermée, le navigateur coupe la voix. Après chaque ouverture de l'application, touchez l'écran une fois pour autoriser le son. Ce réglage est propre à ce téléphone. Les annonces suivent les données que le routeur envoie toutes les 30 secondes : une connexion est donc annoncée dans les 30 secondes qui suivent.</p>
+        </div>
+
+        <div class="card">
+          <h2>🕘 Derniers mouvements</h2>
+          <div id="vxHist"></div>
+          <div class="nt-tools"><button type="button" id="vxClear">🗑️ Vider la liste</button></div>
+        </div>
       </div>
 
       <div id="page-reseau" class="admin-page" style="display:none;">
@@ -2881,6 +2927,7 @@ html[data-kind="frame"] .theme-ground::before{
 
   const ADMIN_PAGES = {
     '#admin-reseau': 'page-reseau',
+    '#admin-voix': 'page-voix',
     '#admin-dashboard': 'page-dashboard',
     '#admin-recherche': 'page-recherche',
     '#admin-notifications': 'page-notifications',
@@ -5861,6 +5908,478 @@ window.__notifInit = function(){
 
   renderAll();
 };
+</script>
+
+<!-- ============================================================
+  VOIX OFF DES CONNEXIONS ET DÉCONNEXIONS (espace admin)
+  Comme l'alerte vocale de Wave Business : dès qu'un client se connecte avec un
+  code ticket, ou se déconnecte, une voix française annonce le ticket et les
+  détails de la connexion. Interrupteur ACTIVÉE / DÉSACTIVÉE (page #admin-voix
+  et bouton 🔊 en haut de l'espace admin).
+  Principe : le routeur envoie déjà la liste des connectés toutes les 30 s
+  (mk_live/active). L'application compare deux relevés successifs :
+  nouveau ticket = connexion, ticket disparu = déconnexion.
+  AUCUN changement sur le routeur, AUCUNE nouvelle règle Firestore.
+  Les réglages sont gardés sur CE téléphone (localStorage).
+============================================================= -->
+<script>
+(function(){
+  'use strict';
+  const SKEY = 'shamanVoixReseau', HKEY = 'shamanVoixReseauHist';
+  const DEF = { on:false, conn:true, deco:true, forfait:true, ip:true, mac:true, temps:true, data:true, total:true, wake:false };
+  const OPTS = ['conn','deco','forfait','ip','mac','temps','data','total','wake'];
+  const MAX_GAP = 300;        // secondes : si deux relevés sont plus éloignés, on repart de zéro sans rien annoncer
+  const STALE_MS = 150000;    // sans nouvelles du routeur depuis 2 min 30 : on prévient
+  const $ = id => document.getElementById(id);
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const synth = ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) ? window.speechSynthesis : null;
+
+  // ---------- réglages (propres à ce téléphone) ----------
+  let S = Object.assign({}, DEF);
+  try{ const o = JSON.parse(localStorage.getItem(SKEY) || 'null'); if(o && typeof o === 'object') S = Object.assign({}, DEF, o); }catch(e){}
+  const save = () => { try{ localStorage.setItem(SKEY, JSON.stringify(S)); }catch(e){} };
+  let hist = [];
+  try{ const h = JSON.parse(localStorage.getItem(HKEY) || '[]'); if(Array.isArray(h)) hist = h.slice(0, 30); }catch(e){}
+  const saveHist = () => { try{ localStorage.setItem(HKEY, JSON.stringify(hist)); }catch(e){} };
+
+  // ---------- petits outils : lire les durées du routeur, dire les nombres ----------
+  function secs(str){
+    str = String(str || '');
+    const U = { w:604800, d:86400, h:3600, m:60, s:1 };
+    let t = 0, m;
+    const re = /(\d+)\s*([wdhms])/g;
+    while((m = re.exec(str))) t += Number(m[1]) * U[m[2]];
+    const c = /(\d+):(\d{2}):(\d{2})/.exec(str);
+    if(c) t += Number(c[1]) * 3600 + Number(c[2]) * 60 + Number(c[3]);
+    return t;
+  }
+  const plur = (n, un, plus) => n + ' ' + (n > 1 ? plus : un);
+  function sayDur(t){
+    t = Math.max(0, Math.round(Number(t) || 0));
+    const j = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60);
+    const p = [];
+    if(j) p.push(plur(j, 'jour', 'jours'));
+    if(h) p.push(plur(h, 'heure', 'heures'));
+    if(m) p.push(plur(m, 'minute', 'minutes'));
+    if(!p.length) return plur(t, 'seconde', 'secondes');
+    return p.slice(0, 2).join(' et ');
+  }
+  function sayTime(ms){
+    const d = new Date(ms), h = d.getHours(), m = d.getMinutes();
+    return h + (h > 1 ? ' heures' : ' heure') + (m ? ' ' + m : '');
+  }
+  const pad = n => (n < 10 ? '0' : '') + n;
+  function hhmm(ms){
+    const d = new Date(ms), n = new Date(), t = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    return (d.toDateString() === n.toDateString() ? '' : pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' ') + t;
+  }
+  const spellChars = str => String(str).split('').map(c => c === '-' ? 'tiret' : c === '_' ? 'tiret bas' : c === '.' ? 'point' : c).join(' ');
+  function sayCode(code){                       // « 12345 » → « 1 2 3, 4 5 »
+    const s = String(code);
+    if(s.length <= 4) return spellChars(s);
+    const g = [];
+    for(let i = 0; i < s.length; i += 3) g.push(spellChars(s.slice(i, i + 3)));
+    return g.join(', ');
+  }
+  const sayIp = ip => String(ip).split('.').join(' point ');
+  const sayMac = mac => String(mac).toUpperCase().split(':').map(p => p.split('').join(' ')).join(', ');
+  function sayData(kb){
+    kb = Number(kb) || 0;
+    if(kb < 1024) return Math.round(kb) + ' kilooctets';
+    if(kb < 1048576) return (kb / 1024).toFixed(kb < 10240 ? 1 : 0).replace('.', ',') + ' mégaoctets';
+    return (kb / 1048576).toFixed(2).replace('.', ',') + ' gigaoctets';
+  }
+  const totTxt = n => n <= 0 ? "Plus personne n'est connecté." : (n === 1 ? '1 client est connecté en ce moment.' : n + ' clients sont connectés en ce moment.');
+  function forfaitDef(id){
+    try{ return (typeof FORFAITS !== 'undefined' ? FORFAITS : []).find(f => f.id === id) || null; }catch(e){ return null; }
+  }
+
+  // ---------- 1) lire un relevé « connectés » du routeur ----------
+  // ligne = code|IP|MAC|connecté depuis|temps restant|Ko reçus|Ko envoyés
+  function parseRows(d){
+    const rows = [];
+    String(typeof d === 'string' ? d : '').split('~').forEach(line => {
+      if(!line) return;
+      const r = line.split('|');
+      const code = String(r[0] || '').trim();
+      if(!code) return;
+      const mac = String(r[2] || '').trim().toUpperCase();
+      rows.push({ key: code + '|' + mac, code, ip: String(r[1] || '').trim(), mac, upS: secs(r[3]), leftS: secs(r[4]), bin: Number(r[5]) || 0, bout: Number(r[6]) || 0 });
+    });
+    return rows;
+  }
+
+  // ---------- 2) comparer deux relevés : qui vient d'arriver, qui est parti ----------
+  // prev, cur : Map clé → ligne ; gap : secondes écoulées entre les deux relevés ; ts : heure du relevé (ms)
+  function diff(prev, cur, gap, ts){
+    const out = [];
+    const nDev = code => { let n = 0; cur.forEach(r => { if(r.code === code) n++; }); return n; };
+    const ended = p => p.leftS > 0 && p.leftS <= gap + 45;     // il ne lui restait que quelques secondes
+    cur.forEach((r, k) => {
+      const p = prev.get(k);
+      if(!p){
+        // un ticket qui apparaît n'est une NOUVELLE connexion que si sa session est plus récente que le relevé précédent
+        // (sinon c'est un ancien client qui entre dans la liste tronquée à 35 lignes)
+        if(r.upS <= gap + 45) out.push(Object.assign({ type:'conn', at: ts - r.upS * 1000, nDev: nDev(r.code) }, r));
+      } else if(r.upS + 20 < p.upS){
+        // même ticket, même appareil, mais la session est repartie de zéro entre deux relevés
+        out.push(Object.assign({}, p, { type:'deco', at: ts, reco: true, motif: 'le client s\'est reconnecté aussitôt' }));
+        if(r.upS <= gap + 45) out.push(Object.assign({ type:'conn', at: ts - r.upS * 1000, nDev: nDev(r.code) }, r));
+      }
+    });
+    prev.forEach((p, k) => {
+      if(cur.has(k)) return;
+      const fin = ended(p);
+      out.push(Object.assign({}, p, { type:'deco', at: ts, ended: fin, motif: fin ? 'la durée du ticket est terminée' : 'le client a quitté le réseau ou a été déconnecté' }));
+    });
+    return out;
+  }
+
+  // ---------- 3) retrouver le forfait du ticket (lecture Firestore, mise en mémoire) ----------
+  const cache = new Map();
+  const withTimeout = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res(null), ms))]);
+  function ticketInfo(code){
+    if(cache.has(code)) return Promise.resolve(cache.get(code));
+    return (async () => {
+      try{
+        const fb = window.__fb, db = window.__db;
+        if(!fb || !db) return null;
+        const vals = [code];
+        if(/^\d+$/.test(code)) vals.push(Number(code));
+        const snap = await fb.getDocs(fb.query(fb.collection(db, 'tickets'), fb.where('code', 'in', vals)));
+        if(snap.empty) return null;
+        const doc = snap.docs.find(x => x.data().forfaitId) || snap.docs[0];
+        const d = doc.data();
+        const f = forfaitDef(d.forfaitId);
+        const info = { forfaitLabel: f ? String(f.label).toLowerCase() : (d.forfaitId ? String(d.forfaitId) : ''), prix: f ? f.prix : 0, phys: d.statut === 'physique' || !!d.etaitPhysique };
+        cache.set(code, info);
+        if(cache.size > 300) cache.delete(cache.keys().next().value);
+        return info;
+      }catch(e){ return null; }
+    })();
+  }
+
+  // ---------- 4) la phrase annoncée (et les mêmes détails pour l'écran) ----------
+  function facts(ev, info){
+    const F = [];
+    const add = (flag, speak, show) => F.push({ flag, speak, show });
+    const conn = ev.type === 'conn';
+    if(!conn){
+      add('', 'Motif : ' + ev.motif + '.', '❓ Motif : ' + ev.motif);
+      add('temps', 'Il est resté connecté environ ' + sayDur(ev.upS) + '.', '⏱ Resté connecté environ ' + sayDur(ev.upS));
+      if(ev.leftS > 120 && !ev.ended && !ev.reco) add('temps', 'Il lui restait ' + sayDur(ev.leftS) + '.', '⌛ Il lui restait ' + sayDur(ev.leftS));
+      if(ev.bin + ev.bout > 0) add('data', 'Données utilisées : ' + sayData(ev.bin + ev.bout) + '.', '📶 Données : ⬇ ' + sayData(ev.bout) + ' · ⬆ ' + sayData(ev.bin));
+    }
+    if(info && info.forfaitLabel) add('forfait', 'Forfait ' + info.forfaitLabel + (info.prix ? ', ' + info.prix + ' francs' : '') + '.', '🎫 Forfait ' + info.forfaitLabel.toUpperCase() + (info.prix ? ' · ' + info.prix + ' FCFA' : ''));
+    if(info && info.phys) add('forfait', "C'est un ticket physique.", '🏷️ Ticket physique');
+    if(conn && ev.nDev > 1) add('', 'Attention, ' + ev.nDev + ' appareils utilisent ce ticket.', '👥 ' + ev.nDev + ' appareils connectés avec ce ticket');
+    if(ev.ip) add('ip', 'Adresse IP ' + sayIp(ev.ip) + '.', '📍 Adresse IP : ' + ev.ip);
+    if(ev.mac) add('mac', 'Adresse MAC ' + sayMac(ev.mac) + '.', '🔗 Adresse MAC : ' + ev.mac);
+    if(conn && ev.leftS > 0) add('temps', 'Temps restant : ' + sayDur(ev.leftS) + '.', '⌛ Temps restant : ' + sayDur(ev.leftS));
+    if(ev.total != null) add('total', totTxt(ev.total), '📡 ' + totTxt(ev.total));
+    return F;
+  }
+  function head(ev){
+    return ev.type === 'conn'
+      ? 'Connexion. Le ticket ' + sayCode(ev.code) + ' vient de se connecter, à ' + sayTime(ev.at) + '.'
+      : 'Déconnexion. Le ticket ' + sayCode(ev.code) + ' vient de se déconnecter, à ' + sayTime(ev.at) + '.';
+  }
+  const speech = (ev, info) => [head(ev)].concat(facts(ev, info).filter(f => !f.flag || S[f.flag]).map(f => f.speak));
+  function summary(grp, total){
+    const n = grp.length, conn = grp[0].type === 'conn';
+    const codes = grp.slice(0, 6).map(e => spellChars(e.code));
+    const L = [n + (conn ? ' nouvelles connexions.' : ' déconnexions.') + ' Tickets : ' + codes.join(', puis ') + (n > 6 ? ', et ' + (n - 6) + ' autres.' : '.')];
+    if(S.total) L.push(totTxt(total));
+    return L;
+  }
+
+  // ---------- 5) la voix ----------
+  let ready = false;      // passe à vrai quand tout le script est en place (évite d'afficher trop tôt)
+  let voice = null, gesture = false, locked = false, pending = [], jobs = Promise.resolve(), actx = null;
+  function pickVoice(){
+    if(!synth) return;
+    const vs = synth.getVoices() || [];
+    voice = vs.find(v => /^fr[-_]FR/i.test(v.lang)) || vs.find(v => /^fr/i.test(v.lang)) || null;
+    renderState();
+  }
+  if(synth){
+    pickVoice();
+    try{ synth.addEventListener('voiceschanged', pickVoice); }catch(e){ synth.onvoiceschanged = pickVoice; }
+  }
+  const hasGesture = () => gesture || !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
+  const canSpeak = () => !!synth && hasGesture() && !locked;
+  function ac(){
+    try{
+      if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if(actx.state === 'suspended') actx.resume();
+    }catch(e){}
+    return actx;
+  }
+  function chime(up){                              // petit « ding » avant la voix : montant = connexion, descendant = déconnexion
+    const c = ac();
+    if(!c) return;
+    (up ? [660, 880] : [880, 560]).forEach((fr, i) => {
+      const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.16;
+      o.type = 'sine'; o.frequency.value = fr;
+      o.connect(g); g.connect(c.destination);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+      o.start(t); o.stop(t + 0.32);
+    });
+  }
+  const delay = ms => new Promise(res => setTimeout(res, ms));
+  function speakOne(text){
+    return new Promise(res => {
+      let done = false, tm = null;
+      const fin = r => { if(done) return; done = true; clearTimeout(tm); res(r); };
+      tm = setTimeout(() => fin('timeout'), 6000 + text.length * 110);
+      try{
+        if(synth.paused) synth.resume();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = (voice && voice.lang) || 'fr-FR';
+        if(voice) u.voice = voice;
+        u.rate = 0.95; u.volume = 1;
+        u.onend = () => fin('ok');
+        u.onerror = e => fin(e && e.error === 'not-allowed' ? 'blocked' : 'err');
+        synth.speak(u);
+      }catch(e){ fin('err'); }
+    });
+  }
+  async function play(job){
+    if(!job.force && !S.on) return;
+    chime(job.kind === 'conn');
+    await delay(550);
+    for(const t of job.list){
+      if(!job.force && !S.on) return;
+      const r = await speakOne(t);
+      if(r === 'blocked'){ locked = true; pending.unshift(job); renderState(); return; }
+    }
+  }
+  function say(kind, list, force){
+    if(!list || !list.length || (!force && !S.on)) return;
+    const job = { kind, list, force: !!force, at: Date.now() };
+    if(!canSpeak()){
+      pending.push(job);
+      if(pending.length > 6) pending.shift();
+      renderState();
+      return;
+    }
+    jobs = jobs.then(() => play(job)).catch(() => {});
+  }
+  function flushPending(){
+    if(!canSpeak() || !pending.length) return;
+    pending.splice(0).filter(j => Date.now() - j.at < 600000).forEach(j => { jobs = jobs.then(() => play(j)).catch(() => {}); });
+  }
+  // L'autorisation de parler : le navigateur exige UN toucher de l'écran après chaque ouverture de l'application
+  function unlock(){                               // à appeler pendant un toucher (iPhone : obligatoire pour la 1re parole)
+    ac();
+    try{ if(synth){ const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } }catch(e){}
+  }
+  function onGesture(){
+    const first = !gesture, was = locked;
+    gesture = true; locked = false;
+    if((first || was) && S.on){
+      unlock();
+      const t = $('vxToast'); if(t) t.remove();
+    }
+    if(pending.length) flushPending();
+    if(first || was) renderState();
+  }
+  ['pointerdown', 'touchstart', 'keydown', 'click'].forEach(ev => window.addEventListener(ev, onGesture, { capture:true, passive:true }));
+
+  // ---------- 6) annoncer + garder l'historique ----------
+  function addHist(ev, info){
+    hist.unshift({ k: ev.type === 'conn' ? 'c' : 'd', at: ev.at, code: ev.code, lines: facts(ev, info).map(f => f.show) });
+    hist = hist.slice(0, 30);
+    saveHist();
+  }
+  function addInfo(text){
+    hist.unshift({ k:'i', at: Date.now(), code:'', lines:[text] });
+    hist = hist.slice(0, 30);
+    saveHist(); renderHist();
+  }
+  async function announce(events, total){
+    for(const kind of ['conn', 'deco']){
+      const grp = events.filter(e => e.type === kind);
+      if(!grp.length) continue;
+      const wantVoice = kind === 'conn' ? S.conn : S.deco;
+      grp.forEach(e => { e.total = total; });
+      if(grp.length > 3){
+        grp.forEach(e => addHist(e, null));
+        if(wantVoice) say(kind, summary(grp, total));
+      } else {
+        for(const ev of grp){
+          const info = await withTimeout(ticketInfo(ev.code), 2500);
+          addHist(ev, info);
+          if(wantVoice) say(kind, speech(ev, info));
+        }
+      }
+    }
+    renderHist();
+  }
+  let chain = Promise.resolve();
+  const handle = (events, total) => { chain = chain.then(() => announce(events, total)).catch(e => console.warn('voix réseau', e)); };
+
+  // ---------- 7) écouter le routeur ----------
+  let unsub = null, prev = null, lastTs = 0, permError = false, ticker = null;
+  function onActive(snap){
+    if(!snap.exists()) return;
+    if(snap.metadata && snap.metadata.fromCache) return;
+    const x = snap.data() || {};
+    const ts = (x.ts && x.ts.toMillis) ? x.ts.toMillis() : 0;
+    if(!ts || ts <= lastTs) return;
+    const cur = new Map();
+    const rows = parseRows(x.d);
+    rows.forEach(r => cur.set(r.key, r));
+    const total = Math.max(Number(x.n) || 0, rows.length);
+    const had = prev, hadTs = lastTs;
+    prev = cur; lastTs = ts;
+    renderState();
+    if(!had) return;                                   // premier relevé = simple point de départ, personne n'est annoncé
+    const gap = (ts - hadTs) / 1000;
+    if(gap > MAX_GAP){ addInfo('⏸ Pause de ' + sayDur(gap) + " : le routeur (ou ce téléphone) n'a rien envoyé, les mouvements pendant ce temps ne sont pas annoncés."); return; }
+    const evs = diff(had, cur, gap, ts);
+    if(evs.length) handle(evs, total);
+  }
+  const isAdmin = () => !!(window.__isAdminUser && window.__isAdminUser());
+  function start(){
+    if(unsub || !S.on) return;
+    if(!(window.__fb && window.__db && isAdmin())) return;
+    const { doc, onSnapshot } = window.__fb;
+    prev = null; lastTs = 0; permError = false;
+    unsub = onSnapshot(doc(window.__db, 'mk_live', 'active'), onActive, err => {
+      unsub = null;
+      if(err && err.code === 'permission-denied') permError = true;
+      renderState();
+    });
+    wakeOn();
+    setTimeout(() => { if(S.on && !canSpeak()) toast('🔇 Voix off activée : touchez l\'écran une fois pour autoriser le son.'); }, 2500);
+  }
+  function stop(){
+    if(unsub){ try{ unsub(); }catch(e){} unsub = null; }
+    prev = null; lastTs = 0;
+    wakeOff();
+  }
+  function sync(){
+    if(S.on && isAdmin()) start(); else stop();
+    if(S.on && !ticker) ticker = setInterval(renderState, 5000);
+    if(!S.on && ticker){ clearInterval(ticker); ticker = null; }
+    renderState();
+  }
+
+  // ---------- 8) garder l'écran allumé (si le téléphone le permet) ----------
+  let wl = null;
+  async function wakeOn(){
+    try{
+      if(!S.wake || !S.on || wl || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+      wl = await navigator.wakeLock.request('screen');
+      wl.addEventListener('release', () => { wl = null; });
+    }catch(e){ wl = null; }
+  }
+  function wakeOff(){ try{ if(wl) wl.release(); }catch(e){} wl = null; }
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') wakeOn(); });
+
+  // ---------- 9) affichage ----------
+  function toast(txt){
+    const old = $('vxToast'); if(old) old.remove();
+    const d = document.createElement('div');
+    d.id = 'vxToast'; d.className = 'nt-toast'; d.textContent = txt;
+    d.onclick = () => d.remove();
+    document.body.appendChild(d);
+    setTimeout(() => { if(d.parentNode) d.remove(); }, 9000);
+  }
+  function ago(ms){
+    const s = Math.max(0, Math.round(ms / 1000));
+    if(s < 60) return s + ' s';
+    if(s < 3600) return Math.floor(s / 60) + ' min';
+    if(s < 86400) return Math.floor(s / 3600) + ' h';
+    return Math.floor(s / 86400) + ' j';
+  }
+  function renderState(){
+    if(!ready) return;
+    const on = !!S.on;
+    const cb = $('vxOn'); if(cb) cb.checked = on;
+    const lb = $('vxOnLabel'); if(lb) lb.textContent = on ? '🔊 Voix off : ACTIVÉE' : '🔇 Voix off : DÉSACTIVÉE';
+    const q = $('vxQuick'); if(q){ q.textContent = on ? '🔊 Voix' : '🔇 Voix'; q.setAttribute('aria-pressed', on ? 'true' : 'false'); q.title = on ? 'Voix off des connexions activée : toucher pour désactiver' : 'Voix off des connexions désactivée : toucher pour activer'; }
+    const mn = $('vxMenuTxt'); if(mn) mn.textContent = on ? 'ACTIVÉE' : 'DÉSACTIVÉE';
+    OPTS.forEach(k => { const el = $('vx_' + k); if(el && el.checked !== !!S[k]) el.checked = !!S[k]; });
+    const wk = $('vx_wake'); if(wk){ const ok = !!navigator.wakeLock; wk.disabled = !ok; const n = $('vxWakeNote'); if(n) n.textContent = ok ? '' : " (ce téléphone ne le permet pas)"; }
+    const st = $('vxState'); if(!st) return;
+    let cls = '', html;
+    const vname = voice ? E(voice.name) + ' (' + E(voice.lang) + ')' : '';
+    if(!synth){ cls = 'bad'; html = "⛔ Ce navigateur ne sait pas lire à voix haute. Ouvrez l'application dans Chrome (Android) ou Safari (iPhone)."; }
+    else if(!on){ html = 'La voix est désactivée : aucune annonce.'; }
+    else if(!isAdmin()){ cls = 'bad'; html = '⛔ Connectez-vous en administrateur pour recevoir les annonces.'; }
+    else if(permError){ cls = 'bad'; html = '⛔ Accès refusé : publiez les règles Firestore (fichier firestore.rules), puis rouvrez cette page.'; }
+    else if(!canSpeak()){ cls = 'bad'; html = '👆 Touchez l\'écran une fois pour autoriser le son (le navigateur l\'exige après chaque ouverture de l\'application).' + (pending.length ? ' ' + pending.length + ' annonce(s) en attente.' : ''); }
+    else if(!lastTs){ html = '<span class="lv-dot"></span>En attente des données du routeur…'; }
+    else {
+      const age = Date.now() - lastTs;
+      if(age <= STALE_MS){ cls = 'ok'; html = '<span class="lv-dot"></span>À l\'écoute · dernières données du routeur il y a ' + ago(age); }
+      else { cls = 'bad'; html = '🔴 Pas de nouvelles du routeur depuis ' + ago(age) + ' : aucune annonce possible tant qu\'il n\'envoie rien (allumé ? internet ?).'; }
+    }
+    if(synth && !voice) html += '<br>⚠️ Aucune voix française trouvée sur ce téléphone (Réglages → Synthèse vocale → installer le français). La voix par défaut sera utilisée.';
+    else if(synth && vname && on) html += '<br><small>Voix : ' + vname + '</small>';
+    st.className = 'lv-status ' + cls;
+    st.innerHTML = html;
+  }
+  function renderHist(){
+    const el = $('vxHist'); if(!el) return;
+    if(!hist.length){ el.innerHTML = '<div class="empty">Aucun mouvement pour le moment.</div>'; return; }
+    const lab = { c:'🟢 Connexion', d:'🔴 Déconnexion', i:'ℹ️ Info' }, pill = { c:'ok', d:'warn', i:'gray' };
+    el.innerHTML = hist.map(h => '<div class="lv-row"><div class="lv-top"><span class="lv-code">' + E(h.code || '') + '</span><span class="lv-pill ' + (pill[h.k] || 'gray') + '">' + (lab[h.k] || '') + ' · ' + E(hhmm(h.at)) + '</span></div>'
+      + (h.lines || []).map(l => '<div class="lv-sub">' + E(l).replace(/([0-9A-F]{2}(?::[0-9A-F]{2}){5})/g, '<span class="lv-mac">$1</span>') + '</div>').join('') + '</div>').join('');
+  }
+
+  // ---------- 10) interrupteurs et boutons ----------
+  function setOn(v){
+    v = !!v;
+    if(v === !!S.on){ renderState(); return; }
+    if(!v) say('deco', ['Voix off des connexions désactivée.'], true);
+    S.on = v; save();
+    if(v){
+      unlock();
+      say('conn', ['Voix off des connexions activée. Je vous annoncerai chaque connexion et chaque déconnexion.'], true);
+    }
+    sync();
+  }
+  function testVoice(){
+    unlock();
+    const t = Date.now();
+    const info = { forfaitLabel:'1 jour', prix:300, phys:false };
+    const c = { type:'conn', code:'12345', ip:'10.10.10.25', mac:'A4:B1:C2:D3:E4:F5', upS:5, leftS:86400, bin:0, bout:0, at:t, nDev:1, total:7 };
+    const d = { type:'deco', code:'12345', ip:'10.10.10.25', mac:'A4:B1:C2:D3:E4:F5', upS:5400, leftS:0, bin:20480, bout:153600, at:t, ended:true, motif:'la durée du ticket est terminée', total:6 };
+    say('conn', ['Ceci est un exemple.'].concat(speech(c, info)), true);
+    say('deco', ['Et un exemple de déconnexion.'].concat(speech(d, info)), true);
+    if(!hasGesture()) renderState();
+  }
+  function bind(){
+    const on = $('vxOn');
+    if(on) on.addEventListener('change', () => setOn(on.checked));
+    const q = $('vxQuick');
+    if(q) q.addEventListener('click', () => setOn(!S.on));
+    OPTS.forEach(k => {
+      const el = $('vx_' + k);
+      if(el) el.addEventListener('change', () => {
+        S[k] = el.checked; save();
+        if(k === 'wake'){ if(S.wake && S.on) wakeOn(); else wakeOff(); }
+        renderState();
+      });
+    });
+    const t = $('vxTest'); if(t) t.addEventListener('click', testVoice);
+    const c = $('vxClear'); if(c) c.addEventListener('click', () => { hist = []; saveHist(); renderHist(); });
+  }
+  ready = true;
+  bind();
+  renderState(); renderHist();
+  window.addEventListener('firebase-ready', sync);
+  window.addEventListener('auth-changed', sync);
+  window.addEventListener('hashchange', () => { renderState(); renderHist(); });
+  sync();
+
+  if(window.__VX_TEST) window.__VX_TEST_API = { parseRows, diff, speech, summary, facts, head, sayDur, sayTime, sayCode, sayMac, sayIp, sayData, secs, setS: o => Object.assign(S, o), getS: () => S };
+})();
 </script>
 
 <!-- ============================================================
