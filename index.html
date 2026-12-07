@@ -311,6 +311,7 @@
   .lv-sub .lv-mac{font-size:clamp(10.5px,3.2vw,12px);color:var(--muted);font-weight:500;}
   .lv-code{font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:600;color:var(--ink);word-break:break-all;}
   .lv-sub{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.55;word-break:break-word;}
+  .lv-top2{display:flex;justify-content:flex-end;margin-top:6px;}
   .lv-pill{font-size:10.5px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--info-bg);color:var(--info-text);white-space:nowrap;}
   .lv-pill.ok{background:var(--ok-bg);color:var(--ok-text);}
   .lv-pill.warn{background:var(--warn-bg);color:var(--warn-text);}
@@ -2766,7 +2767,18 @@ html[data-kind="frame"] .theme-ground::before{
         // Si le temps restant dépasse le temps de connexion du forfait (ex. 4 h), c'est forcément la validité qui est affichée
         const fd = t ? forfaitParCle(t.forfaitId) : null;
         const estValidite = !!(fd && fd.connexionMs && secs(left) > fd.connexionMs / 1000);
+        // Temps de connexion restant = volume du forfait (ex. 4 h) − temps déjà passé sur le réseau
+        // (anciennes sessions du ticket, r[7] envoyé par le routeur + session en cours). Arrive à 0 quand les 4 h sont consommées.
+        let tcLigne = '';
+        if(fd && fd.connexionMs){
+          const exact = r.length > 7 && String(r[7] || '').trim() !== '';
+          const utilise = (exact ? secs(r[7]) : 0) + secs(up);
+          const tcReste = Math.max(0, Math.round(fd.connexionMs / 1000) - utilise);
+          const tcCls = tcReste <= 0 ? 'bad' : (tcReste <= 900 ? 'warn' : 'ok');
+          tcLigne = '<div class="lv-top2"><span class="lv-pill ' + tcCls + '">⏳ temps de connexion · reste ' + (exact ? '' : '≈ ') + (tcReste > 0 ? E(dur(tcReste + 's')) : '0') + '</span></div>';
+        }
         return '<div class="lv-row"><div class="lv-top"><span class="lv-code">' + E(user) + '</span><span class="lv-pill ok">' + (estValidite ? 'validité · reste ' : 'reste ') + E(reste) + '</span></div>'
+          + tcLigne
           + (t ? '<div class="lv-sub">🎫 ' + E(t.forfait || '') + (t.phone ? ' · 📞 ' + E(t.phone) : '') + '</div>' : '')
           + (fd ? '<div class="lv-sub">⏱ ' + E(forfaitDureesTxt(fd.id)) + '</div>' : '')
           + '<div class="lv-sub">📍 Adresse IP : ' + E(ip) + '</div>'

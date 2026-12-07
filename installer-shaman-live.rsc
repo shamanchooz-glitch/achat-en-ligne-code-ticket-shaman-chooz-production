@@ -124,7 +124,11 @@
     :local tot [/ip hotspot active print count-only]
     :foreach u in=[/ip hotspot active print as-value] do={
       :if ($cnt < 35) do={
-        :set rows ($rows . [$C ($u->"user")] . "|" . [$C ($u->"address")] . "|" . [$C ($u->"mac-address")] . "|" . [$C ($u->"uptime")] . "|" . [$C ($u->"session-time-left")] . "|" . (($u->"bytes-in") / 1024) . "|" . (($u->"bytes-out") / 1024) . "~")
+        # temps deja consomme par le ticket sur le reseau (sessions terminees) -> 8e champ
+        :local tu "0s"
+        :local uid [/ip hotspot user find where name=($u->"user")]
+        :if ([:len $uid] > 0) do={ :set tu [/ip hotspot user get [:pick $uid 0] uptime] }
+        :set rows ($rows . [$C ($u->"user")] . "|" . [$C ($u->"address")] . "|" . [$C ($u->"mac-address")] . "|" . [$C ($u->"uptime")] . "|" . [$C ($u->"session-time-left")] . "|" . (($u->"bytes-in") / 1024) . "|" . (($u->"bytes-out") / 1024) . "|" . [$C $tu] . "~")
         :set cnt ($cnt + 1)
       }
     }
