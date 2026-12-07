@@ -2763,8 +2763,12 @@ html[data-kind="frame"] .theme-ground::before{
         const user = r[0], ip = r[1], mac = r[2], up = r[3], left = r[4], bin = r[5], bout = r[6];
         const t = T[user];
         const reste = secs(left) ? dur(left) : '—';
-        return '<div class="lv-row"><div class="lv-top"><span class="lv-code">' + E(user) + '</span><span class="lv-pill ok">reste ' + E(reste) + '</span></div>'
+        // Si le temps restant dépasse le temps de connexion du forfait (ex. 4 h), c'est forcément la validité qui est affichée
+        const fd = t ? forfaitParCle(t.forfaitId) : null;
+        const estValidite = !!(fd && fd.connexionMs && secs(left) > fd.connexionMs / 1000);
+        return '<div class="lv-row"><div class="lv-top"><span class="lv-code">' + E(user) + '</span><span class="lv-pill ok">' + (estValidite ? 'validité · reste ' : 'reste ') + E(reste) + '</span></div>'
           + (t ? '<div class="lv-sub">🎫 ' + E(t.forfait || '') + (t.phone ? ' · 📞 ' + E(t.phone) : '') + '</div>' : '')
+          + (fd ? '<div class="lv-sub">⏱ ' + E(forfaitDureesTxt(fd.id)) + '</div>' : '')
           + '<div class="lv-sub">📍 Adresse IP : ' + E(ip) + '</div>'
           + '<div class="lv-sub">🔗 Adresse MAC : ' + macHtml(mac) + '</div>'
           + '<div class="lv-sub">⏱ connecté depuis ' + E(dur(up)) + ' · ⬇ ' + kb(bout) + ' · ⬆ ' + kb(bin) + '</div></div>';
@@ -2984,7 +2988,7 @@ html[data-kind="frame"] .theme-ground::before{
 
   const JOUR = 24*60*60*1000;
   const FORFAITS = [
-    { id:"1h",  label:"4 HEURES",   validite:"1 jour",   prix:100,  dureeMs: 1*JOUR  },
+    { id:"1h",  label:"4 HEURES",   validite:"24 heures", connexion:"4 heures", connexionMs: 4*60*60*1000, prix:100,  dureeMs: 1*JOUR  },
     { id:"1j",  label:"1 JOUR",     validite:"1 jour",   prix:300,  dureeMs: 1*JOUR  },
     { id:"2j",  label:"2 JOURS",    validite:"2 jours",  prix:400,  dureeMs: 2*JOUR  },
     { id:"3j",  label:"3 JOURS",    validite:"3 jours",  prix:500,  dureeMs: 3*JOUR  },
@@ -2994,6 +2998,33 @@ html[data-kind="frame"] .theme-ground::before{
     { id:"3s",  label:"3 SEMAINES", validite:"21 jours", prix:2000, dureeMs: 21*JOUR },
     { id:"1m",  label:"1 MOIS",     validite:"30 jours", prix:3000, dureeMs: 30*JOUR },
   ];
+
+  // Deux durées à ne jamais confondre :
+  //  • « Temps de connexion » = ce que le client peut consommer en ligne (ex. 4 heures)
+  //  • « Validité » = délai pour tout utiliser, compté dès la 1re connexion dans Mikhmon (ex. 24 heures)
+  // Pour les forfaits en jours/semaines/mois, le nom du forfait est la validité.
+  function forfaitParCle(k){
+    const x = String(k == null ? '' : k).trim().toLowerCase();
+    if(!x) return null;
+    return FORFAITS.find(f => f.id.toLowerCase() === x || f.label.toLowerCase() === x) || null;
+  }
+  // [[intitulé, valeur], …] pour les fiches de recherche et les factures
+  function forfaitDureesLignes(k){
+    const f = forfaitParCle(k);
+    if(!f) return [];
+    const out = [];
+    if(f.connexion) out.push(['Temps de connexion', f.connexion]);
+    out.push(['Validité (dès la 1re connexion)', f.validite]);
+    return out;
+  }
+  // Texte court : « 4 heures de connexion · validité 24 heures »
+  function forfaitDureesTxt(k){
+    const f = forfaitParCle(k);
+    return f ? (f.connexion ? f.connexion + ' de connexion · ' : '') + 'validité ' + f.validite : '';
+  }
+  window.forfaitParCle = forfaitParCle;
+  window.forfaitDureesLignes = forfaitDureesLignes;
+  window.forfaitDureesTxt = forfaitDureesTxt;
 
   // Remplacer par vos vrais liens Wave marchand (un par montant)
   const WAVE_LINKS = {
@@ -3022,7 +3053,7 @@ html[data-kind="frame"] .theme-ground::before{
     a.innerHTML = `
       <div class="t-left">
         <div class="duree">${f.label}</div>
-        <div class="valid">Valable ${f.validite}</div>
+        <div class="valid">${f.connexion ? f.connexion + ' de connexion · ' : ''}Valable ${f.validite}</div>
       </div>
       <div class="stub-hole top"></div>
       <div class="stub-hole bottom"></div>
@@ -3751,8 +3782,8 @@ html[data-kind="frame"] .theme-ground::before{
           titre = (et.enCours ? '🟠 ' : '⚪ ') + et.label;
           couleur = et.enCours ? 'ambre' : 'gris';
           detail = et.enCours
-            ? `Valable jusqu'au ${tkFmt(et.fin)}.<br><span style="font-size:12px;color:var(--muted);">Le routeur n'a pas encore signalé la connexion de ce code.</span>`
-            : "La durée du forfait est écoulée : il passera automatiquement en « utilisé ».";
+            ? `Validité jusqu'au ${tkFmt(et.fin)}.<br><span style="font-size:12px;color:var(--muted);">Le routeur n'a pas encore signalé la connexion de ce code.</span>`
+            : "La validité du forfait est écoulée : il passera automatiquement en « utilisé ».";
         } else if(t.statut === 'utilise'){
           corbeille = true;
           const mk = t.utiliseMikhmon || t.importUtilise;
@@ -3760,17 +3791,18 @@ html[data-kind="frame"] .theme-ground::before{
           titre = (et.enCours ? '🟠 ' : '⚪ ') + et.label;
           couleur = et.enCours ? 'ambre' : 'gris';
           if(et.enCours){
-            detail = `Ce ticket a déjà servi à connecter un client${mk ? ' (relevé par le routeur)' : ''}. Il ne peut plus être vendu.<br>Valable jusqu'au ${tkFmt(et.fin)}.`;
+            detail = `Ce ticket a déjà servi à connecter un client${mk ? ' (relevé par le routeur)' : ''}. Il ne peut plus être vendu.<br>Validité jusqu'au ${tkFmt(et.fin)}.`;
           } else if(mk){
-            detail = et.fin ? `Ce ticket a déjà servi (relevé par le routeur) : sa durée s'est terminée le ${tkFmt(et.fin)}. Il ne peut plus être vendu.` : "Ce ticket a déjà servi (relevé par le routeur). Il ne peut plus être vendu.";
+            detail = et.fin ? `Ce ticket a déjà servi (relevé par le routeur) : sa validité s'est terminée le ${tkFmt(et.fin)}. Il ne peut plus être vendu.` : "Ce ticket a déjà servi (relevé par le routeur). Il ne peut plus être vendu.";
           } else {
-            detail = t.usedAtAuto ? "Marqué « utilisé » automatiquement à la fin de la durée du forfait." : "Marqué comme utilisé.";
+            detail = t.usedAtAuto ? "Marqué « utilisé » automatiquement à la fin de la validité du forfait." : "Marqué comme utilisé.";
           }
         } else {
           titre = 'Statut : ' + tkEsc(t.statut); couleur = 'gris';
         }
 
         lignes.push(tkLigne('Forfait', f ? `${tkEsc(f.label)} · ${f.prix.toLocaleString('fr-FR')} F` : tkEsc(t.forfaitId || '—')));
+        forfaitDureesLignes(t.forfaitId).forEach(([k, v]) => lignes.push(tkLigne(k, tkEsc(v))));
         lignes.push(tkLigne('Type de ticket', physique ? 'Physique' : 'En ligne'));
 
         if(t.statut === 'utilise' && (t.utiliseMikhmon || t.importUtilise) && !(vendAt || t.vendAgent || t.vendPhone)){
@@ -4115,7 +4147,7 @@ html[data-kind="frame"] .theme-ground::before{
       tbody.innerHTML = rows.map(r=>`
         <tr>
           <td>${r.code}</td>
-          <td>${r.forfait}</td>
+          <td>${r.forfait}${forfaitDureesTxt(r.forfaitId) ? `<br><span style="font-size:11px;color:var(--muted);">${forfaitDureesTxt(r.forfaitId)}</span>` : ''}</td>
           <td><span class="badge ${r.statut}">${r.statut}</span></td>
           <td>${fmt(r.created)}${r.vendAt ? `<br><span style="color:var(--warn-text);">Vendu : ${fmt(r.vendAt)}</span>` : ''}${(r.usedAt || (r.mk && r.detectedAt)) ? `<br><span style="color:var(--ok-text);">Utilisé${r.usedAtAuto ? ' (auto, validité expirée)' : (r.mk ? ' (connexion détectée par le routeur)' : '')} : ${fmt(r.usedAt || r.detectedAt)}</span>` : ''}</td>
           <td>${r.statut==='vendu' ? `<button class="row-action" data-id="${r.id}">Marquer utilisé</button>` : ''}</td>
@@ -4346,13 +4378,14 @@ html[data-kind="frame"] .theme-ground::before{
         const forfait = FORFAITS.find(f=>f.id===t.forfaitId);
         const created = trashStart(t) || Date.now();
         const etat = ticketEtat(t, Date.now());
-        rows.push({ id:d.id, code:t.code, forfait: forfait?forfait.label:t.forfaitId, statut:t.statut, phone:t.vendPhone||'', created, etat, delAt: trashEnd(t) });
+        rows.push({ id:d.id, code:t.code, forfaitId:t.forfaitId, forfait: forfait?forfait.label:t.forfaitId, statut:t.statut, phone:t.vendPhone||'', created, etat, delAt: trashEnd(t) });
       });
       rows.sort((a,b)=>b.created-a.created);
       list.innerHTML = rows.map(r=>`
         <div class="trash-row">
           <div>
             <span class="code">${r.code}</span> — ${r.forfait}
+            ${forfaitDureesTxt(r.forfaitId) ? `<div class="meta">⏱ ${forfaitDureesTxt(r.forfaitId)}</div>` : ''}
             <div class="meta">${r.etat.enCours ? '🟠' : '⚪'} ${r.etat.label}${r.phone ? ' · ' + r.phone : ''}</div>
             <div class="meta">🗑️ Entré le ${new Date(r.created).toLocaleString('fr-FR', {dateStyle:'short', timeStyle:'short'})}${r.delAt ? ' · supprimé automatiquement le ' + new Date(r.delAt).toLocaleDateString('fr-FR') + ' (dans ' + Math.max(0, Math.ceil((r.delAt - Date.now()) / 86400000)) + ' j)' : ''}</div>
           </div>
@@ -4411,6 +4444,7 @@ html[data-kind="frame"] .theme-ground::before{
         ['N° de commande', E(orderId)],
         ['Client (numéro)', E(o.phone || '—')],
         ['Forfait', E(o.forfaitLabel || '—')],
+        ...forfaitDureesLignes(o.forfaitId || o.forfaitLabel).map(([k, v]) => [k, E(v)]),
         ['Montant', `${E(o.montant || 0)} FCFA`],
         ['Statut', E(statutLabel[o.statut] || o.statut)],
         ['Code ticket', E(o.ticketCode || '—')],
@@ -5886,6 +5920,7 @@ window.__notifInit = function(){
       ['N° de vente', esc(key)],
       ['Type', 'Ticket physique'],
       ['Forfait', esc(v.forfaitLabel || '—')],
+      ...(window.forfaitDureesLignes ? window.forfaitDureesLignes(v.forfaitId || v.forfaitLabel).map(([k, x]) => [k, esc(x)]) : []),
       ['Montant', esc(v.montant || 0) + ' FCFA'],
       ['Code ticket', esc(v.ticketCode || '—')],
       ['', ''],
@@ -6071,6 +6106,8 @@ window.__notifInit = function(){
       if(ev.bin + ev.bout > 0) add('data', 'Données utilisées : ' + sayData(ev.bin + ev.bout) + '.', '📶 Données : ⬇ ' + sayData(ev.bout) + ' · ⬆ ' + sayData(ev.bin));
     }
     if(info && info.forfaitLabel) add('forfait', 'Forfait ' + info.forfaitLabel + (info.prix ? ', ' + info.prix + ' francs' : '') + '.', '🎫 Forfait ' + info.forfaitLabel.toUpperCase() + (info.prix ? ' · ' + info.prix + ' FCFA' : ''));
+    const fd = (info && info.forfaitLabel && window.forfaitParCle) ? window.forfaitParCle(info.forfaitLabel) : null;
+    if(fd) add('forfait', (fd.connexion ? 'Temps de connexion : ' + fd.connexion + '. ' : '') + 'Validité : ' + fd.validite + '.', (fd.connexion ? '⏱ Connexion ' + fd.connexion + ' · ' : '') + '📅 Validité ' + fd.validite);
     if(info && info.phys) add('forfait', "C'est un ticket physique.", '🏷️ Ticket physique');
     if(conn && ev.nDev > 1) add('', 'Attention, ' + ev.nDev + ' appareils utilisent ce ticket.', '👥 ' + ev.nDev + ' appareils connectés avec ce ticket');
     if(ev.ip) add('ip', 'Adresse IP ' + sayIp(ev.ip) + '.', '📍 Adresse IP : ' + ev.ip);
