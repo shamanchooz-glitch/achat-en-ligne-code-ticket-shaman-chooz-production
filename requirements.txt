@@ -1,0 +1,5 @@
+flask>=3.0
+requests>=2.31
+gunicorn>=22.0
+# Moteur : yt-dlp avec ses extras (yt-dlp-ejs pour YouTube, certifi, mutagen pour les pochettes…)
+yt-dlp[default]

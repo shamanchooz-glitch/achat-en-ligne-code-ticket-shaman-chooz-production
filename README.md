@@ -1,5 +1,15 @@
 # ACHAT EN LIGNE CODES TICKETS SHAMAN CHOOZ PRODUCTION
 
+## ⬇️ Téléchargement audio / vidéo dans l'espace admin (mise à jour du 08/12/2026)
+
+**Ce que c'est :** nouveau menu admin **⬇️ Téléchargement audio / vidéo** (`index.html#admin-telechargement`) : on colle le lien d'une vidéo / musique, on touche **Analyser** (le serveur lève les blocages qu'il peut lever, contrôle le fichier avec un antivirus et le prépare), puis **Télécharger** sur le téléphone ou l'ordinateur (automatique si la case est cochée). Tous les formats usuels (MP4, MKV, WebM, MP3, M4A, FLAC, WAV…), qualités, sous-titres, découpe.
+
+**Important :** GitHub Pages ne peut pas exécuter de programme. Le moteur est donc dans le dossier **`serveur-telechargement/`** (Python + yt-dlp + ffmpeg) : à lancer sur votre téléphone (Termux), votre PC, ou un hébergement gratuit Docker. Mode d'emploi pas à pas : `serveur-telechargement/LISEZ-MOI.md`. Le prompt complet qui a servi à le construire : `PROMPT-moteur-telechargement.md`.
+
+**À faire :** remplacer `index.html` et `sw.js` sur GitHub (cache `v59`), démarrer le serveur, ouvrir le menu, ⚙️ Serveur → vérifier **✅ connecté**.
+
+**Limites :** pas de contournement des DRM (Netflix, Disney+…) ; aucun outil ne marche sur 100 % des sites en permanence (le bouton « 🔄 Mettre à jour le moteur » est le premier réflexe) ; les offres gratuites en ligne sont souvent bloquées par YouTube (préférez le serveur chez vous). Le serveur et l'onglet ont été testés avec un faux yt-dlp et un vrai ffmpeg ; ils n'ont pas pu être essayés sur de vrais sites depuis cet environnement (pas d'internet).
+
 ## 🔊 Voix off des connexions et déconnexions (mise à jour du 06/12/2026, 3e partie)
 
 **Ce que ça fait :** comme l'alerte vocale de Wave Business quand vous recevez un dépôt, une **voix française** annonce chaque **connexion** (un client entre un code ticket) et chaque **déconnexion**, avec les détails. Exemple : « Connexion. Le ticket 1 2 3, 4 5 vient de se connecter, à 21 heures 17. Forfait 1 jour, 300 francs. Adresse IP 10 point 10 point 10 point 25. Adresse MAC A 4, B 1, … Temps restant : 23 heures et 59 minutes. 7 clients sont connectés en ce moment. » Un petit « ding » précède la voix (montant = connexion, descendant = déconnexion).

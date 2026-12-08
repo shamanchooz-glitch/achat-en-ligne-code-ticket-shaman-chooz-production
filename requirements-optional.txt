@@ -1,0 +1,3 @@
+# Facultatif : imite l'empreinte d'un vrai navigateur (aide contre certains blocages anti-robot).
+# Peut ne pas s'installer sur certains téléphones : ce n'est pas grave, le serveur fonctionne sans.
+yt-dlp[curl-cffi]

@@ -363,6 +363,40 @@
   #adminView select{padding:10px 12px;border-radius:8px;border:1px solid var(--line);font-size:13px;}
   .import-row{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap;}
   .btn-primary{background:var(--blue-deep);color:#fff;border:none;border-radius:8px;padding:10px 16px;font-weight:700;font-size:13px;cursor:pointer;}
+  /* ===== Onglet admin : Téléchargement audio / vidéo ===== */
+  .dl-note{font-size:12.5px;color:var(--muted);margin:0 0 12px;line-height:1.55;}
+  .dl-urlrow{display:flex;gap:8px;align-items:stretch;margin:10px 0;}
+  .dl-urlrow input{flex:1;min-width:0;padding:12px;border-radius:10px;border:1px solid var(--line);font-size:14px;background:var(--input-bg);color:var(--input-ink);}
+  .dl-urlrow button,.dl-ghost{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:12.5px;font-weight:700;cursor:pointer;}
+  .dl-seg{display:flex;gap:6px;margin:10px 0;}
+  .dl-seg button{flex:1;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:11px 8px;font-size:13px;font-weight:700;cursor:pointer;}
+  .dl-seg button.on{background:var(--blue-deep);border-color:var(--blue-deep);color:#fff;}
+  .dl-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0;}
+  .dl-grid label{display:block;font-size:11.5px;color:var(--muted);font-weight:600;}
+  .dl-grid select,.dl-grid input[type=text],.dl-field{width:100%;margin-top:4px;padding:10px;border-radius:8px;border:1px solid var(--line);font-size:13px;background:var(--input-bg);color:var(--input-ink);}
+  .dl-check{display:flex;align-items:flex-start;gap:9px;font-size:13px;margin:9px 0;line-height:1.35;}
+  .dl-check input{width:20px;height:20px;flex:0 0 auto;margin-top:1px;}
+  .dl-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;}
+  .dl-actions .btn-primary{flex:1;min-width:150px;padding:14px 16px;font-size:15px;}
+  .dl-steps{margin:14px 0 0;display:grid;gap:6px;}
+  .dl-step{font-size:12.5px;line-height:1.4;padding:8px 10px;border-radius:8px;background:var(--gray-bg);color:var(--gray-text);border:1px solid var(--gray-line);}
+  .dl-step.ok{background:var(--ok-bg);color:var(--ok-text);border-color:var(--ok-line);}
+  .dl-step.warn{background:var(--warn-bg);color:var(--warn-text);border-color:var(--warn-line);}
+  .dl-step.err{background:var(--bad-bg);color:var(--bad-text);border-color:var(--bad-line);}
+  .dl-step b{display:block;margin-bottom:2px;}
+  .dl-media{display:flex;gap:12px;align-items:flex-start;margin:14px 0 4px;padding:12px;border:1px solid var(--line);border-radius:12px;}
+  .dl-media img{width:104px;height:64px;object-fit:cover;border-radius:8px;background:var(--gray-bg);flex:0 0 auto;}
+  .dl-media .t{font-weight:700;font-size:13.5px;line-height:1.3;word-break:break-word;}
+  .dl-media .m{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.45;}
+  .dl-bar{height:14px;border-radius:99px;background:var(--gray-bg);border:1px solid var(--gray-line);overflow:hidden;margin:10px 0 6px;}
+  .dl-bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--signal));transition:width .4s;}
+  .dl-prog{font-size:12.5px;color:var(--muted);line-height:1.5;}
+  .dl-done{margin-top:14px;padding:14px;border-radius:12px;background:var(--ok-bg);border:1px solid var(--ok-line);color:var(--ok-ink);}
+  .dl-done a.btn-primary{display:block;text-align:center;text-decoration:none;padding:15px;font-size:15px;margin-top:10px;background:var(--ok-text);}
+  .dl-scan{font-size:12px;margin-top:8px;line-height:1.5;}
+  .dl-scan div{padding:1px 0;}
+  .dl-state{font-weight:600;}
+  .dl-badge{display:inline-block;font-size:10.5px;font-weight:700;border-radius:99px;padding:2px 8px;margin:2px 4px 2px 0;background:var(--info-bg);color:var(--info-text);}
   table{width:100%;border-collapse:collapse;font-size:13px;}
   th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);}
   td{padding:8px;border-bottom:1px solid var(--line);font-family:'IBM Plex Mono',monospace;}
@@ -1529,6 +1563,7 @@ html[data-kind="frame"] .theme-ground::before{
           <a href="#admin-voix" class="menu-pill"><span>🔊 Voix off des connexions : <b id="vxMenuTxt">DÉSACTIVÉE</b></span></a>
           <a href="#admin-lien" class="menu-pill">Lien de la boutique à partager</a>
           <a href="#admin-qrgen" class="menu-pill">🔲 Générateur de QR code universel</a>
+          <a href="#admin-telechargement" class="menu-pill">⬇️ Téléchargement audio / vidéo</a>
           <a href="#admin-design" class="menu-pill">🎨 Style et design</a>
           <a href="#admin-forfaits" class="menu-pill">Stock par forfait</a>
           <a href="#admin-attente" class="menu-pill">Paiements en attente de validation</a>
@@ -1681,6 +1716,124 @@ html[data-kind="frame"] .theme-ground::before{
           <div id="qrgenMsg" style="font-size:12px;color:var(--bad-text);margin-top:8px;"></div>
           <div id="qrgenResult" style="margin-top:16px;"></div>
           <a id="qrgenDownload" download="qrcode.png" style="display:none;margin-top:10px;" class="btn-primary">📥 Télécharger l'image</a>
+        </div>
+      </div>
+
+      <div id="page-telechargement" class="admin-page" style="display:none;">
+        <a href="#admin" class="page-back">← Retour</a>
+        <div class="card" id="dlCard">
+          <h2>⬇️ Téléchargement audio / vidéo</h2>
+          <p class="dl-note">Collez le lien d'une vidéo, d'un clip, d'un film, d'une musique ou d'un fichier audio (YouTube, TikTok, Facebook, Instagram, X, Vimeo, Dailymotion, sites de streaming et sites pour adultes, lien direct .mp4 / .mp3 / .m3u8…), puis touchez <b>Analyser</b>. Le serveur lève les blocages qu'il peut lever, contrôle le fichier avec un antivirus, le prépare, puis vous le téléchargez sur ce téléphone ou cet ordinateur. Les vidéos chiffrées par DRM (Netflix, Disney+, Prime Video…) ne sont pas téléchargeables.</p>
+
+          <details class="vx-det" id="dlServerBox">
+            <summary>⚙️ Serveur : <span id="dlServerState" class="dl-state">vérification…</span></summary>
+            <p class="dl-note" style="margin-top:10px;">Adresse du serveur de téléchargement (voir le dossier <b>serveur-telechargement</b>). Sur le même téléphone avec Termux, ou sur le même ordinateur : <b>http://127.0.0.1:8787</b>. Hébergé sur internet : une adresse <b>https://</b>.</p>
+            <input id="dlServer" class="dl-field" type="url" inputmode="url" placeholder="http://127.0.0.1:8787" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <input id="dlApiPass" class="dl-field" type="password" placeholder="Mot de passe de l'API (seulement si vous en avez défini un : ADMIN_TOKEN)" autocomplete="off">
+            <div class="dl-actions">
+              <button type="button" class="dl-ghost" id="dlServerSave">💾 Enregistrer et tester</button>
+              <button type="button" class="dl-ghost" id="dlServerUpdate">🔄 Mettre à jour le moteur</button>
+            </div>
+            <div id="dlServerMsg" class="dl-note" style="margin-top:8px;"></div>
+          </details>
+
+          <div class="dl-urlrow">
+            <input id="dlUrl" type="url" inputmode="url" placeholder="Collez le lien ici…" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button type="button" id="dlPaste">📋 Coller</button>
+          </div>
+
+          <div class="dl-seg" id="dlMode">
+            <button type="button" data-mode="video" class="on">🎬 Vidéo</button>
+            <button type="button" data-mode="audio">🎵 Audio</button>
+          </div>
+
+          <div class="dl-grid" id="dlVideoOpts">
+            <label>Qualité
+              <select id="dlQuality">
+                <option value="best">Meilleure</option>
+                <option value="2160">4K (2160p)</option>
+                <option value="1440">1440p</option>
+                <option value="1080">Full HD (1080p)</option>
+                <option value="720">HD (720p)</option>
+                <option value="480">480p</option>
+                <option value="360">360p (léger)</option>
+                <option value="240">240p (très léger)</option>
+                <option value="worst">La plus petite</option>
+              </select>
+            </label>
+            <label>Format
+              <select id="dlContainer">
+                <option value="mp4">MP4 (universel)</option>
+                <option value="mkv">MKV (4K)</option>
+                <option value="webm">WebM</option>
+                <option value="mov">MOV</option>
+                <option value="avi">AVI</option>
+                <option value="flv">FLV</option>
+              </select>
+            </label>
+          </div>
+          <div class="dl-grid" id="dlAudioOpts" style="display:none;">
+            <label>Format audio
+              <select id="dlAFormat">
+                <option value="mp3">MP3</option>
+                <option value="m4a">M4A (AAC)</option>
+                <option value="aac">AAC</option>
+                <option value="opus">Opus</option>
+                <option value="vorbis">OGG Vorbis</option>
+                <option value="flac">FLAC (sans perte)</option>
+                <option value="wav">WAV (sans perte)</option>
+                <option value="alac">ALAC (sans perte)</option>
+                <option value="best">Original (sans conversion)</option>
+              </select>
+            </label>
+            <label id="dlABrWrap">Débit
+              <select id="dlABitrate">
+                <option value="320">320 kbit/s</option>
+                <option value="256">256 kbit/s</option>
+                <option value="192" selected>192 kbit/s</option>
+                <option value="128">128 kbit/s</option>
+                <option value="96">96 kbit/s</option>
+              </select>
+            </label>
+          </div>
+
+          <details class="vx-det">
+            <summary>Options avancées</summary>
+            <div class="dl-grid" style="margin-top:10px;">
+              <label>Début (ex. 1:30)<input id="dlStart" type="text" inputmode="numeric" placeholder="0:00"></label>
+              <label>Fin (ex. 4:05)<input id="dlEnd" type="text" inputmode="numeric" placeholder="fin de la vidéo"></label>
+            </div>
+            <div class="dl-grid">
+              <label>Sous-titres
+                <select id="dlSubs">
+                  <option value="none">Aucun</option>
+                  <option value="embed">Intégrés à la vidéo</option>
+                  <option value="separate">Fichiers .srt à part (zip)</option>
+                </select>
+              </label>
+              <label>Langues (ex. fr,en)<input id="dlSubLangs" type="text" value="fr,en"></label>
+            </div>
+            <label class="dl-check"><input type="checkbox" id="dlAutoCap"> <span>Accepter les sous-titres automatiques</span></label>
+            <label class="dl-check"><input type="checkbox" id="dlCompat" checked> <span>Compatible partout (H.264 + AAC) : choisit une version lisible sur tous les téléphones, TV et ordinateurs. Pour la 4K, décochez et prenez MKV.</span></label>
+            <label class="dl-check"><input type="checkbox" id="dlMeta" checked> <span>Ajouter titre, artiste et pochette dans le fichier</span></label>
+            <label class="dl-check" id="dlPlWrap" style="display:none;"><input type="checkbox" id="dlPlaylist"> <span id="dlPlText">Télécharger toute la liste (zip)</span></label>
+            <label style="display:block;font-size:11.5px;color:var(--muted);font-weight:600;margin-top:8px;">Cookies de votre compte (pour les sites qui demandent une connexion ou l'âge)
+              <textarea id="dlCookies" class="dl-field" rows="3" placeholder="Format Netscape (cookies.txt). Utilisé pour cette analyse seulement, jamais conservé." spellcheck="false" style="min-height:70px;"></textarea>
+            </label>
+          </details>
+
+          <label class="dl-check"><input type="checkbox" id="dlAutoPrep" checked> <span>Préparer tout de suite après l'analyse</span></label>
+          <label class="dl-check"><input type="checkbox" id="dlAutoDl" checked> <span>Lancer le téléchargement automatiquement quand c'est prêt</span></label>
+
+          <div class="dl-actions">
+            <button class="btn-primary" id="dlAnalyze" type="button">🔍 Analyser</button>
+            <button type="button" class="dl-ghost" id="dlClear">Effacer</button>
+          </div>
+
+          <div id="dlSteps" class="dl-steps"></div>
+          <div id="dlInfo"></div>
+          <div id="dlProgress"></div>
+          <div id="dlDone"></div>
         </div>
       </div>
 
@@ -2972,6 +3125,7 @@ html[data-kind="frame"] .theme-ground::before{
     '#admin-notifications': 'page-notifications',
     '#admin-lien': 'page-lien',
     '#admin-qrgen': 'page-qrgen',
+    '#admin-telechargement': 'page-telechargement',
     '#admin-design': 'page-design',
     '#admin-forfaits': 'page-forfaits',
     '#admin-attente': 'page-attente',
@@ -6641,5 +6795,271 @@ window.__notifInit = function(){
 
 </script>
 
+<script>
+/* ============================================================
+   Onglet admin « Téléchargement audio / vidéo »
+   Cette page ne télécharge rien elle-même : elle pilote le serveur du dossier
+   « serveur-telechargement » (yt-dlp + ffmpeg + antivirus) avec le compte administrateur.
+============================================================ */
+(function(){
+  const $ = id => document.getElementById(id);
+  if(!$('page-telechargement')) return;
+  const LS = 'shamanDownloader';
+  const DEFAULT_SERVER = 'http://127.0.0.1:8787';
+  let cfg = {};
+  try{ cfg = JSON.parse(localStorage.getItem(LS) || '{}') || {}; }catch(e){ cfg = {}; }
+  function saveCfg(){ try{ localStorage.setItem(LS, JSON.stringify(cfg)); }catch(e){} }
+
+  let analysis = null, job = null, poll = null, busy = false, mode = cfg.mode === 'audio' ? 'audio' : 'video';
+
+  function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
+  function server(){ return (cfg.server || DEFAULT_SERVER).replace(/\/+$/, ''); }
+  function fmtSize(n){ if(!n) return ''; const u=['o','Ko','Mo','Go']; let i=0; while(n>=1024 && i<3){ n/=1024; i++; } return n.toFixed(i?1:0)+' '+u[i]; }
+  function fmtEta(s){ if(s==null) return ''; s=Math.round(s); return s>=60 ? Math.floor(s/60)+' min '+(s%60)+' s' : s+' s'; }
+
+  async function getToken(){
+    if(cfg.apiPass) return cfg.apiPass;
+    for(let i=0;i<50 && !window.__authReady;i++) await new Promise(r=>setTimeout(r,200));
+    if(window.__authReady) await window.__authReady;
+    const u = window.__auth && window.__auth.currentUser;
+    if(!u || u.isAnonymous) throw new Error("Connectez-vous à l'espace administrateur.");
+    return u.getIdToken();
+  }
+  async function api(path, body){
+    const token = await getToken();
+    let r;
+    try{
+      r = await fetch(server() + path, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'},
+        body: body === undefined ? undefined : JSON.stringify(body)
+      });
+    }catch(e){
+      const mixed = location.protocol === 'https:' && /^http:\/\//i.test(server()) && !/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(server());
+      throw new Error(mixed
+        ? "Le navigateur bloque une adresse http:// depuis cette page https://. Utilisez une adresse https:// (hébergement ou tunnel) ou http://127.0.0.1:8787."
+        : "Serveur injoignable (" + server() + "). Est-il démarré ? Touchez ⚙️ Serveur pour vérifier l'adresse.");
+    }
+    let data = null;
+    try{ data = await r.json(); }catch(e){}
+    if(r.status === 401) throw new Error((data && data.message) || "Accès refusé par le serveur.");
+    if(!data) throw new Error("Réponse inattendue du serveur (code " + r.status + ").");
+    return data;
+  }
+
+  async function checkServer(){
+    const st = $('dlServerState'), msg = $('dlServerMsg');
+    st.textContent = 'vérification…';
+    try{
+      const r = await fetch(server() + '/api/health');
+      const h = await r.json();
+      const bits = ['yt-dlp ' + (h.yt_dlp || 'ABSENT'), h.ffmpeg ? 'ffmpeg ✅' : 'ffmpeg ❌', h.clamav ? 'antivirus ClamAV ✅' : 'antivirus ClamAV ⚠️ absent', h.js_runtime ? 'YouTube ✅' : 'YouTube ⚠️ (Deno/Node manquant)'];
+      st.textContent = h.yt_dlp && h.ffmpeg ? '✅ connecté' : '⚠️ incomplet';
+      msg.textContent = bits.join(' · ');
+      return h;
+    }catch(e){
+      st.textContent = '❌ injoignable';
+      msg.textContent = "Aucune réponse de " + server() + ". Démarrez le serveur (start.sh / start.bat / Termux) ou collez l'adresse https:// de votre hébergement.";
+      return null;
+    }
+  }
+
+  function setMode(m){
+    mode = m; cfg.mode = m; saveCfg();
+    Array.prototype.forEach.call($('dlMode').children, b => b.classList.toggle('on', b.dataset.mode === m));
+    $('dlVideoOpts').style.display = m === 'video' ? '' : 'none';
+    $('dlAudioOpts').style.display = m === 'audio' ? '' : 'none';
+    updBitrate();
+  }
+  function updBitrate(){ const lossless = ['flac','wav','alac','best'].indexOf($('dlAFormat').value) >= 0; $('dlABrWrap').style.display = lossless ? 'none' : ''; }
+
+  function steps(list, replace){
+    const box = $('dlSteps'); if(replace) box.textContent = '';
+    (list || []).forEach(s => box.appendChild(el('div', 'dl-step ' + (s.level === 'ok' ? 'ok' : s.level === 'warn' ? 'warn' : s.level === 'err' ? 'err' : ''), s.text)));
+  }
+  function clearOut(){
+    $('dlSteps').textContent = ''; $('dlInfo').textContent = ''; $('dlProgress').textContent = ''; $('dlDone').textContent = '';
+    $('dlPlWrap').style.display = 'none';
+  }
+  function setBusy(b){ busy = b; $('dlAnalyze').disabled = b; $('dlAnalyze').textContent = b ? '⏳ En cours…' : '🔍 Analyser'; }
+
+  function renderInfo(a){
+    const box = $('dlInfo'); box.textContent = '';
+    const card = el('div', 'dl-media');
+    if(a.thumbnail && /^https?:\/\//i.test(a.thumbnail)){
+      const img = el('img'); img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = a.thumbnail; img.onerror = () => img.remove(); card.appendChild(img);
+    }
+    const txt = el('div'); txt.style.minWidth = 0;
+    txt.appendChild(el('div', 't', a.title));
+    const meta = [a.site, a.uploader, a.duration_str, a.filesize_approx ? '≈ ' + fmtSize(a.filesize_approx) : ''].filter(Boolean).join(' · ');
+    txt.appendChild(el('div', 'm', meta));
+    const badges = el('div', 'm');
+    if(a.playlist) badges.appendChild(el('span', 'dl-badge', 'Liste : ' + a.playlist.count + ' éléments'));
+    (a.heights || []).slice(0, 6).forEach(h => badges.appendChild(el('span', 'dl-badge', h.label)));
+    if(a.max_abr) badges.appendChild(el('span', 'dl-badge', 'audio ' + a.max_abr + ' kbit/s'));
+    if(a.subtitles && a.subtitles.length) badges.appendChild(el('span', 'dl-badge', 'sous-titres : ' + a.subtitles.slice(0, 6).join(', ')));
+    if(a.is_live) badges.appendChild(el('span', 'dl-badge', '🔴 direct'));
+    txt.appendChild(badges);
+    card.appendChild(txt); box.appendChild(card);
+    if(a.playlist){
+      $('dlPlWrap').style.display = '';
+      $('dlPlText').textContent = 'Télécharger toute la liste (' + Math.min(a.playlist.count, a.playlist.max) + ' premiers éléments, en zip)';
+    }
+    if(a.has_video === false){ setMode('audio'); }
+    if(a.has_audio === false && mode === 'audio'){ setMode('video'); }
+  }
+
+  async function analyze(){
+    if(busy) return;
+    const raw = $('dlUrl').value.trim();
+    if(!raw){ steps([{level:'warn', text:"Collez d'abord un lien."}], true); return; }
+    stopPoll(); job = null; clearOut(); setBusy(true);
+    steps([{level:'info', text:'🔍 Analyse en cours… (10 à 60 secondes selon le site)'}], true);
+    try{
+      const a = await api('/api/analyze', { url: raw, cookies: $('dlCookies').value });
+      const list = (a.steps || []).slice();
+      if(!a.ok){
+        list.push({level:'err', text:'❌ ' + (a.message || 'Téléchargement impossible.') + (a.hint ? ' — ' + a.hint : '')});
+        steps(list, true); setBusy(false); return;
+      }
+      analysis = a;
+      list.push({level:'ok', text:'✅ Lien analysé : prêt à être préparé.'});
+      steps(list, true); renderInfo(a);
+      if($('dlAutoPrep').checked){ await prepare(); } else { setBusy(false); addPrepareButton(); }
+    }catch(e){
+      steps([{level:'err', text:'❌ ' + e.message}], true); setBusy(false);
+    }
+  }
+
+  function addPrepareButton(){
+    const box = $('dlProgress'); box.textContent = '';
+    const b = el('button', 'btn-primary', '⚙️ Préparer le téléchargement'); b.type = 'button'; b.style.marginTop = '12px';
+    b.addEventListener('click', () => { if(!busy) prepare(); });
+    box.appendChild(b);
+  }
+
+  function payload(){
+    const subMode = $('dlSubs').value;
+    return {
+      url: analysis.url, method: analysis.method, resolved_from: analysis.resolved_from || undefined,
+      mode: mode, quality: $('dlQuality').value, container: $('dlContainer').value,
+      audio_format: $('dlAFormat').value, audio_bitrate: $('dlABitrate').value,
+      subtitles: subMode, subtitle_langs: $('dlSubLangs').value.split(/[\s,;]+/).filter(Boolean),
+      auto_captions: $('dlAutoCap').checked, compat: $('dlCompat').checked,
+      embed_metadata: $('dlMeta').checked, embed_thumbnail: $('dlMeta').checked,
+      start: $('dlStart').value.trim(), end: $('dlEnd').value.trim(),
+      playlist: $('dlPlWrap').style.display !== 'none' && $('dlPlaylist').checked,
+      cookies: $('dlCookies').value
+    };
+  }
+
+  async function prepare(){
+    if(!analysis) return;
+    setBusy(true); $('dlDone').textContent = '';
+    try{
+      const r = await api('/api/prepare', payload());
+      if(!r.ok){ steps([{level:'err', text:'❌ ' + (r.message || 'Préparation impossible.')}]); setBusy(false); return; }
+      job = r.job_id; startPoll();
+    }catch(e){ steps([{level:'err', text:'❌ ' + e.message}]); setBusy(false); }
+  }
+
+  function stopPoll(){ if(poll){ clearTimeout(poll); poll = null; } }
+  function startPoll(){
+    stopPoll(); let fails = 0;
+    const tick = async () => {
+      if(!job) return;
+      try{
+        const s = await api('/api/job/' + job);
+        fails = 0;
+        if(!s.ok){ steps([{level:'err', text:'❌ ' + (s.message || 'Suivi impossible.')}]); setBusy(false); return; }
+        renderProgress(s);
+        if(s.state === 'ready'){ setBusy(false); renderDone(s); return; }
+        if(s.state === 'error'){ setBusy(false); $('dlProgress').textContent = ''; steps([{level:'err', text:'❌ ' + (s.error || 'Échec.') + (s.hint ? ' — ' + s.hint : '')}]); if(s.scan) renderScan(s.scan, $('dlSteps')); return; }
+        if(s.state === 'cancelled'){ setBusy(false); $('dlProgress').textContent = ''; steps([{level:'warn', text:'Téléchargement annulé.'}]); return; }
+      }catch(e){
+        fails++; if(fails > 6){ setBusy(false); steps([{level:'err', text:'❌ ' + e.message}]); return; }
+      }
+      poll = setTimeout(tick, 1000);
+    };
+    tick();
+  }
+
+  function renderProgress(s){
+    const box = $('dlProgress'); box.textContent = '';
+    const bar = el('div', 'dl-bar'), fill = el('i'); fill.style.width = Math.max(2, Math.min(100, s.percent || 0)) + '%'; bar.appendChild(fill);
+    const info = [s.stage || ''];
+    if(s.state === 'queued') info[0] = 'En file d\'attente' + (s.queue ? ' (' + s.queue + ' avant vous)' : '');
+    if(s.percent) info.push(Math.round(s.percent) + ' %');
+    if(s.speed) info.push(fmtSize(s.speed) + '/s');
+    if(s.eta != null && s.state === 'running') info.push('reste ' + fmtEta(s.eta));
+    if(s.total) info.push(fmtSize(s.downloaded) + ' / ' + fmtSize(s.total));
+    box.appendChild(bar); box.appendChild(el('div', 'dl-prog', info.filter(Boolean).join(' · ')));
+    const cancel = el('button', 'dl-ghost', '✋ Annuler'); cancel.type = 'button'; cancel.style.marginTop = '8px';
+    cancel.addEventListener('click', async () => { try{ await api('/api/job/' + job + '/cancel', {}); }catch(e){} });
+    box.appendChild(cancel);
+  }
+
+  function renderScan(scan, into){
+    const wrap = el('div', 'dl-scan');
+    (scan.checks || []).forEach(c => wrap.appendChild(el('div', '', (c.ok === true ? '✅ ' : c.ok === false ? '❌ ' : '⚠️ ') + c.name + ' : ' + c.text)));
+    into.appendChild(wrap);
+  }
+
+  function renderDone(s){
+    $('dlProgress').textContent = '';
+    const box = $('dlDone'); box.textContent = '';
+    const card = el('div', 'dl-done');
+    card.appendChild(el('div', '', '✅ Prêt : ' + s.name + (s.size ? ' (' + fmtSize(s.size) + ')' : '')));
+    if(s.scan){
+      card.appendChild(el('div', 'dl-scan', '🛡️ ' + (s.scan.verdict || 'Analysé') + ' — ' + (s.scan.engine || '')));
+      renderScan(s.scan, card);
+    }
+    const a = el('a', 'btn-primary', '⬇️ Télécharger sur cet appareil');
+    a.href = server() + s.download_url; a.setAttribute('download', s.name);
+    card.appendChild(a);
+    card.appendChild(el('div', 'dl-scan', 'Le fichier reste ' + Math.round((s.expires_at - Date.now()/1000)/60) + ' minutes sur le serveur, puis il est effacé.'));
+    box.appendChild(card);
+    if($('dlAutoDl').checked){ try{ a.click(); }catch(e){} }
+  }
+
+  // --- branchements
+  $('dlAnalyze').addEventListener('click', analyze);
+  $('dlUrl').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); analyze(); } });
+  $('dlClear').addEventListener('click', () => { stopPoll(); job = null; analysis = null; setBusy(false); $('dlUrl').value = ''; clearOut(); });
+  $('dlPaste').addEventListener('click', async () => {
+    try{
+      const t = await navigator.clipboard.readText();
+      if(t){ $('dlUrl').value = t.trim(); }
+      else steps([{level:'warn', text:'Le presse-papiers est vide.'}], true);
+    }catch(e){ steps([{level:'warn', text:"Collage automatique refusé par le navigateur : appuyez longuement dans le champ puis choisissez « Coller »."}], true); }
+  });
+  Array.prototype.forEach.call($('dlMode').children, b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  $('dlAFormat').addEventListener('change', updBitrate);
+  $('dlServerSave').addEventListener('click', () => {
+    let v = $('dlServer').value.trim().replace(/\/+$/, '');
+    if(v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+    cfg.server = v || ''; cfg.apiPass = $('dlApiPass').value; saveCfg(); checkServer();
+  });
+  $('dlServerUpdate').addEventListener('click', async () => {
+    const m = $('dlServerMsg'); m.textContent = 'Mise à jour du moteur en cours (jusqu\'à 1 minute)…';
+    try{ const r = await api('/api/update', {}); m.textContent = r.message || 'Terminé.'; }catch(e){ m.textContent = e.message; }
+  });
+  [['dlAutoPrep','autoPrep'],['dlAutoDl','autoDl'],['dlCompat','compat'],['dlMeta','meta']].forEach(([id,key]) => {
+    if(cfg[key] != null) $(id).checked = !!cfg[key];
+    $(id).addEventListener('change', () => { cfg[key] = $(id).checked; saveCfg(); });
+  });
+  [['dlQuality','quality'],['dlContainer','container'],['dlAFormat','aformat'],['dlABitrate','abr']].forEach(([id,key]) => {
+    if(cfg[key]) $(id).value = cfg[key];
+    $(id).addEventListener('change', () => { cfg[key] = $(id).value; saveCfg(); });
+  });
+  $('dlServer').value = cfg.server || ''; $('dlApiPass').value = cfg.apiPass || '';
+  setMode(mode);
+
+  // Vérifie le serveur quand on ouvre l'onglet
+  let checked = false;
+  function onRoute(){ if(location.hash === '#admin-telechargement' && !checked){ checked = true; checkServer(); } }
+  window.addEventListener('hashchange', onRoute); onRoute();
+})();
+</script>
 </body>
 </html>

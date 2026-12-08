@@ -7,7 +7,7 @@
 // mettez à jour index.html, sinon les téléphones qui ont déjà installé
 // l'app continueront d'afficher l'ancienne version en cache.
 
-const CACHE_NAME = "shaman-tickets-v58";
+const CACHE_NAME = "shaman-tickets-v59";
 const APP_SHELL = [
   "./manifest.json",
   "./icon-192.png",
@@ -31,6 +31,9 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+
+  // Serveur de téléchargement audio/vidéo (onglet admin) : jamais intercepté ni mis en cache.
+  if (event.request.url.includes("/api/")) return;
 
   const url = event.request.url;
   // Firebase / Wave doivent toujours passer par le réseau (jamais mis en cache).
