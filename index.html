@@ -332,6 +332,11 @@
   .lv-log .fr.ok{color:var(--ok-text);}
   .lv-log .fr.bad{color:var(--bad-text);}
   .lv-log .fr.warn{color:var(--warn-text);}
+  /* Code · adresse IP · adresse MAC : toujours affichés ensemble */
+  .lv-ids{display:flex;flex-wrap:wrap;gap:3px 14px;margin-top:5px;font-size:11.5px;color:var(--muted);line-height:1.5;}
+  .lv-ids>span{white-space:nowrap;}
+  .lv-ids b{color:var(--ink);font-weight:600;}
+  .lv-ids .lv-mac{font-size:clamp(10.5px,3.2vw,12px);}
   .lv-log .orig{display:block;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted2);margin-top:2px;word-break:break-word;}
   .lv-log .macs{white-space:nowrap;font-family:'IBM Plex Mono',monospace;}
   .lv-note{font-size:11.5px;color:var(--muted);margin:10px 0 0;line-height:1.5;}
@@ -2721,6 +2726,106 @@ html[data-kind="frame"] .theme-ground::before{
     render();
   })();
 
+  // ---- Mémoire « code ticket ↔ adresse IP ↔ adresse MAC » (partagée par les connectés, appareils, journal, recherche et voix) ----
+  // Le routeur envoie parfois une adresse MAC vide pour les connectés : on la retrouve par l'adresse IP dans la liste des appareils,
+  // et on retient les associations sur ce téléphone pour pouvoir les afficher dans le journal et la recherche.
+  (function(){
+    const KEY = 'shamanMkNet2', MAX = 400, STALE = 150000, HOLD = 30 * 60000;
+    const clean = m => { m = String(m == null ? '' : m).trim().toUpperCase(); return /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(m) ? m : ''; };
+    let N = { ipm:{}, cip:{}, code:{} };      // ipm : IP → MAC · cip : code|IP → MAC · code : code → dernière IP/MAC vues
+    try{ const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if(o && o.ipm && o.cip && o.code) N = o; }catch(e){}
+    let hosts = {}, hostsTs = 0, active = {}, activeTs = 0, lastActive = [], saveT = null, hostsAt = 0, liveAt = 0, liveP = null;
+    function save(){
+      clearTimeout(saveT);
+      saveT = setTimeout(() => {
+        ['ipm', 'cip', 'code'].forEach(k => {
+          const keys = Object.keys(N[k]);
+          if(keys.length > MAX) keys.sort((a, b) => N[k][a].at - N[k][b].at).slice(0, keys.length - MAX).forEach(x => { delete N[k][x]; });
+        });
+        try{ localStorage.setItem(KEY, JSON.stringify(N)); }catch(e){}
+      }, 800);
+    }
+    const rowsOf = x => String(x && typeof x.d === 'string' ? x.d : '').split('~').filter(Boolean).map(r => r.split('|'));
+    const tsOf = x => (x && x.ts && x.ts.toMillis) ? x.ts.toMillis() : 0;
+    function learnHosts(rows, ts){
+      ts = ts || Date.now();
+      const h = {};
+      (rows || []).forEach(r => {
+        const mac = clean(r[0]), ip = String(r[1] || '').trim();
+        if(mac && ip){ h[ip] = mac; N.ipm[ip] = { mac: mac, at: ts }; }
+      });
+      hosts = h; hostsTs = ts; save();
+      if(lastActive.length) learnActive(lastActive, activeTs);
+    }
+    function learnActive(rows, ts){
+      ts = ts || Date.now();
+      lastActive = rows || [];
+      const a = {};
+      lastActive.forEach(r => {
+        const code = String(r[0] || '').trim(), ip = String(r[1] || '').trim();
+        if(!code) return;
+        let mac = clean(r[2]) || hosts[ip] || '';
+        const old = N.code[code];
+        if(!mac && old && old.ip === ip) mac = old.mac || '';
+        a[code] = { ip: ip, mac: mac };
+        if(mac) N.cip[code + '|' + ip] = { mac: mac, at: ts };
+        N.code[code] = { ip: ip, mac: mac, at: ts };
+      });
+      active = a; activeTs = ts; save();
+    }
+    // MAC la plus sûre pour un (code, IP) : association déjà vue > appareil actuellement sur cette IP > appareil vu sur cette IP à ce moment-là
+    function macOf(ip, code, atMs){
+      ip = String(ip || '').trim(); code = String(code || '').trim();
+      if(code && ip && N.cip[code + '|' + ip]) return N.cip[code + '|' + ip].mac;
+      if(ip && hosts[ip] && (!atMs || Date.now() - atMs <= HOLD)) return hosts[ip];
+      const m = ip ? N.ipm[ip] : null;
+      if(m && atMs && Math.abs(m.at - atMs) <= HOLD) return m.mac;
+      return '';
+    }
+    // Ticket connecté en ce moment, sinon dernière connexion vue : { conn, ip, mac, at } ou null
+    function ticket(code){
+      code = String(code == null ? '' : code).trim();
+      if(!code) return null;
+      const cur = active[code];
+      if(cur && Date.now() - activeTs <= STALE) return { conn: true, ip: cur.ip, mac: cur.mac || macOf(cur.ip, code), at: activeTs };
+      const l = N.code[code];
+      return l ? { conn: false, ip: l.ip, mac: l.mac || '', at: l.at } : null;
+    }
+    async function refreshHosts(){
+      hostsAt = Date.now();
+      try{
+        const { doc, getDoc } = window.__fb;
+        const s = await getDoc(doc(window.__db, 'mk_live', 'hosts'));
+        if(s.exists()){ const x = s.data(); learnHosts(rowsOf(x), tsOf(x)); }
+      }catch(e){}
+    }
+    function fromActive(x){
+      const rows = rowsOf(x);
+      learnActive(rows, tsOf(x));
+      // des connectés sans MAC et pas d'appareil connu à cette IP : on va lire la liste des appareils (au plus 1 fois par minute)
+      if(window.__fb && window.__db && Date.now() - hostsAt > 60000 && rows.some(r => !clean(r[2]) && !hosts[String(r[1] || '').trim()])) refreshHosts();
+    }
+    function fromHosts(x){ learnHosts(rowsOf(x), tsOf(x)); }
+    // Lecture ponctuelle des deux listes (recherche de ticket) si aucune page en direct ne les tient déjà à jour
+    function fetchLive(){
+      const now = Date.now();
+      if(activeTs && now - activeTs < 35000 && hostsTs && now - hostsTs < 70000) return Promise.resolve();
+      if(liveP && now - liveAt < 8000) return liveP;
+      liveAt = now;
+      liveP = (async () => {
+        try{
+          if(!(window.__fb && window.__db)) return;
+          const { doc, getDoc } = window.__fb;
+          const [h, a] = await Promise.all([getDoc(doc(window.__db, 'mk_live', 'hosts')), getDoc(doc(window.__db, 'mk_live', 'active'))]);
+          if(h.exists()){ const x = h.data(); learnHosts(rowsOf(x), tsOf(x)); }
+          if(a.exists()){ const x = a.data(); learnActive(rowsOf(x), tsOf(x)); }
+        }catch(e){}
+      })();
+      return liveP;
+    }
+    window.__mkNet = { clean: clean, learnHosts: learnHosts, learnActive: learnActive, fromActive: fromActive, fromHosts: fromHosts, macOf: macOf, ticket: ticket, fetchLive: fetchLive };
+  })();
+
   // ---- Connexions Wi-Fi en direct, DANS l'application ----
   // Le routeur (script « shaman-live ») envoie son état à Firestore toutes les 30 secondes
   // (collection mk_live : active, hosts, stats, log). Cette page les lit en temps réel.
@@ -2951,13 +3056,20 @@ html[data-kind="frame"] .theme-ground::before{
         return tcPill(r, fd, true);
       }catch(e){ return ''; }
     };
+    // MAC d'un connecté : celle du routeur si elle est là, sinon retrouvée par l'adresse IP dans la liste des appareils
+    function macDe(code, ip, mac){
+      const N = window.__mkNet;
+      if(!N) return String(mac || '').trim().toUpperCase();
+      return N.clean(mac) || N.macOf(ip, code);
+    }
+    const macLigne = m => m ? macHtml(m) : '<i>non relevée</i>';
     function pActive(){
       const a = D.active;
       if(!a) return empty('Pas encore de données du routeur.');
       const T = ticketMap();
-      const rows = a.rows.filter(match);
+      const rows = a.rows.filter(r => match(r.concat([macDe(r[0], r[1], r[2])])));
       let out = rows.map(r => {
-        const user = r[0], ip = r[1], mac = r[2], up = r[3], left = r[4], bin = r[5], bout = r[6];
+        const user = r[0], ip = r[1], mac = macDe(r[0], r[1], r[2]), up = r[3], left = r[4], bin = r[5], bout = r[6];
         const t = T[user];
         const reste = secs(left) ? dur(left) : '—';
         // Si le temps restant dépasse le temps de connexion du forfait (ex. 4 h), c'est forcément la validité qui est affichée
@@ -2972,7 +3084,7 @@ html[data-kind="frame"] .theme-ground::before{
           + (t ? '<div class="lv-sub">🎫 ' + E(t.forfait || '') + (t.phone ? ' · 📞 ' + E(t.phone) : '') + '</div>' : '')
           + (fd ? '<div class="lv-sub">⏱ ' + E(forfaitDureesTxt(fd.id)) + '</div>' : '')
           + '<div class="lv-sub">📍 Adresse IP : ' + E(ip) + '</div>'
-          + '<div class="lv-sub">🔗 Adresse MAC : ' + macHtml(mac) + '</div>'
+          + '<div class="lv-sub">🔗 Adresse MAC : ' + macLigne(mac) + '</div>'
           + '<div class="lv-sub">⏱ connecté depuis ' + E(dur(up)) + ' · ⬇ ' + kb(bout) + ' · ⬆ ' + kb(bin) + '</div></div>';
       }).join('');
       if(!rows.length) out = empty(q ? 'Aucun résultat.' : 'Personne n\'est connecté pour le moment.');
@@ -2982,13 +3094,30 @@ html[data-kind="frame"] .theme-ground::before{
     function pHosts(){
       const h = D.hosts;
       if(!h) return empty('Pas encore de données du routeur.');
-      const rows = h.rows.filter(match);
+      // code de connexion de chaque appareil connecté : retrouvé dans la liste des connectés, par MAC puis par adresse IP
+      const byIp = {}, byMac = {};
+      (D.active ? D.active.rows : []).forEach(r => {
+        const ip = String(r[1] || '').trim(), m = String(r[2] || '').trim().toUpperCase();
+        if(ip) byIp[ip] = r[0];
+        if(m) byMac[m] = r[0];
+      });
+      const codeDe = (mac, ip, auth, byp) => {
+        if(auth === '1') return byMac[String(mac || '').trim().toUpperCase()] || byIp[String(ip || '').trim()] || '';
+        return '';
+      };
+      const rows = h.rows.filter(r => match(r.concat([codeDe(r[0], r[1], r[2], r[3])])));
       let out = rows.map(r => {
         const mac = r[0], ip = r[1], auth = r[2], byp = r[3], up = r[4], idle = r[5];
         const pill = auth === '1' ? '<span class="lv-pill ok">Connecté</span>'
           : (byp === '1' ? '<span class="lv-pill">Sans ticket</span>' : '<span class="lv-pill warn">Pas encore connecté</span>');
+        const code = codeDe(mac, ip, auth, byp);
+        const codeTxt = code ? '<b class="lv-code" style="font-size:13px;">' + E(code) + '</b>'
+          : (auth === '1' ? '<i>connecté (code non relevé)</i>' : (byp === '1' ? 'aucun (appareil sans ticket)' : '<i>pas encore connecté</i>'));
         return '<div class="lv-row"><div class="lv-top">' + macHtml(mac) + pill + '</div>'
-          + '<div class="lv-sub">📍 ' + E(ip || '—') + (up ? ' · présent depuis ' + E(dur(up)) : '') + (idle ? ' · inactif depuis ' + E(dur(idle)) : '') + '</div></div>';
+          + '<div class="lv-sub">🎫 Code de connexion : ' + codeTxt + '</div>'
+          + '<div class="lv-sub">📍 Adresse IP : ' + E(ip || '—') + '</div>'
+          + ((up || idle) ? '<div class="lv-sub">⏱ ' + (up ? 'présent depuis ' + E(dur(up)) : '') + (up && idle ? ' · ' : '') + (idle ? 'inactif depuis ' + E(dur(idle)) : '') + '</div>' : '')
+          + '</div>';
       }).join('');
       if(!rows.length) out = empty(q ? 'Aucun résultat.' : 'Aucun appareil détecté pour le moment.');
       if(!q && h.n > h.rows.length) out += '<p class="lv-note">' + h.rows.length + ' affichés sur ' + h.n + ' appareils.</p>';
@@ -3055,16 +3184,48 @@ html[data-kind="frame"] .theme-ground::before{
           + '<div class="lv-sub">⚡ Vitesse : ' + E(rate || 'illimitée') + ' · 📱 ' + E(shared || '1') + ' appareil(s) par ticket · ⏳ Durée : ' + (tmo ? E(dur(tmo)) : 'illimitée') + '</div></div>';
       }).join('');
     }
+    // Code, adresse IP et adresse MAC cités par une ligne du journal du routeur
+    function logIds(raw){
+      raw = String(raw || '');
+      let ip = '', code = '', mac = '';
+      const mm = /([0-9a-f]{2}(?::[0-9a-f]{2}){5})/i.exec(raw);
+      if(mm) mac = mm[1].toUpperCase();
+      const m1 = /(\S+?)\s*\((\d{1,3}(?:\.\d{1,3}){3})\)/.exec(raw);
+      if(m1){ code = m1[1].replace(/^(?:->|=>>|=>|<-)+:?/, ''); ip = m1[2]; }
+      else { const m2 = /\b(\d{1,3}(?:\.\d{1,3}){3})\b/.exec(raw); if(m2) ip = m2[1]; }
+      if(code && /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(code)){ if(!mac) mac = code.toUpperCase(); code = ''; }
+      return { code: code, ip: ip, mac: mac };
+    }
+    // Heure d'une ligne du journal (formats RouterOS) en millisecondes, ou null
+    function logMs(t){
+      t = String(t || '').trim();
+      let m, d = null;
+      if((m = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/.exec(t))) d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+      else if((m = /^([a-z]{3})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/i.exec(t)) && MOIS[m[1].toLowerCase()]) d = new Date(+m[3], +MOIS[m[1].toLowerCase()] - 1, +m[2], +m[4], +m[5], +m[6]);
+      else if((m = /^([a-z]{3})\/(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/i.exec(t)) && MOIS[m[1].toLowerCase()]) d = new Date(new Date().getFullYear(), +MOIS[m[1].toLowerCase()] - 1, +m[2], +m[3], +m[4], +m[5]);
+      else if((m = /^(\d{2}):(\d{2}):(\d{2})/.exec(t))){ d = new Date(); d.setHours(+m[1], +m[2], +m[3], 0); }
+      return (d && !isNaN(d.getTime())) ? d.getTime() : null;
+    }
     function pLog(){
       const l = D.log;
       if(!l) return empty('Pas encore de données du routeur.');
       if(!l.rows.length) return empty('Le journal du hotspot est vide.');
-      const rows = l.rows.slice().reverse().map(r => ({ t: frTime(r[0]), raw: r[1] || '', f: frLog(r[1]) })).filter(x => match([x.t, x.raw, x.f.fr]));
+      const N = window.__mkNet;
+      const rows = l.rows.slice().reverse().map(r => {
+        const ids = logIds(r[1]);
+        const mac = ids.mac || (N && ids.ip ? N.macOf(ids.ip, ids.code, logMs(r[0])) : '');
+        return { t: frTime(r[0]), raw: r[1] || '', f: frLog(r[1]), ids: ids, mac: mac };
+      }).filter(x => match([x.t, x.raw, x.f.fr, x.ids.code, x.ids.ip, x.mac]));
       if(!rows.length) return empty('Aucun résultat.');
-      const intro = q ? '' : '<p class="lv-note" style="margin:0 0 8px;">📖 Journal traduit en français — le plus récent en haut. Le texte d\'origine du routeur est écrit en petit sous chaque ligne.</p>';
+      const intro = q ? '' : '<p class="lv-note" style="margin:0 0 8px;">📖 Journal traduit en français — le plus récent en haut. Sous chaque connexion : code, adresse IP et adresse MAC. Le texte d\'origine du routeur est écrit en petit en dessous.</p>';
       return intro + rows.map(x =>
         '<div class="lv-log"><small>' + E(x.t) + '</small>'
         + '<span class="fr ' + x.f.lvl + '">' + E(x.f.fr) + '</span>'
+        + ((x.ids.code || x.ids.ip || x.ids.mac)
+          ? '<span class="lv-ids"><span>🎫 Code : <b>' + (x.ids.code ? E(x.ids.code) : '—') + '</b></span>'
+            + '<span>📍 IP : <b>' + (x.ids.ip ? E(x.ids.ip) : '—') + '</b></span>'
+            + '<span>🔗 MAC : ' + (x.mac ? macHtml(x.mac) : '<i>non relevée</i>') + '</span></span>'
+          : '')
         + (x.raw ? '<span class="orig">' + E(x.raw) + '</span>' : '')
         + '</div>').join('');
     }
@@ -3089,6 +3250,12 @@ html[data-kind="frame"] .theme-ground::before{
         let first = true;
         unsubs.push(onSnapshot(doc(window.__db, 'mk_live', id), snap => {
           D[id] = parse(snap);
+          try{
+            if(window.__mkNet && D[id]){
+              if(id === 'hosts') window.__mkNet.learnHosts(D.hosts.rows, D.hosts.ts);
+              if(id === 'active') window.__mkNet.learnActive(D.active.rows, D.active.ts);
+            }
+          }catch(e){}
           if(first){ first = false; got++; }
           renderAll();
         }, err => {
@@ -3972,6 +4139,12 @@ html[data-kind="frame"] .theme-ground::before{
         const physique = t.origine === 'physique';
         const lignes = [];
         let titre, couleur, detail = '', corbeille = false, tcSlot = false;
+        // 1re connexion = fin de validité relevée par le routeur − durée de validité du forfait (ex. 1 jour) ; l'heure où l'application l'a APPRIS vient plus tard
+        let premiereConn = null, finValid = null, finEnCours = false, premiereExacte = false;
+        if(t.statut === 'utilise' && f){
+          const etD = ticketEtat(t, now);
+          if(etD.fin){ finValid = etD.fin; finEnCours = etD.enCours; premiereConn = etD.fin - f.dureeMs; premiereExacte = typeof t.expireMs === 'number'; }
+        }
 
         if(t.statut === 'stock'){
           titre = '✅ Existe : en stock en ligne'; couleur = 'vert';
@@ -4006,6 +4179,10 @@ html[data-kind="frame"] .theme-ground::before{
           titre = 'Statut : ' + tkEsc(t.statut); couleur = 'gris';
         }
 
+        // Toujours affichés : code, adresse IP et adresse MAC (remplies juste après l'affichage, d'après le routeur)
+        lignes.push(tkLigne('Code ticket', `<span style="font-family:'IBM Plex Mono',monospace;">${tkEsc(t.code)}</span>`));
+        lignes.push(tkLigne('Adresse IP', `<span class="tk-net" data-k="ip" data-code="${tkEsc(t.code)}" data-u="${t.statut === 'utilise' ? '1' : ''}">…</span>`));
+        lignes.push(tkLigne('Adresse MAC', `<span class="tk-net" data-k="mac" data-code="${tkEsc(t.code)}" data-u="${t.statut === 'utilise' ? '1' : ''}">…</span>`));
         lignes.push(tkLigne('Forfait', f ? `${tkEsc(f.label)} · ${f.prix.toLocaleString('fr-FR')} F` : tkEsc(t.forfaitId || '—')));
         forfaitDureesLignes(t.forfaitId).forEach(([k, v]) => lignes.push(tkLigne(k, tkEsc(v))));
         lignes.push(tkLigne('Type de ticket', physique ? 'Physique' : 'En ligne'));
@@ -4030,11 +4207,15 @@ html[data-kind="frame"] .theme-ground::before{
             lignes.push(tkLigne('Vendeur', vendeur));
             if(vendAt) lignes.push(tkLigne('Date de vente', tkFmt(vendAt)));
           }
-          if(usedAt) lignes.push(tkLigne('Utilisé le', tkFmt(usedAt)));
+          if(usedAt && !premiereConn) lignes.push(tkLigne('Utilisé le', tkFmt(usedAt)));
         }
         if(created) lignes.push(tkLigne(t.source === 'mikhmon-csv' ? 'Importé depuis Mikhmon le' : 'Ajouté le', tkFmt(created)));
         const detecte = tkMs(t.usedDetectedAt);
-        if(detecte) lignes.push(tkLigne('Utilisation relevée le', tkFmt(detecte)));
+        if(premiereConn && finValid){
+          lignes.push(tkLigne(premiereExacte ? 'Première connexion' : 'Première connexion (≈)', tkFmt(premiereConn)));
+          lignes.push(tkLigne(finEnCours ? `Fin de validité (${tkEsc(f.validite)} après)` : `Validité terminée (${tkEsc(f.validite)} après)`, tkFmt(finValid)));
+          if(detecte && Math.abs(detecte - premiereConn) > 120000) lignes.push(tkLigne("Signalée à l'application le", tkFmt(detecte)));
+        } else if(detecte) lignes.push(tkLigne('Utilisation relevée le', tkFmt(detecte)));
         if(corbeille){
           const debut = trashStart(t), fin30 = trashEnd(t);
           lignes.push(tkLigne('Corbeille', '🗑️ Oui : visible dans la page Corbeille' + (debut ? `<br><span style="font-weight:500;color:var(--muted);">Dans la corbeille depuis le ${tkFmt(debut)}</span>` : '') + (fin30 ? `<br><span style="font-weight:500;color:var(--muted);">Supprimé automatiquement le ${tkFmt(fin30)} (30 jours)</span>` : '')));
@@ -4141,6 +4322,20 @@ html[data-kind="frame"] .theme-ground::before{
             const h = window.__tcResteTicket ? await window.__tcResteTicket(el.dataset.code, el.dataset.forfait) : '';
             if(mine === seq){ if(h) el.innerHTML = h; else el.remove(); }
           });
+          // Adresse IP / adresse MAC : appareil connecté en ce moment, sinon dernière connexion vue par l'application
+          const nets = result.querySelectorAll('.tk-net');
+          if(nets.length && window.__mkNet){
+            try{ await window.__mkNet.fetchLive(); }catch(e){}
+            if(mine === seq) nets.forEach(el => {
+              const info = window.__mkNet.ticket(el.dataset.code);
+              const v = info ? (el.dataset.k === 'ip' ? info.ip : info.mac) : '';
+              if(!info || !v){ el.textContent = el.dataset.u ? 'non relevée' : 'pas encore connecté'; return; }
+              const val = el.dataset.k === 'mac' ? `<span style="font-family:'IBM Plex Mono',monospace;white-space:nowrap;">${tkEsc(v)}</span>` : tkEsc(v);
+              el.innerHTML = val + (info.conn
+                ? '<br><span style="font-weight:500;color:var(--ok-text);">connecté en ce moment</span>'
+                : `<br><span style="font-weight:500;color:var(--muted);">dernière connexion vue le ${tkFmt(info.at)}</span>`);
+            });
+          }
         }catch(e){
           console.error(e);
           if(mine !== seq) return;
@@ -4243,6 +4438,7 @@ html[data-kind="frame"] .theme-ground::before{
       if(!snap.exists()) return;
       const x = snap.data() || {};
       const ts = (x.ts && x.ts.toMillis) ? x.ts.toMillis() : Date.now();
+      try{ if(window.__mkNet) window.__mkNet.fromActive(x); }catch(e){}   // retient code / IP / MAC pour le journal et la recherche
       if(Date.now() - ts > 10 * 60000) return;            // données trop anciennes : on ne marque rien
       String(typeof x.d === 'string' ? x.d : '').split('~').filter(Boolean).forEach(line=>{
         const r = line.split('|');
@@ -6249,8 +6445,11 @@ window.__notifInit = function(){
       const r = line.split('|');
       const code = String(r[0] || '').trim();
       if(!code) return;
-      const mac = String(r[2] || '').trim().toUpperCase();
-      rows.push({ key: code + '|' + mac, code, ip: String(r[1] || '').trim(), mac, upS: secs(r[3]), leftS: secs(r[4]), bin: Number(r[5]) || 0, bout: Number(r[6]) || 0 });
+      const raw = String(r[2] || '').trim().toUpperCase();
+      const ipR = String(r[1] || '').trim();
+      // la clé garde la MAC brute du routeur (stable) ; l'affichage utilise en plus la MAC retrouvée par l'adresse IP
+      const mac = raw || (window.__mkNet ? window.__mkNet.macOf(ipR, code) : '');
+      rows.push({ key: code + '|' + raw, code, ip: ipR, mac, upS: secs(r[3]), leftS: secs(r[4]), bin: Number(r[5]) || 0, bout: Number(r[6]) || 0 });
     });
     return rows;
   }
@@ -6321,8 +6520,8 @@ window.__notifInit = function(){
     if(fd) add('forfait', (fd.connexion ? 'Temps de connexion : ' + fd.connexion + '. ' : '') + 'Validité : ' + fd.validite + '.', (fd.connexion ? '⏱ Connexion ' + fd.connexion + ' · ' : '') + '📅 Validité ' + fd.validite);
     if(info && info.phys) add('forfait', "C'est un ticket physique.", '🏷️ Ticket physique');
     if(conn && ev.nDev > 1) add('', 'Attention, ' + ev.nDev + ' appareils utilisent ce ticket.', '👥 ' + ev.nDev + ' appareils connectés avec ce ticket');
-    if(ev.ip) add('ip', 'Adresse IP ' + sayIp(ev.ip) + '.', '📍 Adresse IP : ' + ev.ip);
-    if(ev.mac) add('mac', 'Adresse MAC ' + sayMac(ev.mac) + '.', '🔗 Adresse MAC : ' + ev.mac);
+    add('ip', ev.ip ? 'Adresse IP ' + sayIp(ev.ip) + '.' : '', '📍 Adresse IP : ' + (ev.ip || 'non relevée'));
+    add('mac', ev.mac ? 'Adresse MAC ' + sayMac(ev.mac) + '.' : '', '🔗 Adresse MAC : ' + (ev.mac || 'non relevée'));
     if(conn && ev.leftS > 0) add('temps', 'Temps restant : ' + sayDur(ev.leftS) + '.', '⌛ Temps restant : ' + sayDur(ev.leftS));
     if(ev.total != null) add('total', totTxt(ev.total), '📡 ' + totTxt(ev.total));
     return F;
@@ -6332,7 +6531,7 @@ window.__notifInit = function(){
       ? 'Connexion. Le ticket ' + sayCode(ev.code) + ' vient de se connecter, à ' + sayTime(ev.at) + '.'
       : 'Déconnexion. Le ticket ' + sayCode(ev.code) + ' vient de se déconnecter, à ' + sayTime(ev.at) + '.';
   }
-  const speech = (ev, info) => [head(ev)].concat(facts(ev, info).filter(f => !f.flag || S[f.flag]).map(f => f.speak));
+  const speech = (ev, info) => [head(ev)].concat(facts(ev, info).filter(f => !f.flag || S[f.flag]).map(f => f.speak).filter(Boolean));
   function summary(grp, total){
     const n = grp.length, conn = grp[0].type === 'conn';
     const codes = grp.slice(0, 6).map(e => spellChars(e.code));
@@ -6470,7 +6669,7 @@ window.__notifInit = function(){
   const handle = (events, total) => { chain = chain.then(() => announce(events, total)).catch(e => console.warn('voix réseau', e)); };
 
   // ---------- 7) écouter le routeur ----------
-  let unsub = null, prev = null, lastTs = 0, permError = false, ticker = null;
+  let unsub = null, unsubH = null, prev = null, lastTs = 0, permError = false, ticker = null;
   function onActive(snap){
     if(!snap.exists()) return;
     if(snap.metadata && snap.metadata.fromCache) return;
@@ -6478,6 +6677,7 @@ window.__notifInit = function(){
     const ts = (x.ts && x.ts.toMillis) ? x.ts.toMillis() : 0;
     if(!ts || ts <= lastTs) return;
     const cur = new Map();
+    try{ if(window.__mkNet) window.__mkNet.fromActive(x); }catch(e){}
     const rows = parseRows(x.d);
     rows.forEach(r => cur.set(r.key, r));
     const total = Math.max(Number(x.n) || 0, rows.length);
@@ -6501,11 +6701,14 @@ window.__notifInit = function(){
       if(err && err.code === 'permission-denied') permError = true;
       renderState();
     });
+    // liste des appareils : sert à retrouver l'adresse MAC de chaque connecté par son adresse IP
+    try{ unsubH = onSnapshot(doc(window.__db, 'mk_live', 'hosts'), sn => { if(sn.exists() && window.__mkNet) window.__mkNet.fromHosts(sn.data() || {}); }, () => {}); }catch(e){ unsubH = null; }
     wakeOn();
     setTimeout(() => { if(S.on && !canSpeak()) toast('🔇 Voix off activée : touchez l\'écran une fois pour autoriser le son.'); }, 2500);
   }
   function stop(){
     if(unsub){ try{ unsub(); }catch(e){} unsub = null; }
+    if(unsubH){ try{ unsubH(); }catch(e){} unsubH = null; }
     prev = null; lastTs = 0;
     wakeOff();
   }
