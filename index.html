@@ -1727,14 +1727,28 @@ html[data-kind="frame"] .theme-ground::before{
 
           <details class="vx-det" id="dlServerBox">
             <summary>⚙️ Serveur : <span id="dlServerState" class="dl-state">vérification…</span></summary>
-            <p class="dl-note" style="margin-top:10px;">Adresse du serveur de téléchargement (voir le dossier <b>serveur-telechargement</b>). Sur le même téléphone avec Termux, ou sur le même ordinateur : <b>http://127.0.0.1:8787</b>. Hébergé sur internet : une adresse <b>https://</b>.</p>
+            <p class="dl-note" style="margin-top:10px;">Tout est automatique : l'application essaie d'abord le <b>serveur principal</b>, bascule toute seule sur le <b>serveur de secours</b> s'il ne répond pas, et revient au principal dès qu'il est de nouveau disponible. Une préparation interrompue est reprise automatiquement sur l'autre serveur.</p>
+            <p class="dl-note"><b>Serveur principal</b> — sur le même téléphone avec Termux ou le même ordinateur : <b>http://127.0.0.1:8787</b>.</p>
             <input id="dlServer" class="dl-field" type="url" inputmode="url" placeholder="http://127.0.0.1:8787" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <p class="dl-note" style="margin-top:10px;"><b>Serveur(s) de secours</b> — une adresse <b>https://</b> par ligne (hébergement gratuit : voir <b>serveur-telechargement/LISEZ-MOI.md</b>, partie C). Mettez uniquement des serveurs <b>à vous</b> : votre jeton administrateur leur est envoyé.</p>
+            <textarea id="dlBackups" class="dl-field" rows="2" placeholder="https://mon-serveur-de-secours.onrender.com" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
             <input id="dlApiPass" class="dl-field" type="password" placeholder="Mot de passe de l'API (seulement si vous en avez défini un : ADMIN_TOKEN)" autocomplete="off">
             <div class="dl-actions">
               <button type="button" class="dl-ghost" id="dlServerSave">💾 Enregistrer et tester</button>
               <button type="button" class="dl-ghost" id="dlServerUpdate">🔄 Mettre à jour le moteur</button>
             </div>
             <div id="dlServerMsg" class="dl-note" style="margin-top:8px;"></div>
+
+            <details class="vx-det" id="dlLaunchBox">
+              <summary>🚀 Démarrer le serveur automatiquement (une seule fois)</summary>
+              <p class="dl-note" style="margin-top:10px;">Une page web ne peut pas lancer un programme sur votre appareil : on le fait <b>une seule fois</b>, ensuite le serveur se relance tout seul (s'il s'arrête, à l'ouverture de Termux, avec le téléphone ou avec Windows).</p>
+              <p class="dl-note"><b>📱 Android (Termux)</b> — touchez le bouton, ouvrez Termux, appui long → Coller → Entrée.</p>
+              <div class="dl-actions"><button type="button" class="dl-ghost" id="dlCopyTermux">📋 Copier la commande Termux</button></div>
+              <textarea id="dlCmd" class="dl-field" rows="3" readonly style="display:none;" spellcheck="false"></textarea>
+              <p class="dl-note" style="margin-top:12px;"><b>💻 Windows</b> — téléchargez le lanceur et double-cliquez dessus : il installe ce qui manque, démarre le serveur et propose de le lancer avec Windows.</p>
+              <div class="dl-actions"><button type="button" class="dl-ghost" id="dlWinLauncher">⬇️ Télécharger le lanceur Windows</button></div>
+              <div id="dlLaunchMsg" class="dl-note" style="margin-top:8px;"></div>
+            </details>
           </details>
 
           <div class="dl-urlrow">
@@ -6813,7 +6827,65 @@ window.__notifInit = function(){
   let analysis = null, job = null, poll = null, busy = false, mode = cfg.mode === 'audio' ? 'audio' : 'video';
 
   function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
-  function server(){ return (cfg.server || DEFAULT_SERVER).replace(/\/+$/, ''); }
+  /* ---------- Serveurs : principal + secours, bascule automatique ---------- */
+  // Vous pouvez aussi écrire ici une adresse de secours dans le code (en plus de celles saisies dans l'appli),
+  // par ex. ['https://shaman-telechargement.onrender.com']. Uniquement des serveurs QUI SONT À VOUS :
+  // le jeton administrateur leur est envoyé.
+  const BUILTIN_BACKUPS = [];
+  let active = null,          // serveur utilisé en ce moment
+      usedServer = null,      // serveur qui a répondu au dernier appel réussi
+      jobServer = null,       // serveur qui prépare le fichier en cours (le fichier reste sur « son » serveur)
+      analysisServer = null,  // serveur qui a fait l'analyse en cours
+      picking = null,         // sélection du serveur en cours (évite les doublons)
+      resumedOnce = false, failoverNote = '', autoOpened = false;
+
+  function normUrl(u){
+    u = String(u || '').trim().replace(/\/+$/, '');
+    if(u && !/^https?:\/\//i.test(u)) u = (/^(localhost|127\.|10\.|192\.168\.)/i.test(u) ? 'http://' : 'https://') + u;
+    return u;
+  }
+  function isLocalUrl(u){ return /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|\[::1\])(:|\/|$)/i.test(u); }
+  function primaryUrl(){ return normUrl(cfg.server) || DEFAULT_SERVER; }
+  function backupUrls(){ return (Array.isArray(cfg.backups) ? cfg.backups : []).concat(BUILTIN_BACKUPS).map(normUrl).filter(Boolean); }
+  function candidates(avoid){
+    const seen = {}, out = [];
+    [primaryUrl()].concat(backupUrls()).forEach(u => { if(u && u !== avoid && !seen[u]){ seen[u] = 1; out.push(u); } });
+    return out;
+  }
+  function server(){ return active || primaryUrl(); }
+  function label(u){ return u === primaryUrl() ? 'serveur principal' : 'serveur de secours'; }
+  function probeMs(u){ return isLocalUrl(u) ? 6000 : 75000; }   // un hébergement gratuit endormi met jusqu'à ~1 min à se réveiller
+
+  async function probe(url, ms){
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+    try{
+      const r = await fetch(url + '/api/health', {signal: ctl.signal, cache: 'no-store'});
+      const h = await r.json();
+      return h && h.ok ? h : null;
+    }catch(e){ return null; }
+    finally{ clearTimeout(t); }
+  }
+
+  // Choisit le serveur : principal d'abord ; s'il ne répond pas, les secours sont réveillés en même temps
+  // et le premier qui répond (dans l'ordre de la liste) est pris. Renvoie {url, health} ou null.
+  function pickServer(avoid){
+    if(picking && !avoid) return picking;
+    const run = (async () => {
+      const list = candidates(avoid);
+      if(!list.length){ active = null; return null; }
+      const first = list[0], rest = list.slice(1);
+      let h = await probe(first, probeMs(first));
+      if(h){ active = first; return {url: first, health: h}; }
+      const ps = rest.map(u => probe(u, probeMs(u)));
+      for(let i = 0; i < rest.length; i++){
+        h = await ps[i];
+        if(h){ active = rest[i]; return {url: rest[i], health: h}; }
+      }
+      active = null; return null;
+    })();
+    if(!avoid){ picking = run; const done = () => { if(picking === run) picking = null; }; run.then(done, done); }
+    return run;
+  }
   function fmtSize(n){ if(!n) return ''; const u=['o','Ko','Mo','Go']; let i=0; while(n>=1024 && i<3){ n/=1024; i++; } return n.toFixed(i?1:0)+' '+u[i]; }
   function fmtEta(s){ if(s==null) return ''; s=Math.round(s); return s>=60 ? Math.floor(s/60)+' min '+(s%60)+' s' : s+' s'; }
 
@@ -6825,43 +6897,84 @@ window.__notifInit = function(){
     if(!u || u.isAnonymous) throw new Error("Connectez-vous à l'espace administrateur.");
     return u.getIdToken();
   }
-  async function api(path, body){
-    const token = await getToken();
+  async function callOnce(base, path, body, token){
     let r;
     try{
-      r = await fetch(server() + path, {
+      r = await fetch(base + path, {
         method: body === undefined ? 'GET' : 'POST',
         headers: {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)
       });
     }catch(e){
-      const mixed = location.protocol === 'https:' && /^http:\/\//i.test(server()) && !/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(server());
-      throw new Error(mixed
+      const mixed = location.protocol === 'https:' && /^http:\/\//i.test(base) && !/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(base);
+      const err = new Error(mixed
         ? "Le navigateur bloque une adresse http:// depuis cette page https://. Utilisez une adresse https:// (hébergement ou tunnel) ou http://127.0.0.1:8787."
-        : "Serveur injoignable (" + server() + "). Est-il démarré ? Touchez ⚙️ Serveur pour vérifier l'adresse.");
+        : "Serveur injoignable (" + base + ").");
+      err.net = true; throw err;
     }
     let data = null;
     try{ data = await r.json(); }catch(e){}
+    if(!data && [502, 503, 504, 521, 522, 523, 524, 530].indexOf(r.status) >= 0){
+      const err = new Error("Le serveur " + base + " ne répond pas (code " + r.status + ")."); err.net = true; throw err;
+    }
     if(r.status === 401) throw new Error((data && data.message) || "Accès refusé par le serveur.");
     if(!data) throw new Error("Réponse inattendue du serveur (code " + r.status + ").");
+    usedServer = base;
     return data;
+  }
+  // opts.server : appel lié à CE serveur (suivi d'un fichier en cours) ; opts.noFailover : pas de bascule ici (l'appelant s'en charge)
+  async function api(path, body, opts){
+    opts = opts || {};
+    const token = await getToken();
+    if(opts.server) return callOnce(opts.server, path, body, token);
+    const base = server();
+    try{ return await callOnce(base, path, body, token); }
+    catch(e){
+      if(!e.net || opts.noFailover) throw e;
+      const res = await pickServer();                       // bascule automatique
+      showState(res);
+      if(!res) throw new Error(e.message + " Aucun autre serveur ne répond non plus.");
+      if(res.url !== base) failoverNote = '↪️ ' + base + ' ne répond pas : bascule automatique sur le ' + label(res.url) + ' (' + res.url + ').';
+      return callOnce(res.url, path, body, token);
+    }
+  }
+
+  function showState(res){
+    const st = $('dlServerState'), msg = $('dlServerMsg');
+    if(!res){
+      st.textContent = '❌ aucun serveur ne répond';
+      msg.textContent = 'Aucune réponse de ' + candidates().join(' ni de ') + '. '
+        + (backupUrls().length
+          ? "Lancez le serveur principal (voir « 🚀 Démarrer le serveur automatiquement » ci-dessous) : l'application rebascule seule dès qu'un serveur répond."
+          : "Aucun serveur de secours n'est configuré : ajoutez-en un ci-dessous, ou lancez le serveur principal (« 🚀 Démarrer le serveur automatiquement »).");
+      if(!autoOpened){ autoOpened = true; $('dlServerBox').open = true; $('dlLaunchBox').open = true; }
+      return;
+    }
+    const h = res.health, onBackup = res.url !== primaryUrl();
+    const bits = ['yt-dlp ' + (h.yt_dlp || 'ABSENT'), h.ffmpeg ? 'ffmpeg ✅' : 'ffmpeg ❌', h.clamav ? 'antivirus ClamAV ✅' : 'antivirus ClamAV ⚠️ absent', h.js_runtime ? 'YouTube ✅' : 'YouTube ⚠️ (Deno/Node manquant)'];
+    st.textContent = (h.yt_dlp && h.ffmpeg ? '✅ connecté' : '⚠️ incomplet') + (onBackup ? ' · serveur de secours' : '');
+    msg.textContent = (onBackup ? 'Le serveur principal ne répond pas : bascule automatique sur ' + res.url + '. ' : '') + bits.join(' · ');
   }
 
   async function checkServer(){
-    const st = $('dlServerState'), msg = $('dlServerMsg');
-    st.textContent = 'vérification…';
-    try{
-      const r = await fetch(server() + '/api/health');
-      const h = await r.json();
-      const bits = ['yt-dlp ' + (h.yt_dlp || 'ABSENT'), h.ffmpeg ? 'ffmpeg ✅' : 'ffmpeg ❌', h.clamav ? 'antivirus ClamAV ✅' : 'antivirus ClamAV ⚠️ absent', h.js_runtime ? 'YouTube ✅' : 'YouTube ⚠️ (Deno/Node manquant)'];
-      st.textContent = h.yt_dlp && h.ffmpeg ? '✅ connecté' : '⚠️ incomplet';
-      msg.textContent = bits.join(' · ');
-      return h;
-    }catch(e){
-      st.textContent = '❌ injoignable';
-      msg.textContent = "Aucune réponse de " + server() + ". Démarrez le serveur (start.sh / start.bat / Termux) ou collez l'adresse https:// de votre hébergement.";
-      return null;
-    }
+    $('dlServerState').textContent = 'vérification…';
+    const t = setTimeout(() => {
+      if(backupUrls().length) $('dlServerMsg').textContent = "Le serveur principal ne répond pas : réveil du serveur de secours en cours (jusqu'à 1 minute pour un hébergement gratuit)…";
+    }, 8000);
+    const res = await pickServer();
+    clearTimeout(t);
+    showState(res);
+    return res && res.health;
+  }
+
+  // Surveillance silencieuse : bascule sur le secours si le serveur actif tombe, et revient au principal dès qu'il revit
+  async function quietRecheck(){
+    if(busy || job || picking || document.hidden || location.hash !== '#admin-telechargement') return;
+    const p = primaryUrl();
+    if(!active){ showState(await pickServer()); return; }
+    const h = await probe(p, 4000);
+    if(active === p){ if(!h && backupUrls().length) showState(await pickServer()); return; }
+    if(h && !busy && !job){ active = p; showState({url: p, health: h}); }
   }
 
   function setMode(m){
@@ -6913,11 +7026,13 @@ window.__notifInit = function(){
     if(busy) return;
     const raw = $('dlUrl').value.trim();
     if(!raw){ steps([{level:'warn', text:"Collez d'abord un lien."}], true); return; }
-    stopPoll(); job = null; clearOut(); setBusy(true);
+    stopPoll(); job = null; jobServer = null; resumedOnce = false; failoverNote = ''; clearOut(); setBusy(true);
     steps([{level:'info', text:'🔍 Analyse en cours… (10 à 60 secondes selon le site)'}], true);
     try{
       const a = await api('/api/analyze', { url: raw, cookies: $('dlCookies').value });
+      analysisServer = usedServer;
       const list = (a.steps || []).slice();
+      if(failoverNote) list.unshift({level:'warn', text: failoverNote});
       if(!a.ok){
         list.push({level:'err', text:'❌ ' + (a.message || 'Téléchargement impossible.') + (a.hint ? ' — ' + a.hint : '')});
         steps(list, true); setBusy(false); return;
@@ -6953,14 +7068,52 @@ window.__notifInit = function(){
     };
   }
 
+  // Refait l'analyse sur le serveur actif (quand on change de serveur entre l'analyse et la préparation)
+  async function reanalyze(){
+    const a = await api('/api/analyze', { url: analysis.url, cookies: $('dlCookies').value }, {noFailover: true});
+    if(!a.ok) throw new Error(a.message || "Analyse impossible sur ce serveur.");
+    analysis = a; analysisServer = usedServer;
+  }
+
   async function prepare(){
     if(!analysis) return;
     setBusy(true); $('dlDone').textContent = '';
     try{
-      const r = await api('/api/prepare', payload());
+      if(analysisServer && analysisServer !== server()) await reanalyze();
+      let r;
+      try{ r = await api('/api/prepare', payload(), {noFailover: true}); }
+      catch(e){
+        if(!e.net) throw e;
+        const res = await pickServer();                     // le serveur est tombé entre-temps : bascule automatique
+        showState(res);
+        if(!res) throw new Error(e.message + " Aucun autre serveur ne répond non plus.");
+        steps([{level:'warn', text:'↪️ Bascule automatique sur le ' + label(res.url) + ' (' + res.url + ').'}]);
+        await reanalyze();
+        r = await api('/api/prepare', payload(), {noFailover: true});
+      }
       if(!r.ok){ steps([{level:'err', text:'❌ ' + (r.message || 'Préparation impossible.')}]); setBusy(false); return; }
-      job = r.job_id; startPoll();
+      jobServer = usedServer; job = r.job_id; startPoll();
     }catch(e){ steps([{level:'err', text:'❌ ' + e.message}]); setBusy(false); }
+  }
+
+  // Le serveur qui préparait le fichier a disparu : on reprend automatiquement sur un autre (une seule fois)
+  async function resume(why, dead){
+    stopPoll();
+    if(resumedOnce || !analysis){ setBusy(false); steps([{level:'err', text:'❌ ' + why}]); return; }
+    resumedOnce = true;
+    $('dlProgress').textContent = '';
+    steps([{level:'warn', text:'⚠️ ' + why + ' Reprise automatique…'}], true);
+    try{
+      const res = await pickServer(dead ? jobServer : undefined);
+      showState(res);
+      if(!res){ setBusy(false); steps([{level:'err', text:"❌ Aucun serveur ne répond (principal ni secours). Relancez le serveur puis touchez Analyser."}]); return; }
+      await reanalyze();
+      const r = await api('/api/prepare', payload(), {noFailover: true});
+      if(!r.ok){ steps([{level:'err', text:'❌ ' + (r.message || 'Préparation impossible.')}]); setBusy(false); return; }
+      jobServer = usedServer; job = r.job_id;
+      steps([{level:'ok', text:'↪️ Préparation reprise sur le ' + label(res.url) + ' (' + res.url + ').'}]);
+      startPoll();
+    }catch(e){ setBusy(false); steps([{level:'err', text:'❌ ' + e.message}]); }
   }
 
   function stopPoll(){ if(poll){ clearTimeout(poll); poll = null; } }
@@ -6969,15 +7122,18 @@ window.__notifInit = function(){
     const tick = async () => {
       if(!job) return;
       try{
-        const s = await api('/api/job/' + job);
+        const s = await api('/api/job/' + job, undefined, {server: jobServer});
         fails = 0;
-        if(!s.ok){ steps([{level:'err', text:'❌ ' + (s.message || 'Suivi impossible.')}]); setBusy(false); return; }
+        if(!s.ok){
+          if(s.code === 'inconnu'){ resume("Le serveur a perdu ce téléchargement (il a redémarré).", false); return; }
+          steps([{level:'err', text:'❌ ' + (s.message || 'Suivi impossible.')}]); setBusy(false); return;
+        }
         renderProgress(s);
         if(s.state === 'ready'){ setBusy(false); renderDone(s); return; }
         if(s.state === 'error'){ setBusy(false); $('dlProgress').textContent = ''; steps([{level:'err', text:'❌ ' + (s.error || 'Échec.') + (s.hint ? ' — ' + s.hint : '')}]); if(s.scan) renderScan(s.scan, $('dlSteps')); return; }
         if(s.state === 'cancelled'){ setBusy(false); $('dlProgress').textContent = ''; steps([{level:'warn', text:'Téléchargement annulé.'}]); return; }
       }catch(e){
-        fails++; if(fails > 6){ setBusy(false); steps([{level:'err', text:'❌ ' + e.message}]); return; }
+        fails++; if(fails > 6){ resume("Le serveur ne répond plus (" + e.message + ")", true); return; }
       }
       poll = setTimeout(tick, 1000);
     };
@@ -6995,7 +7151,7 @@ window.__notifInit = function(){
     if(s.total) info.push(fmtSize(s.downloaded) + ' / ' + fmtSize(s.total));
     box.appendChild(bar); box.appendChild(el('div', 'dl-prog', info.filter(Boolean).join(' · ')));
     const cancel = el('button', 'dl-ghost', '✋ Annuler'); cancel.type = 'button'; cancel.style.marginTop = '8px';
-    cancel.addEventListener('click', async () => { try{ await api('/api/job/' + job + '/cancel', {}); }catch(e){} });
+    cancel.addEventListener('click', async () => { try{ await api('/api/job/' + job + '/cancel', {}, {server: jobServer}); }catch(e){} });
     box.appendChild(cancel);
   }
 
@@ -7015,7 +7171,7 @@ window.__notifInit = function(){
       renderScan(s.scan, card);
     }
     const a = el('a', 'btn-primary', '⬇️ Télécharger sur cet appareil');
-    a.href = server() + s.download_url; a.setAttribute('download', s.name);
+    a.href = (jobServer || server()) + s.download_url; a.setAttribute('download', s.name);
     card.appendChild(a);
     card.appendChild(el('div', 'dl-scan', 'Le fichier reste ' + Math.round((s.expires_at - Date.now()/1000)/60) + ' minutes sur le serveur, puis il est effacé.'));
     box.appendChild(card);
@@ -7025,7 +7181,7 @@ window.__notifInit = function(){
   // --- branchements
   $('dlAnalyze').addEventListener('click', analyze);
   $('dlUrl').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); analyze(); } });
-  $('dlClear').addEventListener('click', () => { stopPoll(); job = null; analysis = null; setBusy(false); $('dlUrl').value = ''; clearOut(); });
+  $('dlClear').addEventListener('click', () => { stopPoll(); job = null; jobServer = null; analysis = null; analysisServer = null; setBusy(false); $('dlUrl').value = ''; clearOut(); });
   $('dlPaste').addEventListener('click', async () => {
     try{
       const t = await navigator.clipboard.readText();
@@ -7036,9 +7192,63 @@ window.__notifInit = function(){
   Array.prototype.forEach.call($('dlMode').children, b => b.addEventListener('click', () => setMode(b.dataset.mode)));
   $('dlAFormat').addEventListener('change', updBitrate);
   $('dlServerSave').addEventListener('click', () => {
-    let v = $('dlServer').value.trim().replace(/\/+$/, '');
-    if(v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
-    cfg.server = v || ''; cfg.apiPass = $('dlApiPass').value; saveCfg(); checkServer();
+    cfg.server = normUrl($('dlServer').value);
+    cfg.backups = $('dlBackups').value.split(/[\s,;]+/).map(normUrl).filter(Boolean);
+    cfg.apiPass = $('dlApiPass').value; saveCfg();
+    $('dlServer').value = cfg.server; $('dlBackups').value = cfg.backups.join('\n');
+    active = null; checkServer();
+  });
+
+  // --- Aide : lancer le serveur en une fois (les fichiers viennent du même site que cette page)
+  function siteBase(){
+    const b = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'serveur-telechargement/';
+    return /^https?:\/\/[A-Za-z0-9._~:\/-]+$/.test(b) ? b : null;
+  }
+  async function basePublished(base){
+    try{ const r = await fetch(base + 'termux-bootstrap.sh', {method: 'HEAD', cache: 'no-store'}); return r.ok; }catch(e){ return false; }
+  }
+  function launchMsg(t, bad){ const m = $('dlLaunchMsg'); m.textContent = t; m.style.color = bad ? 'var(--bad-text)' : ''; }
+  async function launchBase(manual){
+    const base = siteBase();
+    if(!base){ launchMsg("Cette page n'est pas ouverte depuis votre site en ligne : " + manual, true); return null; }
+    if(!(await basePublished(base))){
+      launchMsg("Le dossier serveur-telechargement n'est pas (encore) publié avec votre application. Envoyez-le dans votre dépôt GitHub (avec les nouveaux fichiers), attendez 1 à 2 minutes, puis réessayez.", true);
+      return null;
+    }
+    return base;
+  }
+  $('dlCopyTermux').addEventListener('click', async () => {
+    const base = await launchBase("copiez le dossier serveur-telechargement dans la mémoire du téléphone, puis dans Termux tapez : bash termux-install.sh");
+    if(!base) return;
+    const cmd = 'curl -fsSL "' + base + 'termux-bootstrap.sh" -o ~/shaman-boot.sh && bash ~/shaman-boot.sh "' + base + '"';
+    const box = $('dlCmd'); box.value = cmd; box.style.display = '';
+    let copied = false;
+    try{ await navigator.clipboard.writeText(cmd); copied = true; }catch(e){}
+    launchMsg((copied ? 'Commande copiée. ' : 'Copiez la commande ci-dessus (appui long). ')
+      + "Ouvrez Termux, appui long → Coller → Entrée. À faire une seule fois : ensuite le serveur démarre et se relance tout seul. Pour qu'il démarre aussi avec le téléphone, installez l'app gratuite « Termux:Boot » (F-Droid) et ouvrez-la une fois.");
+  });
+  $('dlWinLauncher').addEventListener('click', async () => {
+    const base = await launchBase("copiez le dossier serveur-telechargement sur l'ordinateur et double-cliquez start.bat");
+    if(!base) return;
+    const L = [
+      '@echo off', 'setlocal EnableExtensions',
+      'set "BASE=' + base + '"',
+      'set "DIR=%USERPROFILE%\\shaman-telechargement"',
+      'if not exist "%DIR%" mkdir "%DIR%"',
+      'cd /d "%DIR%"',
+      'for %%F in (app.py requirements.txt requirements-optional.txt start.bat) do call :get %%F',
+      'call start.bat',
+      'exit /b',
+      ':get',
+      'echo Telechargement de %1 ...',
+      'powershell -NoProfile -Command "try { Invoke-WebRequest -UseBasicParsing -Uri \'%BASE%%1\' -OutFile \'%1\' } catch { exit 1 }"',
+      'if errorlevel 1 (echo Echec du telechargement de %1 & pause & exit)',
+      'exit /b 0'
+    ];
+    const blob = new Blob([L.join('\r\n') + '\r\n'], {type: 'application/octet-stream'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lancer-serveur-shaman.bat';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    launchMsg("Lanceur téléchargé. Double-cliquez dessus (Chrome peut demander de confirmer le fichier .bat) : il télécharge le serveur, installe ce qui manque et le démarre. À faire une seule fois.");
   });
   $('dlServerUpdate').addEventListener('click', async () => {
     const m = $('dlServerMsg'); m.textContent = 'Mise à jour du moteur en cours (jusqu\'à 1 minute)…';
@@ -7052,13 +7262,16 @@ window.__notifInit = function(){
     if(cfg[key]) $(id).value = cfg[key];
     $(id).addEventListener('change', () => { cfg[key] = $(id).value; saveCfg(); });
   });
-  $('dlServer').value = cfg.server || ''; $('dlApiPass').value = cfg.apiPass || '';
+  $('dlServer').value = cfg.server || ''; $('dlBackups').value = (Array.isArray(cfg.backups) ? cfg.backups : []).join('\n'); $('dlApiPass').value = cfg.apiPass || '';
   setMode(mode);
 
   // Vérifie le serveur quand on ouvre l'onglet
   let checked = false;
   function onRoute(){ if(location.hash === '#admin-telechargement' && !checked){ checked = true; checkServer(); } }
   window.addEventListener('hashchange', onRoute); onRoute();
+  setInterval(quietRecheck, 30000);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) quietRecheck(); });
+  window.addEventListener('online', quietRecheck);
 })();
 </script>
 </body>

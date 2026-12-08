@@ -11,35 +11,69 @@ Facebook, Instagram, X, Vimeo, sites de streaming, sites pour adultes, liens dir
 - Aucun outil ne marche sur 100 % des sites en permanence. Quand un site change, le premier réflexe est
   **🔄 Mettre à jour le moteur** (dans ⚙️ Serveur), puis relancer.
 
+## Comment ça marche (tout est automatique, après une première installation)
+- **Serveur principal** (votre téléphone avec Termux, ou votre ordinateur) + **serveur de secours** (hébergement gratuit).
+- L'application teste le principal ; **s'il ne répond pas, elle bascule toute seule sur le secours**, et revient au
+  principal dès qu'il revit. Si le serveur tombe **pendant** une préparation, elle la **reprend toute seule** sur
+  l'autre serveur (une fois).
+- Les adresses se règlent dans **Admin → ⬇️ Téléchargement → ⚙️ Serveur** (une adresse de secours par ligne).
+- Une page web **ne peut pas lancer un programme** sur votre appareil : le lancement se fait donc **une seule fois**
+  (bouton « 🚀 Démarrer le serveur automatiquement » dans la même page), puis le serveur se relance tout seul.
+
 ## Choisir où le faire tourner (du plus fiable au moins fiable)
 
 ### A. Sur votre téléphone Android (gratuit, le plus fiable : c'est votre adresse internet à la maison)
-1. Installez **Termux** (gratuit, depuis F-Droid).
-2. Copiez le dossier `serveur-telechargement` dans la mémoire du téléphone, puis dans Termux :
-   `termux-setup-storage` puis `cd ~/storage/downloads/serveur-telechargement` (adaptez le chemin).
-3. Tapez `bash termux-install.sh` (installe Python, ffmpeg, Node, puis démarre le serveur).
-4. Laissez Termux ouvert. Dans l'application : **Admin → ⬇️ Téléchargement audio / vidéo**. L'adresse par défaut
-   `http://127.0.0.1:8787` est la bonne. Si le navigateur demande l'autorisation d'accéder à l'appareil/au réseau
-   local, acceptez.
+**Méthode automatique (recommandée)** — le dossier `serveur-telechargement` doit être publié avec l'application (même dépôt GitHub) :
+1. Installez **Termux** (gratuit, depuis F-Droid). Pour que le serveur démarre aussi avec le téléphone, installez
+   **Termux:Boot** (F-Droid) et ouvrez-le une fois.
+2. Dans l'application : **Admin → ⬇️ Téléchargement → ⚙️ Serveur → 🚀 Démarrer le serveur automatiquement →
+   📋 Copier la commande Termux**. Ouvrez Termux, appui long → **Coller** → Entrée.
+3. Attendez « ✅ Serveur prêt » (la première fois, quelques minutes). C'est tout : le serveur tourne en arrière-plan,
+   se relance s'il s'arrête, redémarre à chaque ouverture de Termux (et avec le téléphone si Termux:Boot est installé).
+   Laissez la notification Termux affichée ; dans les réglages Android, mettez Termux en « sans restriction de batterie ».
+
+**Méthode manuelle** — copiez le dossier dans la mémoire du téléphone, puis dans Termux :
+`termux-setup-storage`, `cd ~/storage/downloads/serveur-telechargement` (adaptez), `bash termux-install.sh`.
+Cela fait exactement la même installation automatique (paquets, démarrage en arrière-plan, redémarrage automatique).
+
+Adresse à laisser dans l'application : `http://127.0.0.1:8787` (par défaut). Si le navigateur demande l'autorisation
+d'accéder à l'appareil / au réseau local, acceptez. Journal du serveur : `~/shaman-telechargement/serveur.log`
+(ou dans le dossier d'installation).
 
 ### B. Sur un ordinateur Windows / Mac / Linux (gratuit)
-1. Installez **Python 3**, puis ffmpeg (Windows : `winget install ffmpeg`) et Deno (`winget install DenoLand.Deno`).
-2. Double-cliquez **`start.bat`** (Windows) ou lancez **`./start.sh`** (Mac/Linux).
-3. Même adresse : `http://127.0.0.1:8787` (si vous utilisez l'application sur ce même ordinateur).
-4. Pour l'utiliser **depuis un autre appareil** (votre téléphone), il faut une adresse **https://** : installez
-   `cloudflared` (gratuit) et lancez `cloudflared tunnel --url http://localhost:8787` ; collez l'adresse
-   `https://….trycloudflare.com` obtenue dans ⚙️ Serveur → **Enregistrer et tester**.
+**Windows (automatique)** : dans l'application, **🚀 Démarrer le serveur automatiquement → ⬇️ Télécharger le lanceur
+Windows**, puis double-cliquez sur `lancer-serveur-shaman.bat`. Ou, si vous avez déjà le dossier : double-cliquez
+**`start.bat`**. Il :
+1. installe **Python, ffmpeg et Deno** avec `winget` s'ils manquent (Windows 10/11) — si Python vient d'être installé et
+   que le script le demande, fermez la fenêtre et double-cliquez de nouveau ;
+2. crée l'environnement, installe/met à jour `yt-dlp` ;
+3. **vous propose (une fois) de lancer le serveur à chaque ouverture de Windows** (fichier
+   `Shaman-serveur.cmd` dans le dossier Démarrage de Windows ; supprimez-le pour désactiver) ;
+4. démarre le serveur et **le relance seul s'il s'arrête**.
 
-### C. Hébergement gratuit sur internet (Docker)
+**Mac / Linux** : lancez `./start.sh` (installez Python 3, ffmpeg et Deno/Node avant). Pour qu'il se relance seul :
+`./run-forever.sh`.
+
+Adresse : `http://127.0.0.1:8787` (si vous utilisez l'application sur ce même ordinateur). Pour l'utiliser **depuis
+un autre appareil** (votre téléphone), il faut une adresse **https://** : installez `cloudflared` (gratuit) et lancez
+`cloudflared tunnel --url http://localhost:8787` ; collez l'adresse `https://….trycloudflare.com` obtenue dans
+⚙️ Serveur → **Enregistrer et tester**.
+
+### C. Hébergement gratuit sur internet = votre serveur de secours automatique (Docker)
 Les offres gratuites changent : vérifiez les conditions actuelles avant de choisir.
 - **Hugging Face Spaces** (type Docker) : créez un Space, envoyez tout le contenu de ce dossier, renommez
-  `HUGGINGFACE-README.md` en `README.md`. Le port est 7860.
+  `HUGGINGFACE-README.md` en `README.md`. Le port est 7860. Adresse : `https://VOTRE-COMPTE-NOM-DU-SPACE.hf.space`.
 - **Render** : « New → Blueprint », pointez le dépôt ; `render.yaml` est prêt (antivirus ClamAV désactivé car
-  trop gourmand pour 512 Mo ; les contrôles intégrés restent actifs).
-- Dans les deux cas, définissez `ALLOWED_ORIGINS` = l'adresse de votre application (ex. `https://votre-compte.github.io`).
-- Limites à connaître : mise en veille après inactivité (1er chargement lent), disque **temporaire**, et surtout
-  **les adresses de centres de données sont souvent refusées par YouTube et d'autres sites** (« confirmez que
-  vous n'êtes pas un robot »). Pour ces sites, préférez A ou B, ou renseignez `PROXY_URL`.
+  trop gourmand pour 512 Mo ; les contrôles intégrés restent actifs). Adresse : `https://….onrender.com`.
+- Ensuite, dans l'application : **⚙️ Serveur → Serveur(s) de secours** → collez cette adresse `https://…` →
+  **Enregistrer et tester**. À partir de là, la bascule est automatique.
+- N'ajoutez comme secours que des serveurs **à vous** : l'application leur envoie votre jeton administrateur.
+- `ALLOWED_ORIGINS` est facultatif (par défaut tout le monde peut *appeler* le serveur, mais seul l'administrateur est
+  accepté) ; pour restreindre : l'adresse de votre application (ex. `https://votre-compte.github.io`).
+- Limites à connaître : mise en veille après inactivité (le réveil prend jusqu'à ~1 minute : l'application attend
+  et le signale), disque **temporaire**, et surtout **les adresses de centres de données sont souvent refusées par
+  YouTube et d'autres sites** (« confirmez que vous n'êtes pas un robot »). Le secours est donc un **filet de
+  sécurité** ; pour ces sites, le serveur principal chez vous (A/B) reste préférable, ou renseignez `PROXY_URL`.
 
 ## Utilisation
 1. Admin → **⬇️ Téléchargement audio / vidéo** → ouvrez **⚙️ Serveur** : l'état doit afficher **✅ connecté**.
@@ -60,7 +94,7 @@ Les offres gratuites changent : vérifiez les conditions actuelles avant de choi
 ## Si ça ne marche pas
 | Message | Quoi faire |
 |---|---|
-| ❌ injoignable | Le serveur n'est pas démarré, ou l'adresse est fausse. Mixte http/https : utilisez `http://127.0.0.1:8787` ou une adresse `https://`. |
+| ❌ aucun serveur ne répond | Ni le principal ni le secours ne répondent : lancez le principal (🚀 dans ⚙️ Serveur) ou ajoutez/réveillez un secours. L'application rebascule seule dès qu'un serveur répond. Mixte http/https : utilisez `http://127.0.0.1:8787` ou une adresse `https://`. |
 | Accès refusé | Reconnectez-vous à l'espace admin (le serveur vérifie `admin@shamanchooz.wifi`). |
 | Pris pour un robot | Réessayez plus tard, utilisez le serveur chez vous (A/B), ou collez vos cookies (Options avancées). |
 | Connexion / âge demandé | Collez les cookies de **votre** compte (extension « Get cookies.txt »), format Netscape. |

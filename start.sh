@@ -15,9 +15,11 @@ command -v deno >/dev/null || command -v node >/dev/null || echo "⚠️  Ni Den
 
 [ -d .venv ] || python3 -m venv .venv
 . .venv/bin/activate
-pip install -q -U pip
-pip install -q -U -r requirements.txt
-pip install -q -U -r requirements-optional.txt 2>/dev/null || echo "(option « imitation de navigateur » non installée : ce n'est pas grave)"
+if [ "$SKIP_PIP" != "1" ]; then   # SKIP_PIP=1 : redémarrage rapide (utilisé par run-forever.sh)
+  pip install -q -U pip
+  pip install -q -U -r requirements.txt || echo "⚠️  Installation des modules impossible (pas d'internet ?) : on essaie avec ce qui est déjà installé."
+  pip install -q -U -r requirements-optional.txt 2>/dev/null || echo "(option « imitation de navigateur » non installée : ce n'est pas grave)"
+fi
 
 export PORT="${PORT:-8787}" HOST="${HOST:-0.0.0.0}"
 echo "──────────────────────────────────────────────"

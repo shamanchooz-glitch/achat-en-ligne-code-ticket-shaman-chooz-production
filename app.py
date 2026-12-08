@@ -68,7 +68,7 @@ DATA_DIR = Path(_env("DATA_DIR", str(Path(__file__).resolve().parent / "download
 ADMIN_EMAIL = _env("ADMIN_EMAIL", "admin@shamanchooz.wifi").lower()
 FIREBASE_API_KEY = _env("FIREBASE_API_KEY", "AIzaSyDvVEN68EduHLRZ_LVUfQCYjXTGs-A9ygQ")
 ADMIN_TOKEN = _env("ADMIN_TOKEN")                      # secours : mot de passe de l'API (facultatif)
-ALLOWED_ORIGINS = _env("ALLOWED_ORIGINS", "*")         # ex. https://moncompte.github.io
+ALLOWED_ORIGINS = _env("ALLOWED_ORIGINS", "*") or "*"   # ex. https://moncompte.github.io (vide = tout le monde, le jeton admin protège de toute façon)
 SECRET_KEY = _env("SECRET_KEY") or secrets.token_hex(32)
 MAX_FILESIZE_MB = _env_int("MAX_FILESIZE_MB", 4096)
 FILE_TTL_MIN = _env_int("FILE_TTL_MIN", 90)            # durée de garde du fichier prêt
