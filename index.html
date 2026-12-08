@@ -1730,7 +1730,7 @@ html[data-kind="frame"] .theme-ground::before{
             <p class="dl-note" style="margin-top:10px;">Tout est automatique : l'application essaie d'abord le <b>serveur principal</b>, bascule toute seule sur le <b>serveur de secours</b> s'il ne répond pas, et revient au principal dès qu'il est de nouveau disponible. Une préparation interrompue est reprise automatiquement sur l'autre serveur.</p>
             <p class="dl-note"><b>Serveur principal</b> — sur le même téléphone avec Termux ou le même ordinateur : <b>http://127.0.0.1:8787</b>.</p>
             <input id="dlServer" class="dl-field" type="url" inputmode="url" placeholder="http://127.0.0.1:8787" autocomplete="off" autocapitalize="off" spellcheck="false">
-            <p class="dl-note" style="margin-top:10px;"><b>Serveur(s) de secours</b> — une adresse <b>https://</b> par ligne (hébergement gratuit : voir <b>serveur-telechargement/LISEZ-MOI.md</b>, partie C). Mettez uniquement des serveurs <b>à vous</b> : votre jeton administrateur leur est envoyé.</p>
+            <p class="dl-note" style="margin-top:10px;"><b>Serveur(s) de secours</b> — une adresse <b>https://</b> par ligne (hébergement gratuit : voir <b>LISEZ-MOI.md</b>, partie C). Mettez uniquement des serveurs <b>à vous</b> : votre jeton administrateur leur est envoyé.</p>
             <textarea id="dlBackups" class="dl-field" rows="2" placeholder="https://mon-serveur-de-secours.onrender.com" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
             <input id="dlApiPass" class="dl-field" type="password" placeholder="Mot de passe de l'API (seulement si vous en avez défini un : ADMIN_TOKEN)" autocomplete="off">
             <div class="dl-actions">
@@ -7200,25 +7200,35 @@ window.__notifInit = function(){
   });
 
   // --- Aide : lancer le serveur en une fois (les fichiers viennent du même site que cette page)
-  function siteBase(){
-    const b = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'serveur-telechargement/';
-    return /^https?:\/\/[A-Za-z0-9._~:\/-]+$/.test(b) ? b : null;
+  // Les fichiers du serveur sont cherchés à la racine du site (à côté de index.html), puis, à défaut,
+  // dans un sous-dossier « serveur-telechargement/ » : les deux façons de les publier fonctionnent.
+  function siteBases(){
+    const root = location.origin + location.pathname.replace(/[^\/]*$/, '');
+    return [root, root + 'serveur-telechargement/'].filter(b => /^https?:\/\/[A-Za-z0-9._~:\/-]+$/.test(b));
   }
-  async function basePublished(base){
-    try{ const r = await fetch(base + 'termux-bootstrap.sh', {method: 'HEAD', cache: 'no-store'}); return r.ok; }catch(e){ return false; }
+  async function fileThere(url){
+    try{ const r = await fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + Date.now(), {method: 'HEAD', cache: 'no-store'}); return r.ok; }catch(e){ return false; }
   }
   function launchMsg(t, bad){ const m = $('dlLaunchMsg'); m.textContent = t; m.style.color = bad ? 'var(--bad-text)' : ''; }
-  async function launchBase(manual){
-    const base = siteBase();
-    if(!base){ launchMsg("Cette page n'est pas ouverte depuis votre site en ligne : " + manual, true); return null; }
-    if(!(await basePublished(base))){
-      launchMsg("Le dossier serveur-telechargement n'est pas (encore) publié avec votre application. Envoyez-le dans votre dépôt GitHub (avec les nouveaux fichiers), attendez 1 à 2 minutes, puis réessayez.", true);
-      return null;
+  async function launchBase(manual, files){
+    const bases = siteBases();
+    if(!bases.length){ launchMsg("Cette page n'est pas ouverte depuis votre site en ligne : " + manual, true); return null; }
+    launchMsg('Vérification des fichiers du serveur…');
+    let best = null;
+    for(const b of bases){
+      const res = await Promise.all(files.map(f => fileThere(b + f)));
+      const missing = files.filter((f, i) => !res[i]);
+      if(!missing.length){ launchMsg(''); return b; }
+      if(!best || missing.length < best.missing.length) best = {base: b, missing: missing};
     }
-    return base;
+    launchMsg("Il manque dans votre dépôt GitHub (à la racine, à côté de index.html) : " + best.missing.join(', ')
+      + ". Envoyez-les, attendez 1 à 2 minutes, puis réessayez.", true);
+    return null;
   }
+  const TERMUX_FILES = ['termux-bootstrap.sh', 'app.py', 'requirements.txt', 'requirements-optional.txt', 'start.sh', 'run-forever.sh', 'termux-install.sh'];
+  const WIN_FILES = ['app.py', 'requirements.txt', 'requirements-optional.txt', 'start.bat'];
   $('dlCopyTermux').addEventListener('click', async () => {
-    const base = await launchBase("copiez le dossier serveur-telechargement dans la mémoire du téléphone, puis dans Termux tapez : bash termux-install.sh");
+    const base = await launchBase("copiez les fichiers du serveur dans la mémoire du téléphone, puis dans Termux tapez : bash termux-install.sh", TERMUX_FILES);
     if(!base) return;
     const cmd = 'curl -fsSL "' + base + 'termux-bootstrap.sh" -o ~/shaman-boot.sh && bash ~/shaman-boot.sh "' + base + '"';
     const box = $('dlCmd'); box.value = cmd; box.style.display = '';
@@ -7228,7 +7238,7 @@ window.__notifInit = function(){
       + "Ouvrez Termux, appui long → Coller → Entrée. À faire une seule fois : ensuite le serveur démarre et se relance tout seul. Pour qu'il démarre aussi avec le téléphone, installez l'app gratuite « Termux:Boot » (F-Droid) et ouvrez-la une fois.");
   });
   $('dlWinLauncher').addEventListener('click', async () => {
-    const base = await launchBase("copiez le dossier serveur-telechargement sur l'ordinateur et double-cliquez start.bat");
+    const base = await launchBase("copiez les fichiers du serveur sur l'ordinateur et double-cliquez start.bat", WIN_FILES);
     if(!base) return;
     const L = [
       '@echo off', 'setlocal EnableExtensions',
