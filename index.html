@@ -328,6 +328,31 @@
   .lv-log:last-child{border-bottom:none;}
   .lv-log small{color:var(--muted2);display:block;font-size:10.5px;}
   .lv-log{font-family:inherit;font-size:13px;line-height:1.45;}
+  /* ===== Test de débit ===== */
+  .sp-gauge{position:relative;max-width:300px;margin:4px auto 0}
+  .sp-gauge svg{width:100%;display:block}
+  .sp-trk,.sp-val{fill:none;stroke-width:16;stroke-linecap:round}
+  .sp-trk{stroke:var(--gray-bg)}
+  .sp-val{stroke:var(--accent2);transition:stroke-dasharray .25s linear}
+  .sp-val.ok{stroke:var(--ok-text)}.sp-val.warn{stroke:var(--warn-text)}.sp-val.bad{stroke:var(--danger)}
+  .sp-center{position:absolute;left:0;right:0;bottom:2px;text-align:center}
+  .sp-big{font-family:'IBM Plex Mono',monospace;font-size:40px;font-weight:600;color:var(--accent);line-height:1}
+  .sp-unit{font-size:11.5px;color:var(--muted);margin-top:3px}
+  .sp-ph{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:12px 0}
+  .sp-ph span{font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--gray-bg);color:var(--gray-text)}
+  .sp-ph span.on{background:var(--accent);color:var(--surface)}.sp-ph span.done{background:var(--ok-bg);color:var(--ok-text)}
+  .sp-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center}
+  .sp-row select,.sp-in{padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--input-bg);color:var(--input-ink);font-size:14px}
+  .sp-in{width:90px;text-align:right}
+  #spStart{padding:13px 22px;font-size:15px}
+  .sp-cv{width:100%;height:70px;display:block;margin-top:10px}
+  .sp-note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 0}
+  .sp-v{border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.55;border:1px solid var(--gray-line);background:var(--gray-bg);color:var(--gray-text);margin-top:12px}
+  .sp-v.ok{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok-text)}
+  .sp-v.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-text)}
+  .sp-v.bad{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad-text)}
+  .sp-set{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center;font-size:13px}
+  .sp-big2{font-family:'IBM Plex Mono',monospace;font-size:30px;font-weight:600;color:var(--accent);text-align:center}
   .lv-log .fr{display:block;font-weight:600;}
   .lv-log .fr.ok{color:var(--ok-text);}
   .lv-log .fr.bad{color:var(--bad-text);}
@@ -1565,6 +1590,7 @@ html[data-kind="frame"] .theme-ground::before{
           <a href="#admin-recherche" class="menu-pill">🔎 Rechercher un ticket</a>
           <a href="#admin-notifications" class="menu-pill"><span>🔔 Notifications de ventes <b class="ag-badge" id="ntBadge" hidden></b></span></a>
           <a href="#admin-reseau" class="menu-pill">📡 Connexions Wi-Fi en direct</a>
+          <a href="#admin-debit" class="menu-pill">⚡ Test de débit (fibre Orange)</a>
           <a href="#admin-voix" class="menu-pill"><span>🔊 Voix off des connexions : <b id="vxMenuTxt">DÉSACTIVÉE</b></span></a>
           <a href="#admin-lien" class="menu-pill">Lien de la boutique à partager</a>
           <a href="#admin-qrgen" class="menu-pill">🔲 Générateur de QR code universel</a>
@@ -2121,6 +2147,68 @@ html[data-kind="frame"] .theme-ground::before{
           </div>
           <div style="text-align:right;margin-top:6px;"><button type="button" id="tkSearchClear" style="border:none;background:none;color:var(--muted);font-size:12px;cursor:pointer;">Effacer</button></div>
           <div id="tkSearchResult"></div>
+        </div>
+      </div>
+
+      <div id="page-debit" class="admin-page" style="display:none;">
+        <a href="#admin" class="page-back">← Retour</a>
+        <div class="card">
+          <h2>⚡ Test de débit — fibre Orange</h2>
+          <div id="spWarn" class="lv-status bad" hidden></div>
+          <div id="spAlert" class="lv-status bad" hidden></div>
+          <div class="sp-gauge">
+            <svg viewBox="0 0 220 125" aria-hidden="true"><path class="sp-trk" d="M20 110 A90 90 0 0 1 200 110"/><path id="spVal" class="sp-val" d="M20 110 A90 90 0 0 1 200 110" stroke-dasharray="0 283"/></svg>
+            <div class="sp-center"><div class="sp-big" id="spBig">0</div><div class="sp-unit" id="spUnit">Mb/s · prêt</div></div>
+          </div>
+          <div class="sp-ph" id="spPh"><span data-p="lat">Latence</span><span data-p="down">↓ Descendant</span><span data-p="up">↑ Montant</span><span data-p="srv">Services</span></div>
+          <div class="sp-row">
+            <button class="btn-primary" id="spStart" type="button">▶ Lancer le test</button>
+            <select id="spMode" aria-label="Durée du test"><option value="6">Rapide (6 s)</option><option value="10">Standard (10 s)</option><option value="15">Précis (15 s)</option></select>
+          </div>
+          <p class="sp-note" id="spNote" style="text-align:center;">Teste depuis un téléphone connecté au Wi-Fi SHAMAN. Un test complet consomme environ 300 à 600 Mo de la fibre.</p>
+          <canvas id="spSpark" class="sp-cv"></canvas>
+        </div>
+
+        <div class="card">
+          <h2>📊 Résultat du dernier test</h2>
+          <div class="stats" id="spRes"></div>
+          <div id="spVerdict"></div>
+        </div>
+
+        <div class="card"><h2>🌐 Informations réseau</h2><div id="spInfo"></div></div>
+
+        <div class="card">
+          <h2>🛰️ Latence vers les services</h2>
+          <div id="spSrv"><p class="sp-note" style="margin:0;">Mesurée à la fin d'un test complet : permet de voir si WhatsApp, YouTube, Google… répondent bien depuis ton réseau.</p></div>
+        </div>
+
+        <div class="card">
+          <h2>📶 Surveillance en direct</h2>
+          <div class="sp-big2" id="spMonBig">— ms</div>
+          <div class="sp-note" id="spMonStat" style="text-align:center;margin-top:4px;">Un petit ping chaque seconde (quasi aucune donnée) pour voir la stabilité en temps réel.</div>
+          <canvas id="spMonCv" class="sp-cv"></canvas>
+          <div class="sp-row" style="margin-top:10px;"><button type="button" id="spMonBtn">▶ Démarrer la surveillance</button></div>
+        </div>
+
+        <div class="card">
+          <h2>⚙️ Réglages</h2>
+          <div class="sp-set">
+            <span>Débit descendant de mon abonnement (Mb/s)</span><input class="sp-in" id="spSub" type="number" min="1" inputmode="decimal">
+            <span>Débit montant de mon abonnement (Mb/s)</span><input class="sp-in" id="spSubUp" type="number" min="1" inputmode="decimal">
+            <span>Alerte si le débit passe sous (% de l'abonnement)</span><input class="sp-in" id="spAlertPct" type="number" min="5" max="100" inputmode="numeric">
+            <span>Test automatique toutes les</span>
+            <select id="spAuto" class="sp-in" style="width:auto"><option value="0">Désactivé</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select>
+          </div>
+          <p class="sp-note" id="spAutoNote">Le test automatique ne tourne que si cette page reste ouverte, écran allumé (téléphone branché de préférence). Il est en mode rapide et te prévient si le débit passe sous le seuil.</p>
+        </div>
+
+        <div class="card">
+          <h2>🕘 Historique des tests</h2>
+          <canvas id="spHistCv" class="sp-cv"></canvas>
+          <p class="sp-note" id="spHistStat"></p>
+          <div id="spHist"></div>
+          <div class="sp-row" style="margin-top:12px;"><button type="button" id="spCsv">📥 Exporter en CSV</button><button type="button" id="spClear">🗑️ Vider</button></div>
+          <p class="sp-note">L'historique est gardé sur cet appareil uniquement.</p>
         </div>
       </div>
 
@@ -3300,6 +3388,7 @@ html[data-kind="frame"] .theme-ground::before{
 
   const ADMIN_PAGES = {
     '#admin-reseau': 'page-reseau',
+    '#admin-debit': 'page-debit',
     '#admin-voix': 'page-voix',
     '#admin-dashboard': 'page-dashboard',
     '#admin-recherche': 'page-recherche',
@@ -7485,6 +7574,231 @@ window.__notifInit = function(){
   setInterval(quietRecheck, 30000);
   document.addEventListener('visibilitychange', () => { if(!document.hidden) quietRecheck(); });
   window.addEventListener('online', quietRecheck);
+})();
+</script>
+<script>
+/* ===== Test de débit (onglet admin) — mesure via les serveurs Cloudflare ===== */
+(function(){
+  const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const CF='https://speed.cloudflare.com/', DL=CF+'__down?bytes=', UP=CF+'__up', LS='shaman_debit_v1';
+  const S={sub:200,subUp:200,alert:60,auto:0,mode:10,hist:[]};
+  try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||'{}'));}catch(e){}
+  const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}};
+  const fm=(v,d=1)=>(v==null||isNaN(v))?'—':(+v).toFixed(v>=100?0:d).replace('.',',');
+  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim()||'#1653B8';
+  const med=a=>{const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length?(s.length%2?s[m]:(s[m-1]+s[m])/2):null;};
+  const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+  let busy=false,cancel=false,spark=[],loaded=[],meta=null,metaAt=0,mon=false,mArr=[],mN=0,mBad=0,nextAuto=0,wl=null;
+
+  /* ---------- affichage ---------- */
+  function gauge(v,label,cls){
+    const f=clamp(v/Math.max(S.sub*1.25,20),0,1), el=$('spVal');
+    el.setAttribute('stroke-dasharray',(f*283)+' 283'); el.setAttribute('class','sp-val '+(cls||''));
+    $('spBig').textContent=fm(v); $('spUnit').textContent='Mb/s'+(label?' · '+label:'')+' · ≈ '+fm(v/8)+' Mo/s';
+  }
+  function phase(p){const o=['lat','down','up','srv','end'],c=o.indexOf(p);document.querySelectorAll('#spPh span').forEach(s=>{const i=o.indexOf(s.dataset.p);s.className=c<0?'':(i<c?'done':(i===c?'on':''));});}
+  function draw(cv,arr,max,color){
+    const d=window.devicePixelRatio||1,w=cv.width=cv.clientWidth*d,h=cv.height=cv.clientHeight*d,x=cv.getContext('2d');
+    x.clearRect(0,0,w,h); if(arr.length<2||!w)return; max=max||Math.max(...arr,1)*1.15;
+    x.beginPath(); arr.forEach((v,i)=>{const px=i/(arr.length-1)*w,py=h-clamp(v/max,0,1)*(h-6)-3; i?x.lineTo(px,py):x.moveTo(px,py);});
+    x.strokeStyle=color; x.lineWidth=2*d; x.stroke(); x.lineTo(w,h); x.lineTo(0,h); x.closePath(); x.globalAlpha=.15; x.fillStyle=color; x.fill(); x.globalAlpha=1;
+  }
+  const setT=(id,v)=>{const e=$(id); if(e)e.textContent=v;};
+  function note(t,bad){const n=$('spNote');n.textContent=t;n.style.color=bad?'var(--bad-text)':'';}
+
+  /* ---------- mesures ---------- */
+  async function ping1(url,o){
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),3000),t0=performance.now();
+    try{await fetch(url+(url.includes('?')?'&':'?')+'r='+Math.random(),Object.assign({cache:'no-store',signal:c.signal},o||{}));return performance.now()-t0;}
+    catch(e){return null;}finally{clearTimeout(t);}
+  }
+  async function latency(n){
+    await ping1(DL+'0'); const r=[]; let bad=0;
+    for(let i=0;i<n&&!cancel;i++){const v=await ping1(DL+'0'); v==null?bad++:r.push(v); await sleep(80);}
+    if(!r.length)return null; let j=0; for(let i=1;i<r.length;i++)j+=Math.abs(r[i]-r[i-1]);
+    return {min:Math.min(...r),med:med(r),max:Math.max(...r),jit:r.length>1?j/(r.length-1):0,loss:bad/Math.max(1,r.length+bad)*100};
+  }
+  function pinger(){let on=true;(async()=>{while(on){const v=await ping1(DL+'0');if(v!=null)loaded.push(v);await sleep(250);}})();return()=>{on=false;};}
+
+  // Échantillonne le compteur d'octets toutes les 100 ms : jauge en direct + moyenne stabilisée (après la montée en charge)
+  function measure(secs,getBytes,stopAll,label){
+    return new Promise(res=>{
+      const t0=performance.now(),ramp=Math.min(1500,secs*200),pts=[]; let atRamp=null,peak=0; spark=[];
+      const iv=setInterval(()=>{
+        const t=performance.now()-t0,b=getBytes(); pts.push([t,b]);
+        let k=pts.length-1; while(k>0&&t-pts[k][0]<600)k--;
+        const inst=t>pts[k][0]?(b-pts[k][1])*8/1000/(t-pts[k][0]):0;
+        if(atRamp==null&&t>=ramp)atRamp=[t,b]; if(t>1000)peak=Math.max(peak,inst);
+        spark.push(inst); gauge(inst,label+' '+Math.round(t/secs/10)+' %'); draw($('spSpark'),spark,Math.max(S.sub*1.1,peak),css('--accent2'));
+        if(t>=secs*1000||cancel){
+          clearInterval(iv); stopAll(); const a=atRamp||[0,0],dt=t-a[0];
+          res({mbps:dt>300?(b-a[1])*8/1000/dt:0,peak,bytes:b});
+        }
+      },100);
+    });
+  }
+  function down(secs){
+    let bytes=0,stop=false; const ctl=[];
+    async function stream(){
+      let size=10e6;
+      while(!stop){
+        const c=new AbortController(); ctl.push(c);
+        try{
+          const r=await fetch(DL+size+'&r='+Math.random(),{cache:'no-store',signal:c.signal});
+          if(!r.body){bytes+=(await r.arrayBuffer()).byteLength;}
+          else{const rd=r.body.getReader();for(;;){const x=await rd.read();if(x.done||stop)break;bytes+=x.value.length;}}
+        }catch(e){if(stop)return;await sleep(300);}
+        size=25e6;
+      }
+    }
+    for(let i=0;i<6;i++)stream();
+    return measure(secs,()=>bytes,()=>{stop=true;ctl.forEach(c=>c.abort());},'↓');
+  }
+  function mkBlob(){
+    if(mkBlob.b)return mkBlob.b; const a=new Uint8Array(4<<20);
+    for(let i=0;i<a.length;i+=65536)crypto.getRandomValues(a.subarray(i,i+65536));
+    return mkBlob.b=new Blob([a]);
+  }
+  function up(secs){
+    const blob=mkBlob(); let bytes=0,stop=false,viaFetch=false; const xs=[];
+    function one(){
+      if(stop)return;
+      if(viaFetch){fetch(UP,{method:'POST',body:blob,cache:'no-store'}).then(()=>{bytes+=blob.size;one();}).catch(()=>{if(!stop)setTimeout(one,300);});return;}
+      const x=new XMLHttpRequest(); xs.push(x); let prev=0,got=false; x.open('POST',UP+'?r='+Math.random());
+      x.upload.onprogress=e=>{got=true;bytes+=e.loaded-prev;prev=e.loaded;};
+      x.onload=()=>{bytes+=blob.size-prev;one();};
+      x.onerror=()=>{if(stop)return;if(!got)viaFetch=true;setTimeout(one,200);};
+      x.send(blob);
+    }
+    for(let i=0;i<4;i++)one();
+    return measure(secs,()=>bytes,()=>{stop=true;xs.forEach(x=>{try{x.abort();}catch(e){}});},'↑');
+  }
+
+  /* ---------- infos réseau & services ---------- */
+  async function loadMeta(force){
+    if(!force&&meta&&Date.now()-metaAt<60000)return meta; let m=null;
+    try{const j=await (await fetch(CF+'meta',{cache:'no-store'})).json();
+      m={ip:j.clientIp,isp:(j.asOrganization||'')+(j.asn?' (AS'+j.asn+')':''),srv:typeof j.colo==='object'&&j.colo?(j.colo.city||j.colo.iata):j.colo,proto:j.httpProtocol,city:[j.city,j.country].filter(Boolean).join(', ')};}
+    catch(e){try{const t=await (await fetch(CF+'cdn-cgi/trace',{cache:'no-store'})).text(),o={};t.split('\n').forEach(l=>{const p=l.split('=');if(p[1])o[p[0]]=p[1];});m={ip:o.ip,isp:'',srv:o.colo,proto:o.http,city:o.loc};}catch(e2){}}
+    if(m){meta=m;metaAt=Date.now();} renderInfo(); return meta;
+  }
+  function conn(){
+    const c=navigator.connection||{},n={wifi:'Wi-Fi',cellular:'Données mobiles',ethernet:'Câble Ethernet',none:'Aucune'}[c.type]||'';
+    return {type:c.type||'',txt:(n||'inconnue')+(c.effectiveType?' · '+c.effectiveType:'')};
+  }
+  function renderInfo(){
+    const c=conn(),m=meta||{},w=$('spWarn');
+    const rows=[['Adresse IP publique',m.ip],['Opérateur',m.isp],['Serveur de test',[m.srv,m.city].filter(Boolean).join(' · ')],['Protocole',m.proto],['Connexion de cet appareil',c.txt]];
+    $('spInfo').innerHTML=rows.map(r=>'<div class="lv-kv"><span>'+r[0]+'</span><b>'+(r[1]||'—')+'</b></div>').join('');
+    if(c.type==='cellular'){w.hidden=false;w.textContent='⚠️ Tu es en données mobiles : ce test ne mesure pas ta fibre et consomme ton forfait. Connecte-toi au Wi-Fi SHAMAN.';}else w.hidden=true;
+  }
+  const SERVICES=[['Cloudflare',DL+'0',0],['Google','https://www.google.com/generate_204',1],['YouTube','https://www.youtube.com/generate_204',1],['WhatsApp','https://www.whatsapp.com/favicon.ico',1],['Facebook','https://www.facebook.com/favicon.ico',1],['TikTok','https://www.tiktok.com/favicon.ico',1],['Wave','https://www.wave.com/favicon.ico',1],['Orange CI','https://www.orange.ci/favicon.ico',1]];
+  async function services(){
+    const out=await Promise.all(SERVICES.map(async s=>{let b=null;for(let i=0;i<3;i++){const v=await ping1(s[1],s[2]?{mode:'no-cors'}:{});if(v!=null&&(b==null||v<b))b=v;}return [s[0],b];}));
+    $('spSrv').innerHTML=out.map(o=>{const v=o[1],c=v==null?'bad':v<80?'ok':v<200?'warn':'bad';return '<div class="lv-kv"><span>'+o[0]+'</span><b><span class="lv-pill '+c+'">'+(v==null?'inaccessible':Math.round(v)+' ms')+'</span></b></div>';}).join('');
+  }
+
+  /* ---------- verdict ---------- */
+  function judge(r){
+    const pd=r.d/S.sub*100,pu=r.u/S.subUp*100,cls=pd>=85?'ok':pd>=60?'warn':'bad'; r.pct=pd;
+    const sc=Math.round(50*clamp(pd/90,0,1)+15*clamp(pu/90,0,1)+15*clamp(1-(r.p-20)/130,0,1)+10*clamp(1-r.j/40,0,1)+10*clamp(1-r.l/5,0,1));
+    const grade=sc>=90?'A':sc>=75?'B':sc>=55?'C':'D';
+    let h=cls==='ok'?'✅ <b>Correct</b> — ton réseau délivre '+fm(pd,0)+' % de ton abonnement de '+S.sub+' Mb/s.'
+      :cls==='warn'?'🟠 <b>Moyen</b> — '+fm(pd,0)+' % de ton abonnement ('+S.sub+' Mb/s). Refais un test à une autre heure ; si ça reste bas, redémarre le routeur et vérifie le câble.'
+      :'🔴 <b>Faible</b> — seulement '+fm(pd,0)+' % de ton abonnement ('+S.sub+' Mb/s). Vérifie le routeur, le câble et les appareils gourmands, puis contacte Orange avec ce résultat (date, IP, serveur).';
+    h+='<br>Montant : '+fm(pu,0)+' % de '+S.subUp+' Mb/s · Latence '+(r.p<=40?'très réactive':r.p<=80?'correcte':'élevée')+' · Gigue '+fm(r.j,0)+' ms · Perte '+fm(r.l,0)+' %.';
+    if(r.lp!=null&&r.lp-r.p>100)h+='<br>⚠️ En charge la latence monte de +'+Math.round(r.lp-r.p)+' ms (bufferbloat) : active une file d\'attente fq_codel/CAKE sur le MikroTik.';
+    h+='<br><b>Note du réseau : '+sc+'/100 ('+grade+')</b> · Capacité estimée : ≈ '+Math.floor(r.d/5)+' clients en vidéo HD ou ≈ '+Math.floor(r.d/1.5)+' clients en navigation / WhatsApp en même temps.';
+    h+='<br><i style="font-size:11.5px;">En Wi-Fi, le téléphone ou le Wi-Fi peuvent limiter le résultat : pour mesurer la fibre pure, teste un PC branché en câble. Si le forfait du ticket a une limite de débit, le résultat sera plafonné à cette limite.</i>';
+    $('spVerdict').innerHTML='<div class="sp-v '+cls+'">'+h+'</div>'; return cls;
+  }
+  function tiles(r){
+    const T=[['↓ Descendant (Mb/s)',fm(r.d)],['↑ Montant (Mb/s)',fm(r.u)],['Ping (ms)',fm(r.p,0)],['Gigue (ms)',fm(r.j,0)],['Perte (%)',fm(r.l,0)],['Ping en charge (ms)',fm(r.lp,0)],['% de l\'abonnement',r.pct==null?'—':fm(r.pct,0)+' %'],['Données utilisées (Mo)',r.mo==null?'—':Math.round(r.mo)]];
+    $('spRes').innerHTML=T.map(t=>'<div class="stat"><div class="n">'+t[1]+'</div><div class="l">'+t[0]+'</div></div>').join('');
+  }
+
+  /* ---------- test complet ---------- */
+  async function run(auto){
+    if(busy)return; busy=true; cancel=false; loaded=[]; $('spStart').textContent='■ Arrêter'; $('spAlert').hidden=true;
+    const secs=auto?6:+$('spMode').value,r={t:Date.now(),auto:auto?1:0}; let ok=false;
+    try{
+      loadMeta(true); phase('lat'); gauge(0,'latence…'); note('Mesure de la latence…');
+      const L=await latency(secs>=15?20:secs>=10?12:8); if(cancel)throw 0;
+      if(!L)throw 'Aucune réponse du serveur de test : vérifie que ce téléphone a bien internet (ticket actif ou accès libre).';
+      Object.assign(r,{p:L.med,j:L.jit,l:L.loss});
+      phase('down'); note('Test du débit descendant…'); const D=await down(secs); if(cancel)throw 0;
+      if(D.bytes<1)throw 'Le téléchargement n\'a rien reçu : serveur de test bloqué ou internet coupé.';
+      r.d=D.mbps; gauge(r.d,'↓ terminé',r.d/S.sub>=.85?'ok':r.d/S.sub>=.6?'warn':'bad');
+      phase('up'); note('Test du débit montant…'); const U=await up(secs); if(cancel)throw 0;
+      r.u=U.mbps; r.lp=med(loaded); r.mo=(D.bytes+U.bytes)/1e6;
+      const cls=judge(r); tiles(r); gauge(r.d,'résultat ↓',cls); r.ip=meta&&meta.ip||''; r.isp=meta&&meta.isp||''; r.srv=meta&&meta.srv||''; r.cn=conn().txt;
+      if(!auto){phase('srv');note('Mesure de la latence vers les services…');await services();}
+      phase('end'); note('Test terminé le '+new Date().toLocaleString('fr-FR')+'.'); ok=true;
+      S.hist.push(r); S.hist=S.hist.slice(-200); save(); renderHist();
+      if(auto&&r.pct<S.alert)notify('Débit faible : '+fm(r.d,0)+' Mb/s ('+fm(r.pct,0)+' % de l\'abonnement) à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.');
+    }catch(e){
+      if(typeof e==='string'){note('⚠️ '+e,true);gauge(0,'échec','bad');}else{note('Test arrêté.');gauge(0,'arrêté');}
+      phase(null);
+    }
+    busy=false; $('spStart').textContent='▶ Relancer le test'; return ok;
+  }
+  function notify(msg){
+    const a=$('spAlert'); a.textContent='⚠️ '+msg; a.hidden=false;
+    try{navigator.vibrate&&navigator.vibrate([300,150,300]);}catch(e){}
+    try{if(window.Notification&&Notification.permission==='granted')new Notification('Débit faible',{body:msg});}catch(e){}
+  }
+
+  /* ---------- historique ---------- */
+  function renderHist(){
+    const h=S.hist,d=h.map(x=>x.d);
+    $('spHist').innerHTML=h.length?h.slice(-15).reverse().map(x=>'<div class="lv-kv"><span>'+new Date(x.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+(x.auto?' 🤖':'')+'</span><b>↓ '+fm(x.d)+' · ↑ '+fm(x.u)+' · '+fm(x.p,0)+' ms <span class="lv-pill '+(x.pct>=85?'ok':x.pct>=60?'warn':'bad')+'">'+fm(x.pct,0)+' %</span></b></div>').join(''):'<p class="sp-note" style="margin:0;">Aucun test enregistré pour le moment.</p>';
+    $('spHistStat').textContent=h.length?h.length+' test(s) · moyenne ↓ '+fm(d.reduce((a,b)=>a+b,0)/d.length)+' Mb/s · meilleur '+fm(Math.max(...d))+' · pire '+fm(Math.min(...d)):'';
+    draw($('spHistCv'),d,Math.max(S.sub*1.1,...d,1),css('--accent2'));
+  }
+  $('spCsv').onclick=()=>{
+    const rows=['Date;Descendant Mb/s;Montant Mb/s;Ping ms;Gigue ms;Perte %;Ping en charge ms;% abonnement;IP;Operateur;Serveur;Connexion;Auto'];
+    S.hist.forEach(x=>rows.push([new Date(x.t).toLocaleString('fr-FR'),fm(x.d,2),fm(x.u,2),fm(x.p,1),fm(x.j,1),fm(x.l,1),fm(x.lp,1),fm(x.pct,1),x.ip||'',x.isp||'',x.srv||'',x.cn||'',x.auto?'oui':'non'].join(';')));
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\n')],{type:'text/csv'})); a.download='tests-debit-shaman.csv'; a.click();
+  };
+  $('spClear').onclick=()=>{if(confirm('Vider tout l\'historique des tests de débit ?')){S.hist=[];save();renderHist();}};
+
+  /* ---------- surveillance en direct ---------- */
+  async function monLoop(){
+    while(mon){
+      if(busy){await sleep(500);continue;}
+      const v=await ping1(DL+'0'); mN++;
+      if(v==null)mBad++;else{mArr.push(v);if(mArr.length>60)mArr.shift();}
+      const a=mArr; $('spMonBig').textContent=v==null?'perdu':Math.round(v)+' ms';
+      if(a.length)setT('spMonStat','min '+Math.round(Math.min(...a))+' · moy '+Math.round(a.reduce((x,y)=>x+y,0)/a.length)+' · max '+Math.round(Math.max(...a))+' ms · perte '+fm(mBad/mN*100,0)+' % ('+mN+' mesures)');
+      draw($('spMonCv'),a,Math.max(100,...a),css('--accent2')); await sleep(1000);
+    }
+  }
+  $('spMonBtn').onclick=()=>{mon=!mon;$('spMonBtn').textContent=mon?'■ Arrêter la surveillance':'▶ Démarrer la surveillance';if(mon){mArr=[];mN=0;mBad=0;monLoop();}wake(mon||S.auto>0);};
+
+  /* ---------- réglages, écran allumé, routage ---------- */
+  async function wake(on){try{if(on&&navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null;});}else if(!on&&wl){wl.release();wl=null;}}catch(e){}}
+  function bind(id,key,min){$(id).onchange=()=>{const v=parseFloat($(id).value);if(v>=min){S[key]=v;save();}else $(id).value=S[key];};}
+  bind('spSub','sub',1);bind('spSubUp','subUp',1);bind('spAlertPct','alert',5);
+  $('spMode').onchange=()=>{S.mode=+$('spMode').value;save();};
+  $('spAuto').onchange=()=>{
+    S.auto=+$('spAuto').value; save(); nextAuto=Date.now()+S.auto*60000; wake(mon||S.auto>0);
+    if(S.auto&&window.Notification&&Notification.permission==='default'){try{Notification.requestPermission();}catch(e){}}
+    autoNote();
+  };
+  function autoNote(){if(S.auto)setT('spAutoNote','🤖 Test automatique actif : prochain test dans '+Math.max(0,Math.ceil((nextAuto-Date.now())/60000))+' min (garde cette page ouverte, écran allumé).');else setT('spAutoNote','Le test automatique ne tourne que si cette page reste ouverte, écran allumé (téléphone branché de préférence). Il est en mode rapide et te prévient si le débit passe sous le seuil.');}
+  $('spStart').onclick=()=>{if(busy){cancel=true;}else run(false);};
+  setInterval(()=>{
+    if(location.hash!=='#admin-debit'||document.hidden)return; autoNote();
+    if(S.auto&&!busy&&Date.now()>=nextAuto){nextAuto=Date.now()+S.auto*60000;run(true);}
+  },15000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&location.hash==='#admin-debit'&&(mon||S.auto))wake(true);});
+  function onRoute(){
+    if(location.hash==='#admin-debit'){
+      $('spSub').value=S.sub;$('spSubUp').value=S.subUp;$('spAlertPct').value=S.alert;$('spAuto').value=String(S.auto);$('spMode').value=String(S.mode);
+      if(!nextAuto)nextAuto=Date.now()+S.auto*60000; renderInfo(); renderHist(); autoNote(); loadMeta(); if(mon||S.auto)wake(true);
+    }else{ if(busy)cancel=true; if(mon){mon=false;$('spMonBtn').textContent='▶ Démarrer la surveillance';} wake(false); nextAuto=0; }
+  }
+  window.addEventListener('hashchange',onRoute); onRoute();
 })();
 </script>
 </body>
