@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Retrouver mon téléphone — SHAMAN</title>
+<style>
+:root{--bg:#fff;--fg:#14213d;--mu:#5b667a;--ac:#1653B8;--bd:#d6dbe6}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1b14;--fg:#eef5ee;--mu:#a9b8ab;--bd:#2c4a37}}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:560px;margin:auto;padding:16px}h1{font-size:22px}
+.card{border:1px solid var(--bd);border-radius:14px;padding:14px;margin:12px 0}
+input[type=text],input[type=email],input[type=password]{width:100%;padding:12px;margin:5px 0;border:1px solid var(--bd);border-radius:10px;font-size:16px;background:transparent;color:inherit}
+button{padding:11px 13px;border-radius:10px;border:1px solid var(--bd);background:transparent;color:inherit;font-size:15px;font-weight:600;margin:4px 4px 0 0}
+button.p{background:var(--ac);color:#fff;border:0}.mu{color:var(--mu);font-size:13.5px;line-height:1.5}.err{color:#dc2626;font-size:14px}
+iframe{width:100%;height:210px;border:0;border-radius:10px;margin-top:8px}
+#ov{position:fixed;inset:0;background:#b91c1c;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:9;font-size:20px}
+</style></head><body>
+<main>
+<h1>📍 Retrouver mon téléphone</h1>
+<section id="auth" class="card">
+  <p class="mu">Connectez-vous à <b>votre</b> compte. Seul le propriétaire connecté peut voir la position de ses appareils, les faire sonner ou les déclarer perdus.</p>
+  <input id="em" type="email" placeholder="Adresse e-mail" autocomplete="email">
+  <input id="pw" type="password" placeholder="Mot de passe (6 caractères min.)" autocomplete="current-password">
+  <button class="p" id="login">Se connecter</button><button id="signup">Créer mon compte</button>
+  <div id="err" class="err"></div>
+</section>
+<section id="app" hidden>
+  <div class="mu">Connecté : <b id="who"></b> <button id="out">Déconnexion</button></div>
+  <div class="card" id="regBox">
+    <b>📱 Enregistrer CE téléphone</b>
+    <input id="lab" type="text" placeholder="Nom de l'appareil (ex. Mon Samsung)">
+    <label class="mu"><input type="checkbox" id="cg"> Je consens à ce que la position de ce téléphone (GPS, batterie, dernière activité) soit enregistrée sur mon compte et visible <b>uniquement par moi</b>. Je peux retirer l'appareil à tout moment.</label><br>
+    <button class="p" id="reg">Activer « Retrouver mon téléphone »</button>
+    <div id="geoerr" class="err"></div>
+  </div>
+  <div id="list"></div>
+  <p class="mu">Limites : le navigateur ne peut envoyer la position et faire sonner que lorsque cette page est ouverte sur le téléphone (écran allumé, données ou Wi-Fi actifs). Gardez-la ouverte ou installée en application.</p>
+</section>
+</main>
+<div id="ov"><div id="ovt"></div><button id="stop" style="margin-top:20px;font-size:18px">Arrêter la sonnerie</button></div>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
+import{getFirestore,collection,addDoc,doc,setDoc,updateDoc,deleteDoc,onSnapshot,query,where,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+import{getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const app=initializeApp({apiKey:"AIzaSyDvVEN68EduHLRZ_LVUfQCYjXTGs-A9ygQ",authDomain:"achat-de-code-ticket-en-ligne.firebaseapp.com",projectId:"achat-de-code-ticket-en-ligne",appId:"1:414028504193:web:f09cdd75e4398c9faf0180"});
+const auth=getAuth(app),db=getFirestore(app);
+let uid=null,subs=[],devs=[],st={},myId=localStorage.getItem('fd_id'),tm=null,au=null,lastRing=+localStorage.getItem('fd_ring')||0;
+const ago=t=>{if(!t)return'jamais';const s=Math.max(0,(Date.now()-t)/1e3|0);return s<90?'à l\'instant':s<3600?'il y a '+(s/60|0)+' min':s<86400?'il y a '+(s/3600|0)+' h':'il y a '+(s/86400|0)+' j'};
+const sref=id=>doc(db,'find_devices',id,'private','state');
+const cred=async f=>{try{$('err').textContent='';await f(auth,$('em').value.trim(),$('pw').value)}catch(e){$('err').textContent='Impossible : '+(e.code||e.message)}};
+$('login').onclick=()=>cred(signInWithEmailAndPassword);$('signup').onclick=()=>cred(createUserWithEmailAndPassword);
+$('out').onclick=()=>signOut(auth);
+onAuthStateChanged(auth,u=>{subs.forEach(f=>f());subs=[];clearInterval(tm);
+  if(!u||u.isAnonymous){uid=null;$('auth').hidden=false;$('app').hidden=true;return}
+  uid=u.uid;$('who').textContent=u.email;$('auth').hidden=true;$('app').hidden=false;
+  subs.push(onSnapshot(query(collection(db,'find_devices'),where('ownerUid','==',uid)),sn=>{
+    devs=sn.docs.map(d=>({id:d.id,...d.data()}));
+    devs.forEach(d=>{if(!st['_'+d.id]){st['_'+d.id]=1;subs.push(onSnapshot(sref(d.id),s=>{st[d.id]=s.exists()?s.data():{};onState(d.id);draw()},()=>{}))}});
+    if(myId&&!devs.some(d=>d.id===myId)){localStorage.removeItem('fd_id');myId=null}
+    $('regBox').hidden=!!myId;draw();
+  },()=>{$('err').textContent='Accès refusé.'}));
+  tm=setInterval(report,60000);document.addEventListener('visibilitychange',()=>!document.hidden&&report());
+});
+function report(){
+  if(!uid||!myId||!navigator.geolocation)return;
+  navigator.geolocation.getCurrentPosition(async p=>{
+    let bat=null;try{bat=Math.round((await navigator.getBattery()).level*100)}catch(e){}
+    const o={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy),bat,ts:Date.now()};
+    try{await setDoc(sref(myId),o,{merge:true});await updateDoc(doc(db,'find_devices',myId),{lastSeen:Date.now()});$('geoerr').textContent=''}catch(e){}
+  },e=>{$('geoerr').textContent='Position refusée : autorisez la localisation pour ce site.'},{enableHighAccuracy:true,timeout:20000,maximumAge:30000});
+}
+function onState(id){
+  if(id!==myId)return;const s=st[id]||{};
+  if(s.ringAt&&s.ringAt>lastRing){lastRing=s.ringAt;localStorage.setItem('fd_ring',lastRing);ring(s.msg)}
+}
+function ring(msg){
+  $('ovt').innerHTML='🔔 <b>Ce téléphone est recherché par son propriétaire</b><br><br>'+E(msg||'');$('ov').style.display='flex';
+  try{au=new(window.AudioContext||window.webkitAudioContext)();let n=0;const b=()=>{const o=au.createOscillator(),g=au.createGain();o.connect(g);g.connect(au.destination);o.frequency.value=n++%2?660:990;g.gain.value=1;o.start();o.stop(au.currentTime+.25)};b();au.iv=setInterval(b,500)}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([500,200,500,200,800])}catch(e){}
+  setTimeout(stopRing,60000);
+}
+function stopRing(){$('ov').style.display='none';try{clearInterval(au.iv);au.close()}catch(e){}}
+$('stop').onclick=stopRing;
+$('reg').onclick=async()=>{
+  if(!$('cg').checked){$('geoerr').textContent='Cochez votre consentement pour continuer.';return}
+  try{const r=await addDoc(collection(db,'find_devices'),{ownerUid:uid,label:$('lab').value.trim().slice(0,60)||'Mon téléphone',consent:true,consentAt:Date.now(),createdAt:serverTimestamp()});
+    myId=r.id;localStorage.setItem('fd_id',myId);report()}catch(e){$('geoerr').textContent='Enregistrement impossible : '+(e.code||e.message)}
+};
+function draw(){
+  $('list').innerHTML=devs.map(d=>{const s=st[d.id]||{},me=d.id===myId;
+    const map=s.lat!=null?'<iframe loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox='+[s.lng-.004,s.lat-.003,s.lng+.004,s.lat+.003]+'&marker='+s.lat+','+s.lng+'"></iframe><div class="mu">Précision ±'+s.acc+' m'+(s.bat!=null?' · 🔋 '+s.bat+'%':'')+' · position '+ago(s.ts)+' · <a href="https://www.google.com/maps?q='+s.lat+','+s.lng+'" target="_blank" rel="noopener">Ouvrir dans Maps</a></div>':'<div class="mu">Aucune position reçue pour l\'instant.</div>';
+    return'<div class="card"><b>📱 '+E(d.label)+'</b>'+(me?' <span class="mu">(cet appareil)</span>':'')+(s.lost?' <b style="color:#dc2626">· DÉCLARÉ PERDU</b>':'')+map
+      +'<div><button data-a="ring" data-i="'+d.id+'">🔔 Faire sonner</button><button data-a="lost" data-i="'+d.id+'">'+(s.lost?'✅ Retrouvé':'🔒 Marquer perdu')+'</button><button data-a="del" data-i="'+d.id+'">🗑 Retirer</button></div></div>'}).join('')||'<p class="mu">Aucun appareil enregistré. Ouvrez cette page sur votre téléphone pour l\'enregistrer.</p>';
+}
+$('list').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.i,s=st[id]||{};
+  try{
+    if(b.dataset.a==='ring')await setDoc(sref(id),{ringAt:Date.now(),msg:s.lostMsg||''},{merge:true});
+    else if(b.dataset.a==='lost'){const m=s.lost?'':prompt('Message affiché sur l\'appareil (ex. numéro pour me joindre) :','')||'';await setDoc(sref(id),{lost:!s.lost,lostMsg:m},{merge:true})}
+    else if(confirm('Retirer cet appareil et effacer sa position ?')){await deleteDoc(sref(id));await deleteDoc(doc(db,'find_devices',id));if(id===myId){localStorage.removeItem('fd_id');myId=null}}
+  }catch(x){alert('Action impossible : '+(x.code||x.message))}
+};
+</script></body></html>

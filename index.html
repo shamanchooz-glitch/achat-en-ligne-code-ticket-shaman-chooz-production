@@ -1594,7 +1594,7 @@ html[data-kind="frame"] .theme-ground::before{
           <a href="#admin-voix" class="menu-pill"><span>🔊 Voix off des connexions : <b id="vxMenuTxt">DÉSACTIVÉE</b></span></a>
           <a href="#admin-lien" class="menu-pill">Lien de la boutique à partager</a>
           <a href="#admin-qrgen" class="menu-pill">🔲 Générateur de QR code universel</a>
-          <a href="#admin-telephone" class="menu-pill">📍 Retrouver un téléphone perdu</a>
+          <a href="#admin-telephone" class="menu-pill">📍 Retrouver mon téléphone (propriétaire)</a>
           <a href="#admin-telechargement" class="menu-pill">⬇️ Téléchargement audio / vidéo</a>
           <a href="#admin-design" class="menu-pill">🎨 Style et design</a>
           <a href="#admin-forfaits" class="menu-pill">Stock par forfait</a>
@@ -1754,39 +1754,12 @@ html[data-kind="frame"] .theme-ground::before{
       <div id="page-telephone" class="admin-page" style="display:none;">
         <a href="#admin" class="page-back">← Retour</a>
         <div class="card">
-          <h2>📍 Retrouver un téléphone perdu en temps réel</h2>
-          <div id="lpLive" class="lp-live">Connexion au routeur…</div>
-          <p class="lp-note">Le radar voit un téléphone <b>dès qu'il est allumé et à portée de votre Wi-Fi</b> (il se reconnecte seul s'il connaît « WI-FI 6 SHAMAN HOTSPOT »). Laissez cette application ouverte : une alerte (son, voix, notification) part à l'instant où il apparaît. Réservé aux téléphones dont le propriétaire vous a demandé de l'aide.</p>
-          <div class="lp-tools">
-            <button type="button" id="lpNotif">🔔 Activer les alertes</button>
-            <button type="button" id="lpTest">🔊 Tester l'alarme</button>
-          </div>
-          <div id="lpErr" class="lp-err"></div>
+          <h2>📍 Retrouver mon téléphone (compte propriétaire)</h2>
+          <p class="lp-note">Comme Find My Device : chaque client crée <b>son compte</b>, enregistre <b>lui-même</b> son téléphone en donnant son consentement, puis se connecte pour le localiser, le faire sonner ou le déclarer perdu. <b>Seul le propriétaire</b> voit la position : l'administrateur n'y a pas accès.</p>
+          <input id="fdLink" readonly onclick="this.select()">
+          <div class="lp-tools"><button type="button" id="fdCopy">📋 Copier le lien client</button><button type="button" id="fdShare">📤 Partager</button></div>
         </div>
-
-        <div class="card">
-          <h3>➕ Surveiller un téléphone</h3>
-          <input id="lpLabel" placeholder="Nom (ex. Téléphone du courtier)" autocomplete="off">
-          <input id="lpPhone" placeholder="Numéro de la puce (ex. 07 78 38 28 20)" inputmode="tel" autocomplete="off">
-          <input id="lpMac" placeholder="Adresse MAC (si vous la connaissez)" autocomplete="off" autocapitalize="characters">
-          <div class="lp-tools">
-            <button type="button" id="lpFind">🔎 Retrouver son adresse MAC</button>
-            <button type="button" id="lpAdd" class="lp-main">✅ Lancer la surveillance</button>
-          </div>
-          <div id="lpCands"></div>
-          <details class="lp-more"><summary>📱 Choisir parmi les appareils vus sur le Wi-Fi</summary><div id="lpDevices"></div></details>
-        </div>
-
-        <div id="lpList"></div>
-
-        <div class="card">
-          <h3>🧭 Pistes complémentaires (hors Wi-Fi)</h3>
-          <ul class="lp-note" style="padding-left:18px;margin:0;">
-            <li><b>Position GPS en direct</b> : seul le compte du propriétaire peut la donner — <a href="https://www.google.com/android/find" target="_blank" rel="noopener">Google Localiser</a> (Android), <a href="https://www.icloud.com/find" target="_blank" rel="noopener">iCloud Localiser</a> (iPhone), <a href="https://smartthingsfind.samsung.com" target="_blank" rel="noopener">Samsung Find</a>. Sur place : « faire sonner », « verrouiller », « effacer ».</li>
-            <li><b>Puce Orange</b> : quand les appels n'aboutissent plus, le téléphone est éteint, sans batterie ou la puce a été retirée. Faites <b>bloquer la ligne</b> auprès d'Orange (pièce d'identité) et demandez un duplicata de la puce.</li>
-            <li><b>Numéro IMEI</b> (<code>*#06#</code> ou boîte du téléphone) : à donner à la police/gendarmerie avec la déclaration de perte ou de vol, et à l'opérateur pour bloquer l'appareil.</li>
-          </ul>
-        </div>
+        <div class="card"><h3>📱 Appareils enregistrés (sans position)</h3><div id="fdList" class="lp-note">Chargement…</div></div>
       </div>
 
       <div id="page-telechargement" class="admin-page" style="display:none;">
@@ -7860,7 +7833,7 @@ window.__notifInit = function(){
 <script>
 (function(){
   const $=id=>document.getElementById(id);
-  if(!$('page-telephone')) return;
+  if(!$('lpLive')) return; /* ancien radar par numéro/MAC désactivé : remplacé par le compte propriétaire */
   const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const hex=m=>String(m||'').replace(/[^0-9a-f]/gi,'').toUpperCase();
   const fmac=m=>{m=hex(m);return m.length===12?m.match(/../g).join(':'):m;};
@@ -7981,6 +7954,27 @@ window.__notifInit = function(){
         (navigator.clipboard?navigator.clipboard.writeText(cmd):Promise.reject()).then(()=>{t.textContent='📋 Copié : collez dans le Terminal MikroTik';},()=>prompt('Copiez cette commande :',cmd));}
     }
   });
+})();
+</script>
+<script>
+(function(){
+  const $=i=>document.getElementById(i),E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const url=location.origin+location.pathname.replace(/[^/]*$/,'')+'retrouver-mon-telephone.html';
+  let un=null;
+  function start(){
+    if(un||!(window.__fb&&window.__db&&window.__isAdminUser&&window.__isAdminUser()))return;
+    $('fdLink').value=url;const{collection,onSnapshot,deleteDoc,doc}=window.__fb;
+    un=onSnapshot(collection(window.__db,'find_devices'),sn=>{
+      $('fdList').innerHTML=sn.docs.map(d=>{const x=d.data();return '<div class="lp-row">📱 <b>'+E(x.label)+'</b> · consentement le '+(x.consentAt?new Date(x.consentAt).toLocaleDateString('fr-FR'):'—')+' <button class="lp-btn" data-fd="'+d.id+'">Révoquer</button></div>'}).join('')||'Aucun appareil enregistré pour l\'instant.';
+    },()=>{$('fdList').textContent='Accès refusé : connectez-vous à l\'espace administrateur.';});
+  }
+  const route=()=>{if(location.hash==='#admin-telephone')start();};
+  window.addEventListener('hashchange',route);window.addEventListener('firebase-ready',route);
+  window.addEventListener('auth-changed',()=>{if(un){un();un=null;}route();});route();
+  document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button');if(!t)return;
+    if(t.id==='fdCopy'){navigator.clipboard&&navigator.clipboard.writeText(url);t.textContent='✅ Copié';}
+    else if(t.id==='fdShare'){navigator.share?navigator.share({title:'Retrouver mon téléphone',url}).catch(()=>{}):prompt('Lien à envoyer :',url);}
+    else if(t.dataset.fd&&confirm('Révoquer cet appareil ? Le propriétaire devra le réenregistrer.'))window.__fb.deleteDoc(window.__fb.doc(window.__db,'find_devices',t.dataset.fd));});
 })();
 </script>
 </body>
