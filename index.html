@@ -1761,6 +1761,28 @@ html[data-kind="frame"] .theme-ground::before{
           <div id="fdQr" style="margin-top:12px;display:inline-block;padding:8px;background:#fff;border-radius:10px;"></div>
           <p class="lp-note">Faites scanner ce QR code ou envoyez le lien : le client l'ouvre <b>sur le téléphone à retrouver</b>.</p>
         </div>
+        <div class="card" id="lpCard">
+          <h2>📡 Radar Wi-Fi du routeur</h2>
+          <p class="lp-note">Le routeur <b>WI-FI-6-SHAMAN-HOTSPOT</b> signale toutes les 30 secondes les appareils à portée de son Wi-Fi. Entrez <b>au choix</b> le code ticket, le numéro de téléphone ou l'adresse MAC : une alarme sonne dès que le téléphone entre dans la zone de couverture, puis une 2e fois quand il est très proche. À utiliser pour retrouver un téléphone perdu, avec l'accord de son propriétaire.</p>
+          <div id="lpLive" class="lp-live">Connexion au routeur…</div>
+          <input id="lpLabel" placeholder="Nom (ex : Téléphone de Awa)" autocomplete="off">
+          <input id="lpTicket" placeholder="Code ticket (ex : 5559)" autocomplete="off" autocapitalize="characters">
+          <input id="lpPhone" type="tel" inputmode="tel" placeholder="Numéro de téléphone (ex : 07 00 00 00 00)" autocomplete="off">
+          <input id="lpMac" placeholder="Adresse MAC (ex : AA:BB:CC:DD:EE:FF)" autocomplete="off" autocapitalize="characters">
+          <div class="lp-tools">
+            <button type="button" id="lpFind" class="lp-btn">🔎 Trouver la MAC (depuis ticket / numéro)</button>
+            <button type="button" id="lpAdd" class="lp-btn lp-main">➕ Surveiller</button>
+          </div>
+          <div id="lpCands"></div>
+          <div class="lp-tools">
+            <button type="button" id="lpNotif">🔔 Activer les alertes (écran allumé)</button>
+            <button type="button" id="lpTest">🔊 Tester l'alarme</button>
+          </div>
+          <div id="lpErr" class="lp-err"></div>
+          <p class="lp-note">Gardez cette page ouverte : l'alarme ne sonne que si elle est affichée. Le radar voit uniquement les téléphones dont le Wi-Fi est activé et qui se connectent au hotspot.</p>
+        </div>
+        <div id="lpList"></div>
+        <div class="card"><details><summary><b>📶 Appareils vus sur le Wi-Fi</b></summary><div id="lpDevices" style="margin-top:8px"></div></details></div>
         <div class="card"><h3>📱 Téléphones visibles (<span id="fdCount">0</span>)</h3><div id="fdList" class="lp-note">Chargement…</div></div>
       </div>
 
@@ -7838,16 +7860,18 @@ window.__notifInit = function(){
 <script>
 (function(){
   const $=id=>document.getElementById(id);
-  if(!$('lpLive')) return; /* ancien radar par numéro/MAC désactivé : remplacé par le compte propriétaire */
+  if(!$('lpLive')) return; /* radar Wi-Fi : actif quand la page « Retrouver mon téléphone » contient le bloc radar */
+  const SSID='WI-FI-6-SHAMAN-HOTSPOT';
   const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const hex=m=>String(m||'').replace(/[^0-9a-f]/gi,'').toUpperCase();
   const fmac=m=>{m=hex(m);return m.length===12?m.match(/../g).join(':'):m;};
+  const up=c=>String(c==null?'':c).trim().toUpperCase();
   const rows=d=>String(d||'').split('~').filter(Boolean).map(r=>r.split('|'));
   const MO={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
   const hd=(d,t)=>{const m=/^([a-z]{3})\/(\d+)\/(\d{4})$/i.exec(d||''),h=/^(\d+):(\d+):?(\d*)/.exec(t||'');return m&&h?new Date(+m[3],MO[m[1].toLowerCase()],+m[2],+h[1],+h[2],+(h[3]||0)).getTime():0;};
-  const ago=ms=>{if(!ms)return '—';const s=Math.max(0,Math.round((Date.now()-ms)/1000));return s<60?'à l\'instant':s<3600?'il y a '+Math.round(s/60)+' min':s<86400?'il y a '+Math.round(s/3600)+' h':'il y a '+Math.round(s/86400)+' j';};
-  const S={act:[],hosts:[],wifi:[],leases:[],hist:[],ts:{},items:[],on:{},cands:[]};
-  let unsubs=[],started=false,lastSave=0;
+  const ago=ms=>{if(!ms)return '—';const s=Math.max(0,Math.round((Date.now()-ms)/1000));return s<60?"à l'instant":s<3600?'il y a '+Math.round(s/60)+' min':s<86400?'il y a '+Math.round(s/3600)+' h':'il y a '+Math.round(s/86400)+' j';};
+  const S={act:[],hosts:[],wifi:[],leases:[],hist:[],ts:{},items:[],on:{},close:{},cands:[]};
+  let unsubs=[],started=false,lastSave=0,lastRefresh=0,firstLoad=true;
 
   function beep(){try{const c=new(window.AudioContext||window.webkitAudioContext)();[0,.3,.6,.9].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=t%.6?660:990;g.gain.value=.25;o.start(c.currentTime+t);o.stop(c.currentTime+t+.2);});}catch(e){}}
   function alarm(it,txt){
@@ -7858,42 +7882,59 @@ window.__notifInit = function(){
   const sig=w=>{const n=parseInt(String(w&&w[1]).replace(/@.*/,''),10);return isNaN(n)?null:n;};
   const prox=d=>d>=-55?'🔥 Très proche (quelques mètres)':d>=-67?'🟢 Proche (même bâtiment)':d>=-75?'🟡 Distance moyenne':'🔵 Loin ou obstacles (signal faible)';
 
+  /* Toutes les adresses MAC liées à l'élément : MAC saisie + MAC des tickets (saisi ou achetés avec ce numéro) vus par le routeur */
+  function macsOf(it){
+    const m=new Set(),add=x=>{x=hex(x);if(x.length===12)m.add(x);};
+    add(it.mac);
+    const codes=new Set([].concat(it.ticket?[it.ticket]:[],it.codes||[]).map(up).filter(Boolean));
+    if(codes.size){
+      S.act.forEach(r=>{if(codes.has(up(r[0])))add(r[2]);});
+      S.hist.forEach(r=>{if(codes.has(up(r[2])))add(r[5]);});
+    }
+    return [...m];
+  }
   function status(it){
-    const k=hex(it.mac); if(k.length!==12) return null;
-    const w=S.wifi.find(r=>hex(r[0])===k),a=S.act.find(r=>hex(r[2])===k),h=S.hosts.find(r=>hex(r[0])===k),l=S.leases.find(r=>hex(r[0])===k);
+    const ks=macsOf(it); if(!ks.length) return null;
     const fresh=Date.now()-Math.max(S.ts.hosts||0,S.ts.active||0,S.ts.radar||0)<180000;
-    const hist=S.hist.filter(r=>hex(r[5])===k).map(r=>({t:hd(r[0],r[1]),code:r[2],ip:r[4]})).sort((x,y)=>y.t-x.t)[0];
-    return{w,a,h,l,hist,fresh,on:fresh&&!!(w||a||h)};
+    let best=null;
+    ks.forEach(k=>{
+      const w=S.wifi.find(r=>hex(r[0])===k),a=S.act.find(r=>hex(r[2])===k),h=S.hosts.find(r=>hex(r[0])===k),l=S.leases.find(r=>hex(r[0])===k);
+      const hist=S.hist.filter(r=>hex(r[5])===k).map(r=>({t:hd(r[0],r[1]),code:r[2],ip:r[4]})).sort((x,y)=>y.t-x.t)[0];
+      const o={k,w,a,h,l,hist,fresh,on:fresh&&!!(w||a||h)};
+      const tb=best&&best.hist?best.hist.t:0,to=hist?hist.t:0;
+      if(!best||(o.on&&!best.on)||(o.on===best.on&&to>tb))best=o;
+    });
+    return best;
+  }
+
+  function cardHtml(it,i){
+    const st=status(it),d=st&&st.w?sig(st.w):null;let body='';
+    if(!st){
+      body='<div class="lp-row">⏳ Aucun appareil trouvé pour l\'instant : ni ce ticket, ni ce numéro, ni cette MAC ne figure dans les connexions récentes du routeur. L\'alarme sonnera dès que le téléphone apparaîtra sur le Wi-Fi.</div>';
+    }else{
+      if(st.on){
+        const ip=(st.a&&st.a[1])||(st.h&&st.h[1])||(st.l&&st.l[2])||'',nom=st.l&&st.l[1];
+        body='<div class="lp-row"><b>🟢 DANS LA ZONE DU WI-FI EN CE MOMENT</b></div>'
+          +(d!==null?'<div class="lp-bar"><i style="width:'+Math.max(4,Math.min(100,2*(d+100)))+'%"></i></div><div class="lp-row">'+prox(d)+' · '+d+' dBm'+(st.w[2]?' · '+E(st.w[2]):'')+'</div>':'')
+          +'<div class="lp-row">IP '+E(ip)+(nom?' · nom « '+E(nom)+' »':'')+(st.a?' · ticket '+E(st.a[0]):'')+' · MAC '+E(fmac(st.k))+'</div>'
+          +'<div class="lp-row">Marchez en regardant la barre : plus elle monte, plus vous êtes près du téléphone.</div>';
+      }else{
+        body='<div class="lp-row"><b>🔴 Pas à portée du Wi-Fi maintenant</b> (éteint, sans batterie, Wi-Fi coupé ou hors de la zone de couverture).</div>';
+      }
+      const vu=Math.max(it.seen||0,(st.hist&&st.hist.t)||0);
+      body+='<div class="lp-row">Dernière présence connue : <b>'+(vu?new Date(vu).toLocaleString('fr-FR')+' ('+ago(vu)+')':"aucune pour l'instant")+'</b>'
+        +(st.hist&&st.hist.t>=(it.seen||0)?' (via ticket '+E(st.hist.code)+')':'')+'</div>';
+    }
+    return '<div class="card lp-item '+(st&&st.on?'on':'off')+'"><h3 style="margin:0 0 6px">'+E(it.label)+'</h3>'
+      +'<div class="lp-row">🎫 '+E(it.ticket||'—')+' · 📞 '+E(it.phone||'—')+' · MAC '+E(fmac(it.mac)||'—')+'</div>'+body
+      +'<div class="lp-tools"><button class="lp-btn" data-a="blk" data-i="'+i+'">🚫 Commande : bloquer sur le Wi-Fi</button><button class="lp-btn" data-a="unb" data-i="'+i+'">♻️ Commande : débloquer</button><button class="lp-btn" data-a="del" data-i="'+i+'">✅ Retrouvé / retirer</button></div></div>';
   }
 
   function render(){
     const fresh=Date.now()-Math.max(S.ts.hosts||0,S.ts.active||0,S.ts.radar||0)<180000,box=$('lpLive');
     box.className='lp-live '+(fresh?'ok':'ko');
-    box.textContent=fresh?'📡 Radar actif — le routeur répond ('+S.hosts.length+' appareil(s) vu(s), '+S.wifi.length+' en Wi-Fi)':'⚠️ Le routeur n\'envoie plus rien : vérifiez qu\'il est allumé, branché à internet, et que le script shaman-live tourne.';
-    let html='';
-    S.items.forEach((it,i)=>{
-      const st=status(it); let body='';
-      if(!st){body='<div class="lp-row">Adresse MAC inconnue : appuyez sur « Retrouver son adresse MAC » ou choisissez l\'appareil dans la liste.</div>';}
-      else{
-        const d=st.w?sig(st.w):null;
-        if(st.on){
-          const ip=(st.a&&st.a[1])||(st.h&&st.h[1])||(st.l&&st.l[2])||'',nom=st.l&&st.l[1];
-          body='<div class="lp-row"><b>🟢 CONNECTÉ À VOTRE WI-FI EN CE MOMENT</b></div>'
-            +(d!==null?'<div class="lp-bar"><i style="width:'+Math.max(4,Math.min(100,2*(d+100)))+'%"></i></div><div class="lp-row">'+prox(d)+' · '+d+' dBm'+(st.w[2]?' · '+E(st.w[2]):'')+'</div>':'')
-            +'<div class="lp-row">IP '+E(ip)+(nom?' · nom « '+E(nom)+' »':'')+(st.a?' · ticket '+E(st.a[0]):'')+'</div>'
-            +'<div class="lp-row">Allez vers l\'endroit où le signal est le plus fort (marchez, regardez monter la barre).</div>';
-        }else{
-          body='<div class="lp-row"><b>🔴 Pas à portée du Wi-Fi maintenant</b> (éteint, sans batterie ou loin).</div>';
-        }
-        const vu=Math.max(it.seen||0,(st.hist&&st.hist.t)||0);
-        body+='<div class="lp-row">Dernière présence connue : <b>'+(vu?new Date(vu).toLocaleString('fr-FR')+' ('+ago(vu)+')':'aucune pour l\'instant')+'</b>'
-          +(st.hist&&st.hist.t>=(it.seen||0)?' (via ticket '+E(st.hist.code)+')':'')+'</div>';
-      }
-      html+='<div class="card lp-item '+(st&&st.on?'on':'off')+'"><h3 style="margin:0 0 6px">'+E(it.label)+'</h3>'
-        +'<div class="lp-row">📞 '+E(it.phone||'—')+' · MAC '+E(fmac(it.mac)||'—')+'</div>'+body
-        +'<div class="lp-tools"><button class="lp-btn" data-a="blk" data-i="'+i+'">🚫 Commande : bloquer sur le Wi-Fi</button><button class="lp-btn" data-a="unb" data-i="'+i+'">♻️ Commande : débloquer</button><button class="lp-btn" data-a="del" data-i="'+i+'">✅ Retrouvé / retirer</button></div></div>';
-    });
-    $('lpList').innerHTML=html||'<div class="card lp-note">Aucun téléphone surveillé pour l\'instant.</div>';
+    box.textContent=fresh?'📡 Radar actif sur '+SSID+' — '+S.hosts.length+' appareil(s) vu(s), '+S.wifi.length+' en Wi-Fi':"⚠️ Le routeur n'envoie plus rien : vérifiez qu'il est allumé, branché à internet, et que les scripts shaman-live et shaman-radar tournent.";
+    $('lpList').innerHTML=S.items.map(cardHtml).join('')||'<div class="card lp-note">Aucun téléphone surveillé pour l\'instant.</div>';
     const devs={};
     S.leases.forEach(r=>devs[hex(r[0])]={mac:r[0],nom:r[1],ip:r[2],vu:r[3]});
     S.hosts.forEach(r=>{const o=devs[hex(r[0])]||(devs[hex(r[0])]={mac:r[0],nom:''});o.ip=r[1];o.live=1;});
@@ -7903,14 +7944,37 @@ window.__notifInit = function(){
   function tick(){
     let changed=false;
     S.items.forEach(it=>{
-      const st=status(it),was=S.on[it.id],now=!!(st&&st.on);
-      if(st&&now&&Date.now()-(it.seen||0)>300000&&Date.now()-lastSave>60000){it.seen=Date.now();it.ip=(st.a&&st.a[1])||(st.h&&st.h[1])||'';changed=true;}
-      if(was===false&&now)alarm(it,'Attention ! '+it.label+' vient de se connecter à votre Wi-Fi. Il est à portée.');
-      S.on[it.id]=now;
+      const st=status(it),was=S.on[it.id],now=!!(st&&st.on),d=st&&st.w?sig(st.w):null;
+      const wasClose=!!S.close[it.id],isClose=now&&d!==null&&(d>=-55||(wasClose&&d>=-62));
+      let fired=false;
+      if(st&&now&&Date.now()-(it.seen||0)>300000&&Date.now()-lastSave>60000){it.seen=Date.now();changed=true;}
+      if(was===false&&now){alarm(it,'Attention ! '+it.label+' vient d\'entrer dans la zone du Wi-Fi Shaman. Il est connecté.');fired=true;}
+      if(isClose&&!wasClose&&!fired)alarm(it,it.label+' est très proche de la borne Wi-Fi. Cherchez autour de vous.');
+      S.on[it.id]=now;S.close[it.id]=isClose;
     });
-    if(changed)save(); render();
+    if(changed)save(); render(); refreshCodes();
   }
   async function save(){try{lastSave=Date.now();await window.__fb.setDoc(window.__fb.doc(window.__db,'meta','lost_phones'),{items:JSON.stringify(S.items)});}catch(e){$('lpErr').textContent='Enregistrement impossible : reconnectez-vous à l\'espace admin.';}}
+
+  /* numéro de téléphone -> codes tickets achetés avec ce numéro */
+  async function phoneCodes(raw){
+    const n=String(raw||'').replace(/\D/g,'').replace(/^225/,'');
+    if(n.length<8) return [];
+    const pairs=n.replace(/(\d\d)(?=\d)/g,'$1 ').trim(),vars=[...new Set([n,pairs,'+225'+n,'225'+n,'+225 '+pairs,'+225'+pairs.replace(/ /g,'')])];
+    const{collection,query,where,getDocs}=window.__fb,codes=new Set();
+    (await getDocs(query(collection(window.__db,'orders'),where('phone','in',vars)))).forEach(s=>{const c=s.data().ticketCode;if(c)codes.add(String(c));});
+    return [...codes];
+  }
+  /* un même numéro peut acheter un nouveau ticket plus tard : on remet les codes à jour toutes les 5 min */
+  async function refreshCodes(){
+    if(!S.items.length||Date.now()-lastRefresh<290000) return; lastRefresh=Date.now();
+    let ch=false;
+    for(const it of S.items){
+      if(!it.phone) continue;
+      try{const c=await phoneCodes(it.phone),a=(it.codes||[]).slice().sort().join(),b=c.slice().sort().join();if(a!==b){it.codes=c;ch=true;}}catch(e){}
+    }
+    if(ch){save();render();}
+  }
 
   function start(){
     if(started||!(window.__fb&&window.__db)) return; started=true;
@@ -7918,27 +7982,31 @@ window.__notifInit = function(){
     const sub=(id,fn)=>unsubs.push(onSnapshot(doc(db,'mk_live',id),sn=>{const x=sn.exists()?sn.data():{};S.ts[id]=x.ts&&x.ts.toMillis?x.ts.toMillis():0;fn(x.d||'');tick();},err));
     sub('active',d=>S.act=rows(d)); sub('hosts',d=>S.hosts=rows(d));
     sub('radar',d=>{const p=String(d).split('^');S.wifi=rows(p[0]);S.leases=rows(p[1]);S.hist=rows(p[2]).map(r=>r[0].split('-;-'));});
-    unsubs.push(onSnapshot(doc(db,'meta','lost_phones'),sn=>{try{S.items=JSON.parse((sn.exists()&&sn.data().items)||'[]');}catch(e){S.items=[];}render();},err));
-    setInterval(render,30000);
+    unsubs.push(onSnapshot(doc(db,'meta','lost_phones'),sn=>{
+      try{S.items=JSON.parse((sn.exists()&&sn.data().items)||'[]');}catch(e){S.items=[];}
+      render();
+      if(firstLoad){firstLoad=false;lastRefresh=0;refreshCodes();}
+    },err));
+    setInterval(()=>{render();refreshCodes();},30000);
   }
   const route=()=>{if(location.hash==='#admin-telephone')start();};
   window.addEventListener('hashchange',route);window.addEventListener('firebase-ready',route);
-  window.addEventListener('auth-changed',()=>{unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];started=false;route();});
+  window.addEventListener('auth-changed',()=>{unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];started=false;firstLoad=true;route();});
   route();
 
+  /* Recherche : ticket et/ou numéro -> adresse(s) MAC vues par le routeur */
   async function trouver(){
-    const n=$('lpPhone').value.replace(/\D/g,'').replace(/^225/,'');
-    if(n.length<8){$('lpCands').innerHTML='<div class="lp-err">Entrez le numéro de la puce.</div>';return;}
-    const pairs=n.replace(/(\d\d)(?=\d)/g,'$1 ').trim(),vars=[n,pairs,'+225'+n,'225'+n,'+225 '+pairs,'+225'+pairs.replace(/ /g,'')];
+    const tk=up($('lpTicket').value),codes=new Set(tk?[tk]:[]),n=$('lpPhone').value.replace(/\D/g,'').replace(/^225/,'');
+    if(!tk&&n.length<8){$('lpCands').innerHTML='<div class="lp-err">Entrez un code ticket ou un numéro de téléphone.</div>';return;}
     $('lpCands').innerHTML='<div class="lp-note">Recherche dans les achats et l\'historique des connexions…</div>';
     try{
-      const{collection,query,where,getDocs}=window.__fb,codes=new Set();
-      (await getDocs(query(collection(window.__db,'orders'),where('phone','in',vars)))).forEach(s=>{const c=s.data().ticketCode;if(c)codes.add(String(c));});
+      if(n.length>=8)(await phoneCodes($('lpPhone').value)).forEach(c=>codes.add(up(c)));
       const out={};
-      S.hist.filter(r=>codes.has(r[2])&&hex(r[5]).length===12).forEach(r=>{const k=hex(r[5]),t=hd(r[0],r[1]);if(!out[k]||t>out[k].t)out[k]={mac:r[5],t,code:r[2]};});
+      S.hist.filter(r=>codes.has(up(r[2]))&&hex(r[5]).length===12).forEach(r=>{const k=hex(r[5]),t=hd(r[0],r[1]);if(!out[k]||t>out[k].t)out[k]={mac:r[5],t,code:r[2]};});
+      S.act.filter(r=>codes.has(up(r[0]))&&hex(r[2]).length===12).forEach(r=>{out[hex(r[2])]={mac:r[2],t:Date.now(),code:r[0]};});
       S.cands=Object.values(out);
       $('lpCands').innerHTML=S.cands.length?S.cands.map(c=>'<button class="lp-btn lp-pick" data-mac="'+E(c.mac)+'">✅ '+E(fmac(c.mac))+' — ticket '+E(c.code)+', vu '+ago(c.t)+'</button>').join('')
-        :'<div class="lp-note">'+(codes.size?codes.size+' achat(s) trouvé(s) pour ce numéro, mais leur connexion n\'apparaît pas dans l\'historique récent du routeur (installez le script radar). ':'Aucun achat en ligne avec ce numéro. ')+'Choisissez plutôt l\'appareil dans « appareils vus sur le Wi-Fi » (reconnaissez-le à son nom ou à l\'heure), ou saisissez sa MAC (Réglages du téléphone → Wi-Fi → Adresse MAC).</div>';
+        :'<div class="lp-note">'+(codes.size?codes.size+' ticket(s) trouvé(s), mais aucune connexion récente dans le routeur. ':'Aucun achat en ligne avec ce numéro. ')+'Pas grave : cliquez quand même sur « Surveiller », l\'alarme sonnera dès que ce ticket ou ce numéro apparaîtra. Sinon choisissez l\'appareil dans « Appareils vus sur le Wi-Fi », ou saisissez sa MAC (Réglages du téléphone &gt; À propos &gt; Adresse Wi-Fi).</div>';
     }catch(e){$('lpCands').innerHTML='<div class="lp-err">Recherche impossible (connectez-vous en administrateur).</div>';}
   }
   document.addEventListener('click',e=>{
@@ -7946,17 +8014,28 @@ window.__notifInit = function(){
     if(t.dataset.mac){$('lpMac').value=fmac(t.dataset.mac);return;}
     if(t.id==='lpFind')trouver();
     else if(t.id==='lpTest')alarm({label:'Test'},'Test de l\'alarme du radar de téléphone.');
-    else if(t.id==='lpNotif'){try{Notification.requestPermission().then(p=>{t.textContent=p==='granted'?'🔔 Alertes activées':'🔕 Refusées dans le navigateur';});}catch(x){}}
+    else if(t.id==='lpNotif'){
+      try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{});}catch(x){}
+      try{Notification.requestPermission().then(p=>{t.textContent=p==='granted'?'🔔 Alertes activées':'🔕 Refusées dans le navigateur';});}catch(x){t.textContent='🔔 Écran maintenu allumé';}
+    }
     else if(t.id==='lpAdd'){
-      const mac=hex($('lpMac').value);
+      const mac=hex($('lpMac').value),tk=up($('lpTicket').value),ph=$('lpPhone').value.trim();
       if(mac&&mac.length!==12){$('lpErr').textContent='Adresse MAC incomplète (12 caractères).';return;}
-      S.items.push({id:'t'+Date.now(),label:$('lpLabel').value.trim()||'Téléphone perdu',phone:$('lpPhone').value.trim(),mac:fmac(mac),since:Date.now()});
-      $('lpErr').textContent='';['lpLabel','lpPhone','lpMac'].forEach(i=>$(i).value='');save();render();
+      if(!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entrez au moins un : code ticket, numéro de téléphone (8 chiffres) ou adresse MAC.';return;}
+      const it={id:'t'+Date.now(),label:$('lpLabel').value.trim()||'Téléphone perdu',ticket:tk,phone:ph,mac:fmac(mac),codes:[],since:Date.now()};
+      S.items.push(it);
+      $('lpErr').textContent='';['lpLabel','lpTicket','lpPhone','lpMac'].forEach(i=>$(i).value='');$('lpCands').innerHTML='';
+      save();render();
+      if(ph)phoneCodes(ph).then(c=>{it.codes=c;save();tick();}).catch(()=>{});
     }else if(t.dataset.a){
       const it=S.items[+t.dataset.i];if(!it)return;
       if(t.dataset.a==='del'){if(confirm('Retirer ce téléphone de la surveillance ?')){S.items.splice(+t.dataset.i,1);save();render();}}
-      else{const m=fmac(it.mac),cmd=t.dataset.a==='blk'?'/ip hotspot ip-binding add mac-address='+m+' type=blocked comment="telephone perdu"':'/ip hotspot ip-binding remove [find where mac-address='+m+' comment="telephone perdu"]';
-        (navigator.clipboard?navigator.clipboard.writeText(cmd):Promise.reject()).then(()=>{t.textContent='📋 Copié : collez dans le Terminal MikroTik';},()=>prompt('Copiez cette commande :',cmd));}
+      else{
+        const st=status(it),m=fmac(it.mac||(st&&st.k)||'');
+        if(!m){$('lpErr').textContent='MAC encore inconnue : attendez que le téléphone apparaisse sur le Wi-Fi.';return;}
+        const cmd=t.dataset.a==='blk'?'/ip hotspot ip-binding add mac-address='+m+' type=blocked comment="telephone perdu"':'/ip hotspot ip-binding remove [find where mac-address='+m+' comment="telephone perdu"]';
+        (navigator.clipboard?navigator.clipboard.writeText(cmd):Promise.reject()).then(()=>{t.textContent='📋 Copié : collez dans le Terminal MikroTik';},()=>prompt('Copiez cette commande :',cmd));
+      }
     }
   });
 })();
@@ -7975,7 +8054,7 @@ window.__notifInit = function(){
   }
   function mk(id){
     const el=document.createElement('div');el.className='fd-card';el.dataset.id=id;
-    el.innerHTML='<div><b class="ti"></b> <span class="fd-lost"></span></div><div class="lp-note ow"></div><div class="fd-map"></div><div class="lp-note pos"></div><div class="lp-tools"><button type="button" class="lp-btn" data-fd="'+id+'">Révoquer</button></div>';
+    el.innerHTML='<div><b class="ti"></b> <span class="fd-lost"></span></div><div class="lp-note ow"></div><div class="fd-map"></div><div class="lp-note pos"></div><div class="lp-tools"><button type="button" class="lp-btn" data-fdradar="'+id+'">📡 Surveiller sur le radar Wi-Fi</button> <button type="button" class="lp-btn" data-fd="'+id+'">Révoquer</button></div>';
     return el;
   }
   function paint(el,d,s){
@@ -8024,6 +8103,8 @@ window.__notifInit = function(){
   document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button');if(!t)return;
     if(t.id==='fdCopy'){navigator.clipboard&&navigator.clipboard.writeText(url);t.textContent='✅ Copié';}
     else if(t.id==='fdShare'){navigator.share?navigator.share({title:'Retrouver mon téléphone',url}).catch(()=>{}):prompt('Lien à envoyer :',url);}
+    else if(t.dataset.fdradar){const c=t.closest('.fd-card'),ti=c&&c.querySelector('.ti'),l=$('lpLabel');
+      if(l){l.value=ti?ti.textContent.replace(/^📱\s*/,''):'';const cd=$('lpCard');if(cd)cd.scrollIntoView({behavior:'smooth',block:'start'});const tk=$('lpTicket');if(tk)setTimeout(()=>tk.focus(),400);}}
     else if(t.dataset.fd&&confirm('Retirer ce téléphone de la liste ? Le propriétaire devra le réenregistrer.')){
       const{doc,deleteDoc}=window.__fb,db=window.__db,id=t.dataset.fd;
       deleteDoc(doc(db,'find_devices',id,'private','state')).catch(()=>{}).then(()=>deleteDoc(doc(db,'find_devices',id))).catch(x=>alert('Action impossible : '+(x.code||x.message)));
