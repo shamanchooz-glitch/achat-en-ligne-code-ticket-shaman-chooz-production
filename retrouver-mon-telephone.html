@@ -1,101 +1,282 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Retrouver mon téléphone — SHAMAN</title>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0B3D91">
+<title>Retrouver mon téléphone — SHAMAN CHOOZ</title>
 <style>
-:root{--bg:#fff;--fg:#14213d;--mu:#5b667a;--ac:#1653B8;--bd:#d6dbe6}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1b14;--fg:#eef5ee;--mu:#a9b8ab;--bd:#2c4a37}}
-*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
-main{max-width:560px;margin:auto;padding:16px}h1{font-size:22px}
-.card{border:1px solid var(--bd);border-radius:14px;padding:14px;margin:12px 0}
+:root{--bg:#f2f5fb;--card:#fff;--fg:#14213d;--mu:#5b667a;--ac:#0B3D91;--bd:#d6dbe6;--ok:#15803d;--ko:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#131d33;--fg:#eef2fb;--mu:#a7b3c9;--bd:#26365a}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header{background:linear-gradient(135deg,#0B3D91,#1653B8);color:#fff;padding:18px 16px;text-align:center}
+header h1{margin:0;font-size:20px}
+header p{margin:4px 0 0;font-size:13px;opacity:.92}
+main{max-width:560px;margin:auto;padding:12px 14px 40px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:12px 0}
+h2{font-size:17px;margin:0 0 8px}
 input[type=text],input[type=email],input[type=password]{width:100%;padding:12px;margin:5px 0;border:1px solid var(--bd);border-radius:10px;font-size:16px;background:transparent;color:inherit}
-button{padding:11px 13px;border-radius:10px;border:1px solid var(--bd);background:transparent;color:inherit;font-size:15px;font-weight:600;margin:4px 4px 0 0}
-button.p{background:var(--ac);color:#fff;border:0}.mu{color:var(--mu);font-size:13.5px;line-height:1.5}.err{color:#dc2626;font-size:14px}
-iframe{width:100%;height:210px;border:0;border-radius:10px;margin-top:8px}
+button{padding:11px 13px;border-radius:10px;border:1px solid var(--bd);background:transparent;color:inherit;font-size:15px;font-weight:600;margin:4px 4px 0 0;cursor:pointer}
+button.p{background:var(--ac);color:#fff;border:0}
+button.link{border:0;padding:6px 0;font-weight:500;font-size:14px;text-decoration:underline;color:var(--mu)}
+.mu{color:var(--mu);font-size:13.5px;line-height:1.5}
+.err{color:var(--ko);font-size:14px;margin-top:6px}
+.okm{color:var(--ok);font-size:14px;margin-top:6px}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:12px 0;padding:10px;border:1px solid var(--bd);border-radius:10px;font-size:14px;line-height:1.5}
+.chk input{width:22px;height:22px;flex:none;margin:2px 0 0}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:20px;padding:2px 8px;margin-left:4px}
+.tag.req{background:rgba(220,38,38,.12);color:var(--ko)}
+.tag.opt{background:rgba(22,83,184,.14);color:#1653B8}
+.mapbox iframe{width:100%;height:210px;border:0;border-radius:10px;margin-top:8px}
+.adm{margin:6px 0;font-size:13.5px}
+.adm.on{color:var(--ok)}
+.lostb{color:var(--ko)}
+#lostBar{display:none;background:#b91c1c;color:#fff;padding:12px 14px;text-align:center;font-weight:600}
 #ov{position:fixed;inset:0;background:#b91c1c;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:9;font-size:20px}
+#ov button{margin-top:20px;font-size:18px;background:#fff;color:#b91c1c;border:0}
 </style></head><body>
+<header>
+  <h1>📍 Retrouver mon téléphone</h1>
+  <p>SHAMAN CHOOZ · localiser, faire sonner, déclarer perdu</p>
+</header>
+<div id="lostBar"></div>
 <main>
-<h1>📍 Retrouver mon téléphone</h1>
+
 <section id="auth" class="card">
-  <p class="mu">Connectez-vous à <b>votre</b> compte. Seul le propriétaire connecté peut voir la position de ses appareils, les faire sonner ou les déclarer perdus.</p>
-  <input id="em" type="email" placeholder="Adresse e-mail" autocomplete="email">
+  <h2>Mon compte</h2>
+  <p class="mu">Créez <b>votre</b> compte (e-mail + mot de passe) ou connectez-vous. Vous enregistrerez ensuite votre téléphone vous-même. Votre position n'est visible que par vous, et par l'administrateur uniquement si vous le lui autorisez.</p>
+  <input id="em" type="email" placeholder="Adresse e-mail" autocomplete="email" inputmode="email">
   <input id="pw" type="password" placeholder="Mot de passe (6 caractères min.)" autocomplete="current-password">
   <button class="p" id="login">Se connecter</button><button id="signup">Créer mon compte</button>
-  <div id="err" class="err"></div>
+  <div><button class="link" id="forgot">Mot de passe oublié ?</button></div>
+  <div id="err" class="err"></div><div id="info" class="okm"></div>
 </section>
+
 <section id="app" hidden>
   <div class="mu">Connecté : <b id="who"></b> <button id="out">Déconnexion</button></div>
+
   <div class="card" id="regBox">
-    <b>📱 Enregistrer CE téléphone</b>
-    <input id="lab" type="text" placeholder="Nom de l'appareil (ex. Mon Samsung)">
-    <label class="mu"><input type="checkbox" id="cg"> Je consens à ce que la position de ce téléphone (GPS, batterie, dernière activité) soit enregistrée sur mon compte et visible <b>uniquement par moi</b>. Je peux retirer l'appareil à tout moment.</label><br>
+    <h2>📱 Enregistrer CE téléphone</h2>
+    <p class="mu">Faites cette étape <b>sur le téléphone à retrouver</b>.</p>
+    <input id="lab" type="text" maxlength="60" placeholder="Nom de l'appareil (ex. Mon Samsung)">
+    <label class="chk"><input type="checkbox" id="cg">
+      <span><span class="tag req">Obligatoire</span><br>Je consens à ce que la position de ce téléphone (GPS, précision, batterie, heure de la dernière position) soit enregistrée sur mon compte, afin de pouvoir le localiser, le faire sonner ou le déclarer perdu. Je peux retirer l'appareil à tout moment.</span></label>
+    <label class="chk"><input type="checkbox" id="ca">
+      <span><span class="tag opt">Facultatif</span><br>J'autorise <b>aussi l'administrateur de SHAMAN CHOOZ</b> à voir la position de ce téléphone (avec le nom de l'appareil, mon e-mail et l'état « perdu »). Il peut seulement la consulter : il ne peut ni faire sonner, ni modifier. Je peux retirer cette autorisation à tout moment.</span></label>
     <button class="p" id="reg">Activer « Retrouver mon téléphone »</button>
     <div id="geoerr" class="err"></div>
   </div>
+
   <div id="list"></div>
-  <p class="mu">Limites : le navigateur ne peut envoyer la position et faire sonner que lorsque cette page est ouverte sur le téléphone (écran allumé, données ou Wi-Fi actifs). Gardez-la ouverte ou installée en application.</p>
+  <p id="empty" class="mu" hidden>Aucun appareil enregistré. Ouvrez cette page sur votre téléphone pour l'enregistrer.</p>
+  <p class="mu">Limites : le navigateur ne peut envoyer la position et faire sonner le téléphone que lorsque cette page est ouverte dessus (écran allumé, données ou Wi-Fi actifs). Gardez-la ouverte, ou ajoutez-la à l'écran d'accueil.</p>
 </section>
 </main>
-<div id="ov"><div id="ovt"></div><button id="stop" style="margin-top:20px;font-size:18px">Arrêter la sonnerie</button></div>
+
+<div id="ov"><div id="ovt"></div><button id="stop">Arrêter la sonnerie</button></div>
+
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
 import{getFirestore,collection,addDoc,doc,setDoc,updateDoc,deleteDoc,onSnapshot,query,where,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
-import{getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
-const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const app=initializeApp({apiKey:"AIzaSyDvVEN68EduHLRZ_LVUfQCYjXTGs-A9ygQ",authDomain:"achat-de-code-ticket-en-ligne.firebaseapp.com",projectId:"achat-de-code-ticket-en-ligne",appId:"1:414028504193:web:f09cdd75e4398c9faf0180"});
+import{getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+
+const $=i=>document.getElementById(i);
+const num=v=>typeof v==='number'&&isFinite(v)?v:null;
+const ago=t=>{if(!t)return'jamais';const s=Math.max(0,(Date.now()-t)/1e3|0);return s<90?"à l'instant":s<3600?'il y a '+(s/60|0)+' min':s<86400?'il y a '+(s/3600|0)+' h':'il y a '+(s/86400|0)+' j'};
+const ERR={
+  'auth/email-already-in-use':'Cette adresse e-mail a déjà un compte : touchez « Se connecter ».',
+  'auth/invalid-email':"Adresse e-mail invalide.",
+  'auth/weak-password':'Mot de passe trop court (6 caractères minimum).',
+  'auth/invalid-credential':'E-mail ou mot de passe incorrect.',
+  'auth/wrong-password':'E-mail ou mot de passe incorrect.',
+  'auth/user-not-found':'E-mail ou mot de passe incorrect.',
+  'auth/too-many-requests':'Trop d\'essais. Patientez quelques minutes puis réessayez.',
+  'auth/network-request-failed':'Pas de connexion internet.',
+  'auth/operation-not-allowed':'La connexion par e-mail n\'est pas activée dans Firebase.',
+  'permission-denied':'Accès refusé (règles Firestore non publiées ?).'
+};
+const msg=e=>ERR[e&&e.code]||('Erreur : '+((e&&(e.code||e.message))||e));
+
+const app=initializeApp({apiKey:"AIzaSyDvVEN68EduHLRZ_LVUfQCYjXTGs-A9ygQ",authDomain:"achat-de-code-ticket-en-ligne.firebaseapp.com",projectId:"achat-de-code-ticket-en-ligne",appId:"1:414028504193:web:f09cdd75e4398c9faf0180"},'finder');
+// application nommée « finder » : la session de ce compte client reste séparée de la boutique et de l'espace administrateur
 const auth=getAuth(app),db=getFirestore(app);
-let uid=null,subs=[],devs=[],st={},myId=localStorage.getItem('fd_id'),tm=null,au=null,lastRing=+localStorage.getItem('fd_ring')||0;
-const ago=t=>{if(!t)return'jamais';const s=Math.max(0,(Date.now()-t)/1e3|0);return s<90?'à l\'instant':s<3600?'il y a '+(s/60|0)+' min':s<86400?'il y a '+(s/3600|0)+' h':'il y a '+(s/86400|0)+' j'};
+const devCol=()=>collection(db,'find_devices');
 const sref=id=>doc(db,'find_devices',id,'private','state');
-const cred=async f=>{try{$('err').textContent='';await f(auth,$('em').value.trim(),$('pw').value)}catch(e){$('err').textContent='Impossible : '+(e.code||e.message)}};
-$('login').onclick=()=>cred(signInWithEmailAndPassword);$('signup').onclick=()=>cred(createUserWithEmailAndPassword);
+
+let user=null,uid=null,devs=[],st={},stSubs={},subs=[],myId=localStorage.getItem('fd_id'),tm=null,tmMs=0,reported=false;
+let lastRing=+localStorage.getItem('fd_ring')||0;
+const cards=new Map();
+
+/* ---------- compte ---------- */
+async function cred(fn){
+  const em=$('em').value.trim(),pw=$('pw').value;
+  $('err').textContent='';$('info').textContent='';
+  if(!em||!pw){$('err').textContent='Saisissez votre e-mail et votre mot de passe.';return}
+  try{await fn(auth,em,pw)}catch(e){$('err').textContent=msg(e)}
+}
+$('login').onclick=()=>cred(signInWithEmailAndPassword);
+$('signup').onclick=()=>cred(createUserWithEmailAndPassword);
+$('forgot').onclick=async()=>{
+  const em=$('em').value.trim();$('err').textContent='';$('info').textContent='';
+  if(!em){$('err').textContent="Saisissez d'abord votre e-mail, puis touchez « Mot de passe oublié ? ».";return}
+  try{await sendPasswordResetEmail(auth,em);$('info').textContent='Un e-mail de réinitialisation vient d\'être envoyé (pensez à regarder les courriers indésirables).'}catch(e){$('err').textContent=msg(e)}
+};
 $('out').onclick=()=>signOut(auth);
-onAuthStateChanged(auth,u=>{subs.forEach(f=>f());subs=[];clearInterval(tm);
-  if(!u||u.isAnonymous){uid=null;$('auth').hidden=false;$('app').hidden=true;return}
-  uid=u.uid;$('who').textContent=u.email;$('auth').hidden=true;$('app').hidden=false;
-  subs.push(onSnapshot(query(collection(db,'find_devices'),where('ownerUid','==',uid)),sn=>{
+
+function cleanup(){
+  subs.forEach(f=>f());subs=[];
+  Object.values(stSubs).forEach(f=>f());stSubs={};
+  st={};devs=[];clearInterval(tm);tm=null;tmMs=0;reported=false;
+  cards.forEach(el=>el.remove());cards.clear();
+  $('lostBar').style.display='none';
+}
+onAuthStateChanged(auth,u=>{
+  cleanup();
+  if(!u||u.isAnonymous){user=null;uid=null;$('auth').hidden=false;$('app').hidden=true;return}
+  user=u;uid=u.uid;$('who').textContent=u.email;$('auth').hidden=true;$('app').hidden=false;
+  subs.push(onSnapshot(query(devCol(),where('ownerUid','==',uid)),sn=>{
     devs=sn.docs.map(d=>({id:d.id,...d.data()}));
-    devs.forEach(d=>{if(!st['_'+d.id]){st['_'+d.id]=1;subs.push(onSnapshot(sref(d.id),s=>{st[d.id]=s.exists()?s.data():{};onState(d.id);draw()},()=>{}))}});
-    if(myId&&!devs.some(d=>d.id===myId)){localStorage.removeItem('fd_id');myId=null}
+    const ids=new Set(devs.map(d=>d.id));
+    Object.keys(stSubs).forEach(id=>{if(!ids.has(id)){stSubs[id]();delete stSubs[id];delete st[id]}});
+    devs.forEach(d=>{if(!stSubs[d.id])stSubs[d.id]=onSnapshot(sref(d.id),s=>{st[d.id]=s.exists()?s.data():{};onState(d.id);draw()},()=>{})});
+    if(myId&&!devs.some(d=>d.id===myId)){localStorage.removeItem('fd_id');myId=null;clearInterval(tm);tm=null;tmMs=0;$('lostBar').style.display='none'}
     $('regBox').hidden=!!myId;draw();
-  },()=>{$('err').textContent='Accès refusé.'}));
-  tm=setInterval(report,60000);document.addEventListener('visibilitychange',()=>!document.hidden&&report());
+    if(myId){setTimer();if(!reported){reported=true;report()}}
+  },e=>{$('err').textContent=msg(e)}));
 });
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)report()});
+
+/* ---------- envoi de la position (depuis le téléphone enregistré) ---------- */
 function report(){
   if(!uid||!myId||!navigator.geolocation)return;
   navigator.geolocation.getCurrentPosition(async p=>{
     let bat=null;try{bat=Math.round((await navigator.getBattery()).level*100)}catch(e){}
     const o={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy),bat,ts:Date.now()};
-    try{await setDoc(sref(myId),o,{merge:true});await updateDoc(doc(db,'find_devices',myId),{lastSeen:Date.now()});$('geoerr').textContent=''}catch(e){}
-  },e=>{$('geoerr').textContent='Position refusée : autorisez la localisation pour ce site.'},{enableHighAccuracy:true,timeout:20000,maximumAge:30000});
+    try{await setDoc(sref(myId),o,{merge:true});await updateDoc(doc(db,'find_devices',myId),{lastSeen:Date.now()});$('geoerr').textContent=''}
+    catch(e){$('geoerr').textContent='Envoi de la position impossible : '+msg(e)}
+  },e=>{
+    $('geoerr').textContent=e&&e.code===1?'Position refusée : autorisez la localisation pour ce site dans les réglages du navigateur.':'Position indisponible pour le moment (GPS ou réseau).';
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:30000});
 }
+function setTimer(){
+  const lost=!!(st[myId]&&st[myId].lost),ms=lost?20000:60000;
+  if(tm&&tmMs===ms)return;
+  clearInterval(tm);tmMs=ms;tm=setInterval(report,ms);
+}
+
+/* ---------- réaction sur CE téléphone : sonnerie et mode perdu ---------- */
+let ac=null,ringIv=null,ringTo=null;
+function paintAudio(){const b=document.querySelector('[data-a="audio"]');if(b)b.hidden=!!(ac&&ac.state==='running')}
+function unlockAudio(){
+  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().then(paintAudio,()=>{})}catch(e){}
+  paintAudio();
+}
+document.addEventListener('pointerdown',unlockAudio,{passive:true});
+
 function onState(id){
   if(id!==myId)return;const s=st[id]||{};
-  if(s.ringAt&&s.ringAt>lastRing){lastRing=s.ringAt;localStorage.setItem('fd_ring',lastRing);ring(s.msg)}
+  const bar=$('lostBar');
+  if(s.lost){bar.textContent='📵 Ce téléphone est déclaré perdu.'+(s.lostMsg?' '+s.lostMsg:'');bar.style.display='block'}else bar.style.display='none';
+  if(s.ringAt&&s.ringAt!==lastRing){lastRing=s.ringAt;localStorage.setItem('fd_ring',String(lastRing));ring(s.msg||s.lostMsg)}
+  setTimer();
 }
-function ring(msg){
-  $('ovt').innerHTML='🔔 <b>Ce téléphone est recherché par son propriétaire</b><br><br>'+E(msg||'');$('ov').style.display='flex';
-  try{au=new(window.AudioContext||window.webkitAudioContext)();let n=0;const b=()=>{const o=au.createOscillator(),g=au.createGain();o.connect(g);g.connect(au.destination);o.frequency.value=n++%2?660:990;g.gain.value=1;o.start();o.stop(au.currentTime+.25)};b();au.iv=setInterval(b,500)}catch(e){}
-  try{navigator.vibrate&&navigator.vibrate([500,200,500,200,800])}catch(e){}
-  setTimeout(stopRing,60000);
-}
-function stopRing(){$('ov').style.display='none';try{clearInterval(au.iv);au.close()}catch(e){}}
-$('stop').onclick=stopRing;
-$('reg').onclick=async()=>{
-  if(!$('cg').checked){$('geoerr').textContent='Cochez votre consentement pour continuer.';return}
-  try{const r=await addDoc(collection(db,'find_devices'),{ownerUid:uid,label:$('lab').value.trim().slice(0,60)||'Mon téléphone',consent:true,consentAt:Date.now(),createdAt:serverTimestamp()});
-    myId=r.id;localStorage.setItem('fd_id',myId);report()}catch(e){$('geoerr').textContent='Enregistrement impossible : '+(e.code||e.message)}
-};
-function draw(){
-  $('list').innerHTML=devs.map(d=>{const s=st[d.id]||{},me=d.id===myId;
-    const map=s.lat!=null?'<iframe loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox='+[s.lng-.004,s.lat-.003,s.lng+.004,s.lat+.003]+'&marker='+s.lat+','+s.lng+'"></iframe><div class="mu">Précision ±'+s.acc+' m'+(s.bat!=null?' · 🔋 '+s.bat+'%':'')+' · position '+ago(s.ts)+' · <a href="https://www.google.com/maps?q='+s.lat+','+s.lng+'" target="_blank" rel="noopener">Ouvrir dans Maps</a></div>':'<div class="mu">Aucune position reçue pour l\'instant.</div>';
-    return'<div class="card"><b>📱 '+E(d.label)+'</b>'+(me?' <span class="mu">(cet appareil)</span>':'')+(s.lost?' <b style="color:#dc2626">· DÉCLARÉ PERDU</b>':'')+map
-      +'<div><button data-a="ring" data-i="'+d.id+'">🔔 Faire sonner</button><button data-a="lost" data-i="'+d.id+'">'+(s.lost?'✅ Retrouvé':'🔒 Marquer perdu')+'</button><button data-a="del" data-i="'+d.id+'">🗑 Retirer</button></div></div>'}).join('')||'<p class="mu">Aucun appareil enregistré. Ouvrez cette page sur votre téléphone pour l\'enregistrer.</p>';
-}
-$('list').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.i,s=st[id]||{};
+function ring(m){
+  const t=$('ovt');t.textContent='';
+  const b=document.createElement('b');b.textContent='🔔 Ce téléphone est recherché par son propriétaire';t.appendChild(b);
+  if(m){t.appendChild(document.createElement('br'));t.appendChild(document.createElement('br'));t.appendChild(document.createTextNode(m))}
+  $('ov').style.display='flex';
+  clearInterval(ringIv);
   try{
-    if(b.dataset.a==='ring')await setDoc(sref(id),{ringAt:Date.now(),msg:s.lostMsg||''},{merge:true});
-    else if(b.dataset.a==='lost'){const m=s.lost?'':prompt('Message affiché sur l\'appareil (ex. numéro pour me joindre) :','')||'';await setDoc(sref(id),{lost:!s.lost,lostMsg:m},{merge:true})}
-    else if(confirm('Retirer cet appareil et effacer sa position ?')){await deleteDoc(sref(id));await deleteDoc(doc(db,'find_devices',id));if(id===myId){localStorage.removeItem('fd_id');myId=null}}
-  }catch(x){alert('Action impossible : '+(x.code||x.message))}
+    if(ac&&ac.state==='suspended')ac.resume();
+    let n=0;
+    const beep=()=>{if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.connect(g);g.connect(ac.destination);o.frequency.value=n++%2?660:990;g.gain.value=1;o.start();o.stop(ac.currentTime+.25)};
+    beep();ringIv=setInterval(beep,500);
+  }catch(e){}
+  try{navigator.vibrate&&navigator.vibrate(Array(30).fill([500,250]).flat())}catch(e){}
+  clearTimeout(ringTo);ringTo=setTimeout(stopRing,60000);
+}
+function stopRing(){
+  $('ov').style.display='none';clearInterval(ringIv);ringIv=null;clearTimeout(ringTo);
+  try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}
+}
+$('stop').onclick=stopRing;
+
+/* ---------- enregistrement de CE téléphone (2 consentements) ---------- */
+$('reg').onclick=async()=>{
+  const err=$('geoerr');err.textContent='';
+  if(!$('cg').checked){err.textContent='Cochez la 1re case (votre consentement) pour continuer.';return}
+  unlockAudio();
+  const adm=$('ca').checked,now=Date.now();
+  try{
+    const r=await addDoc(devCol(),{
+      ownerUid:uid,ownerEmail:String(user.email||'').slice(0,120),
+      label:$('lab').value.trim().slice(0,60)||'Mon téléphone',
+      consent:true,consentAt:now,
+      adminConsent:adm,adminConsentAt:adm?now:null,
+      createdAt:serverTimestamp()});
+    myId=r.id;localStorage.setItem('fd_id',myId);reported=true;
+    $('regBox').hidden=true;report();
+  }catch(e){err.textContent='Enregistrement impossible : '+msg(e)}
+};
+
+/* ---------- affichage des appareils (mise à jour sur place : la carte ne clignote pas) ---------- */
+const mapUrl=(la,ln)=>'https://www.openstreetmap.org/export/embed.html?bbox='+[ln-.004,la-.003,ln+.004,la+.003].join(',')+'&layer=mapnik&marker='+la+','+ln;
+function mk(id){
+  const el=document.createElement('div');el.className='card';el.dataset.id=id;
+  el.innerHTML='<div><b class="ti"></b> <span class="me mu"></span> <b class="lostb"></b></div>'
+    +'<div class="adm"></div><div class="mapbox"></div><div class="mu pos"></div>'
+    +'<div class="mu selfnote" hidden>Ce téléphone envoie sa position toutes les minutes tant que cette page reste ouverte.</div>'
+    +'<div><button data-a="ring">🔔 Faire sonner</button><button data-a="lost"></button><button data-a="adm"></button><button data-a="audio" hidden>🔊 Activer la sonnerie sur ce téléphone</button><button data-a="del">🗑 Retirer</button></div>';
+  return el;
+}
+function paint(el,d,s){
+  const q=c=>el.querySelector(c),me=d.id===myId;
+  q('.ti').textContent='📱 '+(d.label||'Téléphone');
+  q('.me').textContent=me?'(cet appareil)':'';
+  q('.lostb').textContent=s.lost?'· DÉCLARÉ PERDU':'';
+  const a=q('.adm');a.className='adm'+(d.adminConsent?' on':'');
+  a.textContent=d.adminConsent?"👁 L'administrateur SHAMAN CHOOZ peut voir la position (lecture seule).":"🔒 L'administrateur ne peut pas voir ce téléphone.";
+  const la=num(s.lat),ln=num(s.lng),has=la!==null&&ln!==null,key=has?la+','+ln:'';
+  const mb=q('.mapbox');
+  if(mb.dataset.k!==key){mb.dataset.k=key;mb.innerHTML='';if(has){const f=document.createElement('iframe');f.loading='lazy';f.title='Carte';f.src=mapUrl(la,ln);mb.appendChild(f)}}
+  const p=q('.pos');
+  if(has){
+    p.textContent='Précision ±'+(num(s.acc)??'?')+' m'+(num(s.bat)!==null?' · 🔋 '+s.bat+'%':'')+' · position '+ago(s.ts)+' · ';
+    const l=document.createElement('a');l.href='https://www.google.com/maps?q='+la+','+ln;l.target='_blank';l.rel='noopener';l.textContent='Ouvrir dans Maps';p.appendChild(l);
+  }else p.textContent="Aucune position reçue pour l'instant.";
+  q('[data-a="lost"]').textContent=s.lost?'✅ Retrouvé':'🔒 Marquer perdu';
+  q('[data-a="adm"]').textContent=d.adminConsent?"🚫 Retirer l'accès admin":"👁 Autoriser l'admin";
+  q('.selfnote').hidden=!me;
+  q('[data-a="audio"]').hidden=!me||!!(ac&&ac.state==='running');
+}
+function draw(){
+  const box=$('list'),ids=new Set(devs.map(d=>d.id));
+  cards.forEach((el,id)=>{if(!ids.has(id)){el.remove();cards.delete(id)}});
+  devs.forEach(d=>{let el=cards.get(d.id);if(!el){el=mk(d.id);cards.set(d.id,el);box.appendChild(el)}paint(el,d,st[d.id]||{})});
+  $('empty').hidden=devs.length>0;
+}
+setInterval(()=>{if(uid)draw()},30000); // rafraîchit les « il y a X min »
+
+$('list').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const el=b.closest('.card'),id=el.dataset.id,a=b.dataset.a,s=st[id]||{},d=devs.find(x=>x.id===id);
+  if(!d)return;
+  try{
+    if(a==='audio'){unlockAudio();return}
+    if(a==='ring')await setDoc(sref(id),{ringAt:Date.now(),msg:s.lostMsg||''},{merge:true});
+    else if(a==='lost'){
+      let m='';
+      if(!s.lost){m=prompt("Message affiché sur le téléphone (ex. numéro pour me joindre) :",'');if(m===null)return}
+      await setDoc(sref(id),{lost:!s.lost,lostMsg:String(m).slice(0,200)},{merge:true});
+    }
+    else if(a==='adm'){
+      const on=!d.adminConsent;
+      if(on&&!confirm("Autoriser l'administrateur SHAMAN CHOOZ à voir la position de ce téléphone ?"))return;
+      await updateDoc(doc(db,'find_devices',id),{adminConsent:on,adminConsentAt:on?Date.now():null});
+    }
+    else if(a==='del'&&confirm('Retirer cet appareil et effacer sa position ?')){
+      await deleteDoc(sref(id));await deleteDoc(doc(db,'find_devices',id));
+      if(id===myId){localStorage.removeItem('fd_id');myId=null}
+    }
+  }catch(x){alert('Action impossible : '+msg(x))}
 };
 </script></body></html>

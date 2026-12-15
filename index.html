@@ -1754,12 +1754,14 @@ html[data-kind="frame"] .theme-ground::before{
       <div id="page-telephone" class="admin-page" style="display:none;">
         <a href="#admin" class="page-back">← Retour</a>
         <div class="card">
-          <h2>📍 Retrouver mon téléphone (compte propriétaire)</h2>
-          <p class="lp-note">Comme Find My Device : chaque client crée <b>son compte</b>, enregistre <b>lui-même</b> son téléphone en donnant son consentement, puis se connecte pour le localiser, le faire sonner ou le déclarer perdu. <b>Seul le propriétaire</b> voit la position : l'administrateur n'y a pas accès.</p>
+          <h2>📍 Retrouver mon téléphone (comptes clients)</h2>
+          <p class="lp-note">Comme Find My Device : chaque client crée <b>son compte</b>, enregistre <b>lui-même</b> son téléphone en cochant <b>deux cases</b> — la 1re pour son consentement, la 2e (facultative) pour que <b>vous, l'administrateur</b>, voyiez aussi la position — puis se connecte pour le localiser, le faire sonner ou le déclarer perdu. Vous voyez ici, <b>en lecture seule</b>, uniquement les téléphones dont le propriétaire a coché la 2e case ; il peut la retirer à tout moment.</p>
           <input id="fdLink" readonly onclick="this.select()">
           <div class="lp-tools"><button type="button" id="fdCopy">📋 Copier le lien client</button><button type="button" id="fdShare">📤 Partager</button></div>
+          <div id="fdQr" style="margin-top:12px;display:inline-block;padding:8px;background:#fff;border-radius:10px;"></div>
+          <p class="lp-note">Faites scanner ce QR code ou envoyez le lien : le client l'ouvre <b>sur le téléphone à retrouver</b>.</p>
         </div>
-        <div class="card"><h3>📱 Appareils enregistrés (sans position)</h3><div id="fdList" class="lp-note">Chargement…</div></div>
+        <div class="card"><h3>📱 Téléphones visibles (<span id="fdCount">0</span>)</h3><div id="fdList" class="lp-note">Chargement…</div></div>
       </div>
 
       <div id="page-telechargement" class="admin-page" style="display:none;">
@@ -7829,6 +7831,9 @@ window.__notifInit = function(){
 .lp-bar i{display:block;height:100%;background:linear-gradient(90deg,#dc2626,#f59e0b,#16a34a)}
 .lp-row{font-size:13px;margin:3px 0;line-height:1.5}.lp-more{margin-top:10px;font-size:13px}
 .lp-pick{display:block;width:100%;text-align:left;margin:5px 0}
+.fd-card{border:1px solid rgba(127,127,127,.35);border-radius:12px;padding:12px;margin:10px 0}
+.fd-card .fd-lost{color:#dc2626;font-weight:700}
+.fd-map iframe{width:100%;height:210px;border:0;border-radius:10px;margin-top:8px}
 </style>
 <script>
 (function(){
@@ -7958,23 +7963,71 @@ window.__notifInit = function(){
 </script>
 <script>
 (function(){
-  const $=i=>document.getElementById(i),E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const $=i=>document.getElementById(i);
+  const num=v=>typeof v==='number'&&isFinite(v)?v:null;
+  const ago=t=>{if(!t)return'jamais';const s=Math.max(0,(Date.now()-t)/1e3|0);return s<90?"à l'instant":s<3600?'il y a '+(s/60|0)+' min':s<86400?'il y a '+(s/3600|0)+' h':'il y a '+(s/86400|0)+' j'};
   const url=location.origin+location.pathname.replace(/[^/]*$/,'')+'retrouver-mon-telephone.html';
-  let un=null;
+  let un=null,subs={},st={},devs=[],cards={},tick=null,qrDone=false;
+  function stop(){
+    if(un){un();un=null}
+    Object.keys(subs).forEach(k=>subs[k]());subs={};st={};devs=[];cards={};clearInterval(tick);tick=null;
+    const l=$('fdList');if(l)l.textContent='Chargement…';
+  }
+  function mk(id){
+    const el=document.createElement('div');el.className='fd-card';el.dataset.id=id;
+    el.innerHTML='<div><b class="ti"></b> <span class="fd-lost"></span></div><div class="lp-note ow"></div><div class="fd-map"></div><div class="lp-note pos"></div><div class="lp-tools"><button type="button" class="lp-btn" data-fd="'+id+'">Révoquer</button></div>';
+    return el;
+  }
+  function paint(el,d,s){
+    const q=c=>el.querySelector(c);
+    q('.ti').textContent='📱 '+(d.label||'Téléphone');
+    q('.fd-lost').textContent=s.lost?'· DÉCLARÉ PERDU'+(s.lostMsg?' — '+s.lostMsg:''):'';
+    q('.ow').textContent='Propriétaire : '+(d.ownerEmail||'—')+' · accès autorisé le '+(d.adminConsentAt?new Date(d.adminConsentAt).toLocaleDateString('fr-FR'):'—');
+    const la=num(s.lat),ln=num(s.lng),has=la!==null&&ln!==null,key=has?la+','+ln:'';
+    const mb=q('.fd-map');
+    if(mb.dataset.k!==key){mb.dataset.k=key;mb.innerHTML='';if(has){const f=document.createElement('iframe');f.loading='lazy';f.title='Carte';f.src='https://www.openstreetmap.org/export/embed.html?bbox='+[ln-.004,la-.003,ln+.004,la+.003].join(',')+'&layer=mapnik&marker='+la+','+ln;mb.appendChild(f)}}
+    const p=q('.pos');
+    if(has){
+      p.textContent='Précision ±'+(num(s.acc)!==null?s.acc:'?')+' m'+(num(s.bat)!==null?' · 🔋 '+s.bat+'%':'')+' · position '+ago(s.ts)+' · ';
+      const a=document.createElement('a');a.href='https://www.google.com/maps?q='+la+','+ln;a.target='_blank';a.rel='noopener';a.textContent='Ouvrir dans Maps';p.appendChild(a);
+    }else p.textContent=s.denied?'Position non accessible (autorisation retirée par le propriétaire ?).':"Aucune position reçue pour l'instant (le téléphone doit avoir la page ouverte).";
+  }
+  function draw(){
+    const box=$('fdList');if(!box)return;
+    $('fdCount').textContent=devs.length;
+    Array.from(box.childNodes).forEach(n=>{if(n.nodeType===3)n.remove()});
+    const ids=new Set(devs.map(d=>d.id));
+    Object.keys(cards).forEach(id=>{if(!ids.has(id)){cards[id].remove();delete cards[id]}});
+    devs.forEach(d=>{let el=cards[d.id];if(!el){el=mk(d.id);cards[d.id]=el;box.appendChild(el)}paint(el,d,st[d.id]||{})});
+    const n=box.querySelector('.fd-none');
+    if(!devs.length){if(!n)box.insertAdjacentHTML('afterbegin','<span class="fd-none">Aucun téléphone visible pour l\'instant : le client doit cocher la 2e case (accès de l\'administrateur).</span>')}
+    else if(n)n.remove();
+  }
   function start(){
     if(un||!(window.__fb&&window.__db&&window.__isAdminUser&&window.__isAdminUser()))return;
-    $('fdLink').value=url;const{collection,onSnapshot,deleteDoc,doc}=window.__fb;
-    un=onSnapshot(collection(window.__db,'find_devices'),sn=>{
-      $('fdList').innerHTML=sn.docs.map(d=>{const x=d.data();return '<div class="lp-row">📱 <b>'+E(x.label)+'</b> · consentement le '+(x.consentAt?new Date(x.consentAt).toLocaleDateString('fr-FR'):'—')+' <button class="lp-btn" data-fd="'+d.id+'">Révoquer</button></div>'}).join('')||'Aucun appareil enregistré pour l\'instant.';
-    },()=>{$('fdList').textContent='Accès refusé : connectez-vous à l\'espace administrateur.';});
+    $('fdLink').value=url;
+    if(!qrDone&&window.QRCode){try{new QRCode($('fdQr'),{text:url,width:150,height:150});qrDone=true}catch(x){}}
+    const{collection,onSnapshot,query,where,doc}=window.__fb,db=window.__db;
+    // l'administrateur ne lit QUE les appareils dont le propriétaire a donné son accord (règles Firestore)
+    un=onSnapshot(query(collection(db,'find_devices'),where('adminConsent','==',true)),sn=>{
+      devs=sn.docs.map(d=>({id:d.id,...d.data()}));
+      const ids=new Set(devs.map(d=>d.id));
+      Object.keys(subs).forEach(id=>{if(!ids.has(id)){subs[id]();delete subs[id];delete st[id]}});
+      devs.forEach(d=>{if(!subs[d.id])subs[d.id]=onSnapshot(doc(db,'find_devices',d.id,'private','state'),s=>{st[d.id]=s.exists()?s.data():{};draw()},()=>{st[d.id]={denied:true};draw()})});
+      draw();
+    },()=>{$('fdList').textContent="Accès refusé : connectez-vous à l'espace administrateur (et publiez les nouvelles règles Firestore).";});
+    tick=setInterval(draw,30000);
   }
   const route=()=>{if(location.hash==='#admin-telephone')start();};
   window.addEventListener('hashchange',route);window.addEventListener('firebase-ready',route);
-  window.addEventListener('auth-changed',()=>{if(un){un();un=null;}route();});route();
+  window.addEventListener('auth-changed',()=>{stop();route();});route();
   document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button');if(!t)return;
     if(t.id==='fdCopy'){navigator.clipboard&&navigator.clipboard.writeText(url);t.textContent='✅ Copié';}
     else if(t.id==='fdShare'){navigator.share?navigator.share({title:'Retrouver mon téléphone',url}).catch(()=>{}):prompt('Lien à envoyer :',url);}
-    else if(t.dataset.fd&&confirm('Révoquer cet appareil ? Le propriétaire devra le réenregistrer.'))window.__fb.deleteDoc(window.__fb.doc(window.__db,'find_devices',t.dataset.fd));});
+    else if(t.dataset.fd&&confirm('Retirer ce téléphone de la liste ? Le propriétaire devra le réenregistrer.')){
+      const{doc,deleteDoc}=window.__fb,db=window.__db,id=t.dataset.fd;
+      deleteDoc(doc(db,'find_devices',id,'private','state')).catch(()=>{}).then(()=>deleteDoc(doc(db,'find_devices',id))).catch(x=>alert('Action impossible : '+(x.code||x.message)));
+    }});
 })();
 </script>
 </body>
