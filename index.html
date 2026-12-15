@@ -1782,6 +1782,28 @@ html[data-kind="frame"] .theme-ground::before{
           <p class="lp-note">Gardez cette page ouverte : l'alarme ne sonne que si elle est affichée. Le radar voit uniquement les téléphones dont le Wi-Fi est activé et qui se connectent au hotspot.</p>
         </div>
         <div id="lpList"></div>
+        <div class="card" id="geoCard">
+          <h2>📍 Carte GPS du lieu</h2>
+          <p class="lp-note">Le routeur ne peut pas donner le GPS exact du téléphone : il mesure seulement <b>à quelle distance de lui</b> le téléphone se trouve. La carte épingle donc la <b>borne Wi-Fi</b> (position GPS définie une seule fois) et trace autour d'elle le <b>cercle où se trouve le téléphone</b>, mis à jour avec le signal. Quand le téléphone quitte la zone, le pin reste sur le <b>dernier lieu où il a été vu</b>.</p>
+          <details id="geoSetupBox" style="margin:8px 0"><summary><b>⚙️ Position GPS de la borne Wi-Fi</b></summary>
+            <div id="geoRouterInfo" class="lp-live" style="margin-top:8px"></div>
+            <p class="lp-note">Placez-vous <b>à côté du routeur</b>, activez la localisation du téléphone, puis touchez le bouton : la position est enregistrée pour toujours. Vous pourrez la corriger en faisant glisser le pin 📡 sur la carte.</p>
+            <div class="lp-tools"><button type="button" id="geoHere" class="lp-btn lp-main">📍 Définir la borne avec ma position actuelle</button></div>
+            <input id="geoManual" placeholder="Ou collez les coordonnées (ex : 5.3364, -4.0267) ou un lien Google Maps" autocomplete="off">
+            <div class="lp-tools"><button type="button" id="geoManualBtn" class="lp-btn">💾 Enregistrer ces coordonnées</button></div>
+          </details>
+          <div id="geoChips" class="lp-tools"></div>
+          <div id="geoMap" style="display:none"></div>
+          <div id="geoInfo" class="lp-note"></div>
+          <div class="lp-tools">
+            <button type="button" id="geoGuideBtn" class="lp-btn lp-main">🧭 Me guider vers le lieu</button>
+            <button type="button" id="geoRecenter" class="lp-btn">🎯 Recentrer</button>
+            <button type="button" class="lp-btn" data-g="gm">🗺️ Google Maps</button>
+            <button type="button" class="lp-btn" data-g="nav">🚶 Itinéraire à pied</button>
+          </div>
+          <div id="geoErr" class="lp-err"></div>
+          <div id="geoGuide" class="geo-guide"></div>
+        </div>
         <div class="card"><details><summary><b>📶 Appareils vus sur le Wi-Fi</b></summary><div id="lpDevices" style="margin-top:8px"></div></details></div>
         <div class="card"><h3>📱 Téléphones visibles (<span id="fdCount">0</span>)</h3><div id="fdList" class="lp-note">Chargement…</div></div>
       </div>
@@ -7856,6 +7878,10 @@ window.__notifInit = function(){
 .fd-card{border:1px solid rgba(127,127,127,.35);border-radius:12px;padding:12px;margin:10px 0}
 .fd-card .fd-lost{color:#dc2626;font-weight:700}
 .fd-map iframe{width:100%;height:210px;border:0;border-radius:10px;margin-top:8px}
+#page-telephone .lp-btn.act{background:#16a34a;color:#fff;border-color:#16a34a}
+#geoMap{height:320px;border-radius:12px;overflow:hidden;margin-top:8px;position:relative;z-index:0;isolation:isolate}
+.geo-ico{background:none;border:0}.geo-ico span{display:block;font-size:24px;line-height:30px;text-align:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.geo-guide{text-align:center}.geo-arrow{width:96px;height:96px;margin:6px auto}
 </style>
 <script>
 (function(){
@@ -7870,7 +7896,7 @@ window.__notifInit = function(){
   const MO={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
   const hd=(d,t)=>{const m=/^([a-z]{3})\/(\d+)\/(\d{4})$/i.exec(d||''),h=/^(\d+):(\d+):?(\d*)/.exec(t||'');return m&&h?new Date(+m[3],MO[m[1].toLowerCase()],+m[2],+h[1],+h[2],+(h[3]||0)).getTime():0;};
   const ago=ms=>{if(!ms)return '—';const s=Math.max(0,Math.round((Date.now()-ms)/1000));return s<60?"à l'instant":s<3600?'il y a '+Math.round(s/60)+' min':s<86400?'il y a '+Math.round(s/3600)+' h':'il y a '+Math.round(s/86400)+' j';};
-  const S={act:[],hosts:[],wifi:[],leases:[],hist:[],ts:{},items:[],on:{},close:{},cands:[]};
+  const S={act:[],hosts:[],wifi:[],leases:[],hist:[],ts:{},items:[],on:{},close:{},cands:[],router:null};
   let unsubs=[],started=false,lastSave=0,lastRefresh=0,firstLoad=true;
 
   function beep(){try{const c=new(window.AudioContext||window.webkitAudioContext)();[0,.3,.6,.9].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=t%.6?660:990;g.gain.value=.25;o.start(c.currentTime+t);o.stop(c.currentTime+t+.2);});}catch(e){}}
@@ -7917,7 +7943,7 @@ window.__notifInit = function(){
         body='<div class="lp-row"><b>🟢 DANS LA ZONE DU WI-FI EN CE MOMENT</b></div>'
           +(d!==null?'<div class="lp-bar"><i style="width:'+Math.max(4,Math.min(100,2*(d+100)))+'%"></i></div><div class="lp-row">'+prox(d)+' · '+d+' dBm'+(st.w[2]?' · '+E(st.w[2]):'')+'</div>':'')
           +'<div class="lp-row">IP '+E(ip)+(nom?' · nom « '+E(nom)+' »':'')+(st.a?' · ticket '+E(st.a[0]):'')+' · MAC '+E(fmac(st.k))+'</div>'
-          +'<div class="lp-row">Marchez en regardant la barre : plus elle monte, plus vous êtes près du téléphone.</div>';
+          +'<div class="lp-row">La barre mesure la distance entre le téléphone et la borne Wi-Fi (pas vous) : elle ne bouge pas quand vous marchez. Le téléphone est dans le cercle de la carte GPS, autour de la borne.</div>';
       }else{
         body='<div class="lp-row"><b>🔴 Pas à portée du Wi-Fi maintenant</b> (éteint, sans batterie, Wi-Fi coupé ou hors de la zone de couverture).</div>';
       }
@@ -7926,11 +7952,12 @@ window.__notifInit = function(){
         +(st.hist&&st.hist.t>=(it.seen||0)?' (via ticket '+E(st.hist.code)+')':'')+'</div>';
     }
     return '<div class="card lp-item '+(st&&st.on?'on':'off')+'"><h3 style="margin:0 0 6px">'+E(it.label)+'</h3>'
-      +'<div class="lp-row">🎫 '+E(it.ticket||'—')+' · 📞 '+E(it.phone||'—')+' · MAC '+E(fmac(it.mac)||'—')+'</div>'+body
+      +'<div class="lp-row">🎫 '+E(it.ticket||'—')+' · 📞 '+E(it.phone||'—')+' · MAC '+E(fmac(it.mac)||'—')+'</div>'+body+geoRow(it,i)
       +'<div class="lp-tools"><button class="lp-btn" data-a="blk" data-i="'+i+'">🚫 Commande : bloquer sur le Wi-Fi</button><button class="lp-btn" data-a="unb" data-i="'+i+'">♻️ Commande : débloquer</button><button class="lp-btn" data-a="del" data-i="'+i+'">✅ Retrouvé / retirer</button></div></div>';
   }
 
   function render(){
+    setTimeout(()=>{try{geoRender();}catch(e){console.error('geo',e);}},0);
     const fresh=Date.now()-Math.max(S.ts.hosts||0,S.ts.active||0,S.ts.radar||0)<180000,box=$('lpLive');
     box.className='lp-live '+(fresh?'ok':'ko');
     box.textContent=fresh?'📡 Radar actif sur '+SSID+' — '+S.hosts.length+' appareil(s) vu(s), '+S.wifi.length+' en Wi-Fi':"⚠️ Le routeur n'envoie plus rien : vérifiez qu'il est allumé, branché à internet, et que les scripts shaman-live et shaman-radar tournent.";
@@ -7948,13 +7975,244 @@ window.__notifInit = function(){
       const wasClose=!!S.close[it.id],isClose=now&&d!==null&&(d>=-55||(wasClose&&d>=-62));
       let fired=false;
       if(st&&now&&Date.now()-(it.seen||0)>300000&&Date.now()-lastSave>60000){it.seen=Date.now();changed=true;}
+      if(now&&S.router&&dbLoaded&&(!it.last||Date.now()-(it.last.ts||0)>300000||was===false)&&Date.now()-lastSave>20000){it.last={lat:S.router.lat,lng:S.router.lng,r:zoneR(d),d:d,ts:Date.now()};changed=true;}
       if(was===false&&now){alarm(it,'Attention ! '+it.label+' vient d\'entrer dans la zone du Wi-Fi Shaman. Il est connecté.');fired=true;}
       if(isClose&&!wasClose&&!fired)alarm(it,it.label+' est très proche de la borne Wi-Fi. Cherchez autour de vous.');
       S.on[it.id]=now;S.close[it.id]=isClose;
     });
     if(changed)save(); render(); refreshCodes();
   }
-  async function save(){try{lastSave=Date.now();await window.__fb.setDoc(window.__fb.doc(window.__db,'meta','lost_phones'),{items:JSON.stringify(S.items)});}catch(e){$('lpErr').textContent='Enregistrement impossible : reconnectez-vous à l\'espace admin.';}}
+  async function save(){if(!dbLoaded)return;try{lastSave=Date.now();await window.__fb.setDoc(window.__fb.doc(window.__db,'meta','lost_phones'),{items:JSON.stringify(S.items),router:JSON.stringify(S.router||null)});}catch(e){$('lpErr').textContent='Enregistrement impossible : reconnectez-vous à l\'espace admin.';}}
+
+  /* ================= 📍 CARTE GPS : lieu où le téléphone est trouvé sur le Wi-Fi ================= */
+  /* Le routeur mesure la distance téléphone <-> borne (signal en dBm). Le lieu GPS = la borne (position définie une fois)
+     + un cercle de distance estimée. Hors zone : le pin reste sur le dernier lieu où le téléphone a été vu. */
+  let dbLoaded=false,LM=null,LG=null,LMe=null,lmLoading=null;
+  const GEO={sel:null,fit:false,fail:false,wid:null,me:null,hdg:null,focus:false,drag:false,sig:'',init:false,lu:0};
+  const estM=d=>d==null?null:Math.min(80,Math.max(2,Math.pow(10,(-42-d)/30)));
+  const zoneR=d=>d==null?25:Math.min(80,Math.max(8,Math.round(estM(d)*1.6)));
+  const rad=x=>x*Math.PI/180;
+  const hav=(a,b)=>{const R=6371000,dl=rad(b.lat-a.lat),dg=rad(b.lng-a.lng),x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dg/2)*Math.sin(dg/2);return 2*R*Math.asin(Math.sqrt(x));};
+  const brg=(a,b)=>{const y=Math.sin(rad(b.lng-a.lng))*Math.cos(rad(b.lat)),x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lng-a.lng));return (Math.atan2(y,x)*180/Math.PI+360)%360;};
+  const CARD8=['Nord','Nord-Est','Est','Sud-Est','Sud','Sud-Ouest','Ouest','Nord-Ouest'];
+  const cardi=b=>CARD8[Math.round(b/45)%8];
+  const gmView=t=>'https://www.google.com/maps?q='+t.lat+','+t.lng;
+  const gmNav=t=>'https://www.google.com/maps/dir/?api=1&destination='+t.lat+','+t.lng+'&travelmode=walking';
+  const dm=m=>m>=1000?(m/1000).toFixed(1).replace('.',',')+' km':Math.round(m)+' m';
+  const gerr=m=>{const e=$('geoErr');if(e)e.textContent=m||'';};
+
+  /* lieu d'un téléphone : zone de la borne s'il est sur le Wi-Fi, sinon dernier lieu connu */
+  function target(it){
+    if(!it) return null;
+    const st=status(it);
+    if(st&&st.on&&S.router){const d=st.w?sig(st.w):null;return{lat:S.router.lat,lng:S.router.lng,r:zoneR(d),live:true,d:d,ts:Date.now()};}
+    if(it.last&&typeof it.last.lat==='number'&&typeof it.last.lng==='number')return{lat:it.last.lat,lng:it.last.lng,r:it.last.r||25,live:false,d:it.last.d,ts:it.last.ts||0};
+    return null;
+  }
+  function selItem(){return S.items.find(x=>x.id===GEO.sel)||S.items.find(x=>{const s=status(x);return s&&s.on;})||S.items[0]||null;}
+
+  /* ligne « lieu » + boutons, dans la fiche de chaque téléphone surveillé */
+  function geoRow(it,i){
+    const t=target(it);
+    if(!t) return '<div class="lp-row">📍 '+(S.router?"Aucun lieu enregistré pour l'instant : le pin se placera dès que le téléphone apparaîtra sur le Wi-Fi.":"Pour voir le lieu sur une carte GPS, définissez d'abord la position de la borne dans « Carte GPS du lieu » (plus bas).")+'</div>';
+    return '<div class="lp-row">📍 <b>'+(t.live?'Lieu actuel : zone de la borne Wi-Fi':'Dernier lieu connu ('+ago(t.ts)+')')+'</b> · à moins de ~'+t.r+' m · GPS '+t.lat.toFixed(5)+', '+t.lng.toFixed(5)+'</div>'
+      +'<div class="lp-tools"><button type="button" class="lp-btn lp-main" data-g="map" data-i="'+i+'">📍 Voir sur la carte</button><button type="button" class="lp-btn" data-g="nav" data-i="'+i+'">🚶 Itinéraire</button><button type="button" class="lp-btn" data-g="cp" data-i="'+i+'">📋 Copier GPS</button></div>';
+  }
+
+  /* Leaflet (carte) chargé à la demande ; repli sur la carte OpenStreetMap intégrée s'il ne charge pas */
+  function loadLeaflet(){
+    if(window.L&&L.map) return Promise.resolve();
+    if(lmLoading) return lmLoading;
+    lmLoading=new Promise((ok,ko)=>{
+      const l=document.createElement('link');l.rel='stylesheet';l.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(l);
+      const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+      s.onload=ok;s.onerror=()=>{lmLoading=null;ko(new Error('leaflet'));};document.head.appendChild(s);
+    });
+    return lmLoading;
+  }
+  function geoFallback(c){
+    const box=$('geoMap');if(!box)return;const k=c.lat+','+c.lng;
+    if(box.dataset.k===k)return;box.dataset.k=k;
+    box.innerHTML='<iframe title="Carte" style="width:100%;height:100%;border:0" src="https://www.openstreetmap.org/export/embed.html?bbox='+[c.lng-.002,c.lat-.0015,c.lng+.002,c.lat+.0015].join(',')+'&layer=mapnik&marker='+c.lat+','+c.lng+'"></iframe>';
+  }
+  function setRouter(lat,lng,acc){
+    S.router={lat:Math.round(lat*1e6)/1e6,lng:Math.round(lng*1e6)/1e6,acc:acc==null?null:Math.round(acc),ts:Date.now()};
+    GEO.fit=false;save();render();
+  }
+
+  function geoDraw(){
+    const box=$('geoMap'),pg=$('page-telephone');
+    if(!box||!pg||pg.offsetParent===null) return;
+    const R=S.router,targets=S.items.map((it,i)=>({it:it,i:i,t:target(it)})).filter(x=>x.t);
+    if(!R&&!targets.length){box.style.display='none';return;}
+    box.style.display='block';
+    const c0=R||targets[0].t;
+    if(GEO.fail){geoFallback(c0);return;}
+    if(!window.L||!L.map){loadLeaflet().then(geoDraw,()=>{GEO.fail=true;geoFallback(c0);});return;}
+    if(!LM){
+      LM=L.map(box,{zoomControl:true}).setView([c0.lat,c0.lng],18);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(LM);
+      LG=L.layerGroup().addTo(LM);
+    }
+    LM.invalidateSize();
+    if(GEO.drag) return;
+    LG.clearLayers();
+    const sel=selItem(),pts=[];
+    const ico=(e,ax)=>L.divIcon({className:'geo-ico',html:'<span>'+e+'</span>',iconSize:[30,30],iconAnchor:[ax,15]});
+    if(R){
+      const rm=L.marker([R.lat,R.lng],{icon:ico('📡',15),draggable:true,zIndexOffset:900}).addTo(LG)
+        .bindPopup('<b>Borne '+E(SSID)+'</b><br>Position GPS de la borne.<br>Faites glisser le pin pour la corriger.');
+      rm.on('dragstart',()=>{GEO.drag=true;});
+      rm.on('dragend',()=>{GEO.drag=false;const p=rm.getLatLng();setRouter(p.lat,p.lng,null);});
+      pts.push(L.latLng(R.lat,R.lng));
+    }
+    const n=targets.length;
+    targets.forEach((x,k)=>{
+      const t=x.t,isSel=sel&&x.it.id===sel.id,col=t.live?'#16a34a':'#dc2626';
+      const ci=L.circle([t.lat,t.lng],{radius:t.r,color:col,weight:isSel?4:2,fillColor:col,fillOpacity:t.live?.2:.1,dashArray:t.live?null:'6 6'}).addTo(LG);
+      const bb=ci.getBounds();pts.push(bb.getNorthEast(),bb.getSouthWest());
+      const ax=15-(k-(n-1)/2)*26; /* décale les pins quand plusieurs téléphones sont au même endroit */
+      const mk=L.marker([t.lat,t.lng],{icon:ico(t.live?'📱':'📵',ax),zIndexOffset:isSel?800:600}).addTo(LG);
+      mk.bindPopup('<b>'+E(x.it.label)+'</b><br>'+(t.live?'🟢 Dans la zone du Wi-Fi maintenant<br>À moins de ~'+t.r+' m de la borne'+(t.d!=null?' · '+t.d+' dBm':''):'🔴 Dernier lieu connu<br>Vu '+ago(t.ts))+'<br>GPS '+t.lat.toFixed(5)+', '+t.lng.toFixed(5));
+      if(isSel&&GEO.focus){GEO.focus=false;mk.openPopup();}
+    });
+    if(GEO.me)pts.push(L.latLng(GEO.me.lat,GEO.me.lng));
+    if(!GEO.fit&&pts.length){GEO.fit=true;LM.fitBounds(L.latLngBounds(pts),{padding:[30,30],maxZoom:19});}
+    geoMe();
+  }
+  /* votre position (point bleu) : couche à part, mise à jour sans redessiner le reste */
+  function geoMe(){
+    if(!LM) return;
+    if(!LMe)LMe=L.layerGroup().addTo(LM);
+    LMe.clearLayers();
+    if(!GEO.me) return;
+    L.circle([GEO.me.lat,GEO.me.lng],{radius:Math.max(3,GEO.me.acc||5),color:'#2563eb',weight:1,fillOpacity:.15}).addTo(LMe);
+    L.circleMarker([GEO.me.lat,GEO.me.lng],{radius:7,color:'#fff',weight:2,fillColor:'#2563eb',fillOpacity:1}).addTo(LMe).bindPopup('Vous êtes ici');
+  }
+
+  function geoRender(){
+    if(!$('geoCard')) return;
+    const R=S.router,ri=$('geoRouterInfo');
+    ri.className='lp-live '+(R?'ok':'ko');
+    ri.textContent=R?'📡 Borne définie : '+R.lat.toFixed(6)+', '+R.lng.toFixed(6)+(R.acc!=null?' (±'+R.acc+' m)':''):'⚠️ Position GPS de la borne non définie : faites-le une fois, debout à côté du routeur.';
+    const sb=$('geoSetupBox');if(sb&&dbLoaded&&!GEO.init){GEO.init=true;sb.open=!R;}
+    const sel=selItem(),sg=S.items.map(x=>x.id+x.label).join('|')+'|'+(sel?sel.id:'');
+    if(sg!==GEO.sig){GEO.sig=sg;$('geoChips').innerHTML=S.items.length>1?S.items.map(x=>'<button type="button" class="lp-btn'+(sel&&x.id===sel.id?' act':'')+'" data-g="sel" data-id="'+E(x.id)+'">'+E(x.label)+'</button>').join(''):'';}
+    const t=target(sel),inf=$('geoInfo');
+    if(!sel)inf.textContent='Ajoutez un téléphone à surveiller (en haut de la page) : son lieu apparaîtra ici.';
+    else if(!t)inf.textContent=R?'Aucun lieu enregistré pour « '+sel.label+' » : dès qu\'il apparaîtra sur le Wi-Fi, le pin se placera sur la carte.':'Définissez d\'abord la position de la borne (ci-dessus).';
+    else if(t.live)inf.textContent='🟢 « '+sel.label+' » est dans la zone du Wi-Fi : à moins de ~'+t.r+' m de la borne'+(t.d!=null?' (signal '+t.d+' dBm)':'')+'. Il se trouve dans le cercle vert de la carte. GPS de la zone : '+t.lat.toFixed(6)+', '+t.lng.toFixed(6);
+    else inf.textContent='🔴 « '+sel.label+' » n\'est plus à portée du Wi-Fi. Dernier lieu connu (cercle rouge) : vu '+ago(t.ts)+', à moins de ~'+t.r+' m de la borne. Il peut encore s\'y trouver, éteint ou Wi-Fi coupé.';
+    geoDraw();guideUpdate(true);
+  }
+
+  /* définir la position de la borne : GPS du téléphone de l'administrateur (meilleure mesure sur 10 s) ou coordonnées collées */
+  function geoHere(btn){
+    gerr('');
+    if(!navigator.geolocation){gerr("Ce navigateur n'a pas de GPS.");return;}
+    const old=btn.textContent;btn.disabled=true;btn.textContent='⏳ Mesure du GPS (10 s)… ne bougez pas';
+    let best=null,fin=false,er=false;
+    const done=()=>{
+      if(fin)return;fin=true;navigator.geolocation.clearWatch(id);btn.disabled=false;btn.textContent=old;
+      if(!best){if(!er)gerr("GPS indisponible : activez la localisation du téléphone, autorisez ce site, puis réessayez à l'air libre.");return;}
+      setRouter(best.lat,best.lng,best.acc);
+      if(best.acc>30)gerr('Précision faible (±'+Math.round(best.acc)+" m). Réessayez à l'air libre, ou faites glisser le pin 📡 sur la carte pour le corriger.");
+    };
+    const id=navigator.geolocation.watchPosition(p=>{if(!best||p.coords.accuracy<best.acc)best={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};},
+      e=>{er=true;gerr(e.code===1?'Localisation refusée : autorisez la position pour ce site dans le navigateur.':'GPS indisponible pour le moment.');done();},
+      {enableHighAccuracy:true,maximumAge:0,timeout:15000});
+    setTimeout(done,10000);
+  }
+  function parseLL(s){
+    s=String(s||'');
+    let m=/@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(s)||/[?&](?:q|ll|query|destination)=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/.exec(s)||/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(s)||/(?:^|[^\d.-])(-?\d{1,2}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)/.exec(s);
+    if(!m){const c=/(?:^|[^\d,.-])(-?\d{1,2},\d+)\s*[;\s]\s*(-?\d{1,3},\d+)/.exec(s);if(c)m=[c[0],c[1].replace(',','.'),c[2].replace(',','.')];}
+    if(!m)return null;
+    const a=parseFloat(m[1]),b=parseFloat(m[2]);
+    return isFinite(a)&&isFinite(b)&&Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:null;
+  }
+  function geoManual(){
+    const v=parseLL($('geoManual').value);
+    if(!v){gerr('Coordonnées non reconnues. Exemple : 5.3364, -4.0267 (ou collez un lien Google Maps).');return;}
+    gerr('');setRouter(v[0],v[1],null);$('geoManual').value='';
+  }
+
+  /* guidage : flèche + distance + direction depuis votre position GPS jusqu'à la zone du téléphone */
+  function onOri(e){
+    let h=null;
+    if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;
+    else if(e.absolute&&typeof e.alpha==='number')h=(360-e.alpha)%360;
+    if(h==null)return;
+    GEO.hdg=(h+((screen.orientation&&screen.orientation.angle)||0)+360)%360;
+    guideUpdate();
+  }
+  function compassStart(){
+    const add=()=>{window.addEventListener('deviceorientationabsolute',onOri,true);window.addEventListener('deviceorientation',onOri,true);};
+    const D=window.DeviceOrientationEvent;
+    if(D&&typeof D.requestPermission==='function')D.requestPermission().then(r=>{if(r==='granted')add();}).catch(()=>{});
+    else add();
+  }
+  function guideStart(){
+    gerr('');
+    const tg=target(selItem());
+    if(!tg){gerr("Aucun lieu connu à rejoindre pour l'instant : définissez la borne et attendez que le téléphone apparaisse sur le Wi-Fi.");return;}
+    if(!navigator.geolocation){gerr("Ce navigateur n'a pas de GPS.");return;}
+    GEO.wid=navigator.geolocation.watchPosition(p=>{
+      const first=!GEO.me;
+      GEO.me={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,hd:(p.coords.heading!=null&&!isNaN(p.coords.heading)&&p.coords.speed>0.8)?p.coords.heading:null};
+      if(first){GEO.fit=false;geoDraw();}
+      geoMe();guideUpdate(true);
+    },e=>{
+      if(e.code===1){gerr('Localisation refusée : autorisez la position pour ce site dans le navigateur.');guideStop();}
+      else gerr("Signal GPS introuvable pour l'instant : sortez à l'air libre.");
+    },{enableHighAccuracy:true,maximumAge:1000,timeout:30000});
+    compassStart();
+    $('geoGuideBtn').textContent='⏹ Arrêter le guidage';
+    $('geoGuide').innerHTML='<svg id="geoArrow" class="geo-arrow" viewBox="0 0 100 100" style="display:none"><path d="M50 6 L84 88 L50 70 L16 88 Z" fill="#2563eb"/></svg><div id="geoGuideTxt" class="lp-row">⏳ Recherche de votre position GPS…</div>';
+  }
+  function guideStop(){
+    if(GEO.wid!=null){navigator.geolocation.clearWatch(GEO.wid);GEO.wid=null;}
+    window.removeEventListener('deviceorientationabsolute',onOri,true);window.removeEventListener('deviceorientation',onOri,true);
+    GEO.me=null;GEO.hdg=null;geoMe();
+    const b=$('geoGuideBtn');if(b)b.textContent='🧭 Me guider vers le lieu';
+    const g=$('geoGuide');if(g)g.innerHTML='';
+  }
+  function guideUpdate(force){
+    const txt=$('geoGuideTxt'),ar=$('geoArrow');
+    if(!txt||GEO.wid==null||!GEO.me) return;
+    const nw=Date.now();if(!force&&nw-GEO.lu<120)return;GEO.lu=nw;
+    const sel=selItem(),tg=target(sel);
+    if(!tg){ar.style.display='none';txt.textContent='Plus de lieu connu pour ce téléphone.';return;}
+    const me=GEO.me,dist=hav(me,tg),b=brg(me,tg),h=GEO.hdg!=null?GEO.hdg:me.hd;
+    const inside=dist<=tg.r+Math.min(me.acc||0,15);
+    if(h!=null){ar.style.display='block';ar.style.transform='rotate('+Math.round(b-h)+'deg)';ar.firstElementChild.setAttribute('fill',inside?'#16a34a':'#2563eb');}else ar.style.display='none';
+    txt.innerHTML=(inside
+      ?'✅ <b>Vous êtes dans la zone !</b> « '+E(sel.label)+' » est à moins de ~'+tg.r+' m de la borne. Cherchez tout autour de vous : sacs, tiroirs, coussins, véhicules.'
+      :'🧭 <b>Direction : '+cardi(b)+'</b> · encore ~'+dm(Math.max(0,dist-tg.r))+' pour atteindre la zone ('+dm(dist)+' du centre).')
+      +'<br><span class="lp-note">Précision de votre GPS : ±'+Math.round(me.acc||0)+' m'+(h==null?' · boussole indisponible : marchez quelques pas, la flèche apparaîtra (ou suivez la direction écrite).':'')+'</span>';
+  }
+
+  document.addEventListener('click',e=>{
+    const t=e.target.closest&&e.target.closest('button'),pg=$('page-telephone');
+    if(!t||!pg||!pg.contains(t))return;
+    if(t.id==='geoHere'){geoHere(t);return;}
+    if(t.id==='geoManualBtn'){geoManual();return;}
+    if(t.id==='geoRecenter'){GEO.fit=false;geoDraw();return;}
+    if(t.id==='geoGuideBtn'){if(GEO.wid!=null)guideStop();else guideStart();return;}
+    const g=t.dataset.g;if(!g)return;
+    if(g==='sel'){GEO.sel=t.dataset.id;GEO.sig='';GEO.focus=true;render();return;}
+    const it=t.dataset.i!=null?S.items[+t.dataset.i]:selItem();
+    if(g==='map'){if(!it)return;GEO.sel=it.id;GEO.sig='';GEO.focus=true;render();const c=$('geoCard');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});return;}
+    const tg=target(it);
+    if(!tg){$('lpErr').textContent="Aucun lieu connu pour l'instant : définissez la borne (carte GPS) et attendez que le téléphone apparaisse sur le Wi-Fi.";return;}
+    if(g==='nav')window.open(gmNav(tg),'_blank','noopener');
+    else if(g==='gm')window.open(gmView(tg),'_blank','noopener');
+    else if(g==='cp'){const s=tg.lat.toFixed(6)+', '+tg.lng.toFixed(6);(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>{t.textContent='✅ Copié';},()=>prompt('Coordonnées GPS :',s));}
+  });
+  window.addEventListener('hashchange',()=>{
+    if(location.hash==='#admin-telephone')setTimeout(()=>{try{if(LM)LM.invalidateSize();geoDraw();}catch(x){}},300);
+    else guideStop();
+  });
 
   /* numéro de téléphone -> codes tickets achetés avec ce numéro */
   async function phoneCodes(raw){
@@ -7984,6 +8242,8 @@ window.__notifInit = function(){
     sub('radar',d=>{const p=String(d).split('^');S.wifi=rows(p[0]);S.leases=rows(p[1]);S.hist=rows(p[2]).map(r=>r[0].split('-;-'));});
     unsubs.push(onSnapshot(doc(db,'meta','lost_phones'),sn=>{
       try{S.items=JSON.parse((sn.exists()&&sn.data().items)||'[]');}catch(e){S.items=[];}
+      try{S.router=JSON.parse((sn.exists()&&sn.data().router)||'null');}catch(e){S.router=null;}
+      dbLoaded=true;
       render();
       if(firstLoad){firstLoad=false;lastRefresh=0;refreshCodes();}
     },err));
