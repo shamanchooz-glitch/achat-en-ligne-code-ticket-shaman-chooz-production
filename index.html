@@ -7976,6 +7976,7 @@ window.__notifInit = function(){
       let fired=false;
       if(st&&now&&Date.now()-(it.seen||0)>300000&&Date.now()-lastSave>60000){it.seen=Date.now();changed=true;}
       if(now&&S.router&&dbLoaded&&(!it.last||Date.now()-(it.last.ts||0)>300000||was===false)&&Date.now()-lastSave>20000){it.last={lat:S.router.lat,lng:S.router.lng,r:zoneR(d),d:d,ts:Date.now()};changed=true;}
+      sgTrack(it,now,d,st,()=>{changed=true;});
       if(was===false&&now){alarm(it,'Attention ! '+it.label+' vient d\'entrer dans la zone du Wi-Fi Shaman. Il est connecté.');fired=true;}
       if(isClose&&!wasClose&&!fired)alarm(it,it.label+' est très proche de la borne Wi-Fi. Cherchez autour de vous.');
       S.on[it.id]=now;S.close[it.id]=isClose;
@@ -8001,6 +8002,37 @@ window.__notifInit = function(){
   const dm=m=>m>=1000?(m/1000).toFixed(1).replace('.',',')+' km':Math.round(m)+' m';
   const gerr=m=>{const e=$('geoErr');if(e)e.textContent=m||'';};
 
+  /* ================= 💡 INDICE : éteint ou éloigné ? (déduit du dernier signal avant la disparition) ================= */
+  const SG={}; /* par téléphone, en mémoire pendant que la page est ouverte : {a: derniers relevés, on: présent d'après des données fraîches} */
+  function sgSnap(a){
+    const l=a[a.length-1];let tr='inconnu';
+    if(a.length>=3){const av=x=>x.reduce((s,y)=>s+y.d,0)/x.length,dl=av(a.slice(-2))-av(a.slice(0,2));tr=dl<=-8?'baisse':dl>=8?'hausse':'stable';}
+    return{d:l.d,t:l.t,tr:tr};
+  }
+  function sgTrack(it,now,d,st,mark){
+    const o=SG[it.id]||(SG[it.id]={a:[],on:false}),a=o.a,nw=Date.now();
+    if(now){
+      o.on=true;
+      if(d!==null){
+        if(a.length&&nw-a[a.length-1].t>180000)a.length=0;
+        if(!a.length||nw-a[a.length-1].t>20000){a.push({t:nw,d:d});if(a.length>10)a.shift();}
+        if(dbLoaded&&(!it.sg||nw-(it.sg.t||0)>300000)&&nw-lastSave>20000){it.sg=sgSnap(a);mark();}
+      }
+    }else if(o.on&&st&&st.fresh){
+      /* le routeur répond (données fraîches) et le téléphone n'y est plus : disparition constatée */
+      o.on=false;
+      if(a.length&&dbLoaded){it.sg=sgSnap(a);it.sg.gone=1;mark();}
+    }
+  }
+  function sgHint(it){
+    const g=it&&it.sg,st=it&&status(it);
+    if(!g||typeof g.d!=='number'||!st||!st.fresh||st.on)return '';
+    const sure=!!g.gone,pre='💡 Indice'+(sure?' (dernier signal ':', peu fiable : la page était fermée quand il a disparu (dernier relevé ')+(Date.now()-g.t<60000?"il y a moins d'une minute":ago(g.t))+' : '+g.d+' dBm) : ',fin=" Ce n'est qu'un indice, pas une certitude.";
+    if(g.tr==='baisse'||g.d<=-75)return pre+(sure?"son signal baissait avant la disparition, donc il s'éloignait de la zone (porté ou déplacé hors de portée).":"son dernier signal était faible ou en baisse : il s'éloignait peut-être de la zone.")+fin;
+    if(g.d>=-67)return pre+(sure?"il a disparu avec un signal fort"+(g.tr==='stable'?' et stable':'')+", donc il est probablement éteint, sans batterie ou Wi-Fi coupé, encore près de la borne (dans un rayon de ~"+zoneR(g.d)+" m).":"son dernier signal était fort : il est peut-être éteint, sans batterie ou Wi-Fi coupé, près de la borne (~"+zoneR(g.d)+" m).")+fin;
+    return pre+"signal moyen, impossible de dire s'il est éteint ou parti."+fin;
+  }
+
   /* lieu d'un téléphone : zone de la borne s'il est sur le Wi-Fi, sinon dernier lieu connu */
   function target(it){
     if(!it) return null;
@@ -8015,7 +8047,8 @@ window.__notifInit = function(){
   function geoRow(it,i){
     const t=target(it);
     if(!t) return '<div class="lp-row">📍 '+(S.router?"Aucun lieu enregistré pour l'instant : le pin se placera dès que le téléphone apparaîtra sur le Wi-Fi.":"Pour voir le lieu sur une carte GPS, définissez d'abord la position de la borne dans « Carte GPS du lieu » (plus bas).")+'</div>';
-    return '<div class="lp-row">📍 <b>'+(t.live?'Lieu actuel : zone de la borne Wi-Fi':'Dernier lieu connu ('+ago(t.ts)+')')+'</b> · à moins de ~'+t.r+' m · GPS '+t.lat.toFixed(5)+', '+t.lng.toFixed(5)+'</div>'
+    const hint=t.live?'':sgHint(it);
+    return '<div class="lp-row">📍 <b>'+(t.live?'Lieu actuel : zone de la borne Wi-Fi':'Dernier lieu connu ('+ago(t.ts)+')')+'</b> · à moins de ~'+t.r+' m · GPS '+t.lat.toFixed(5)+', '+t.lng.toFixed(5)+'</div>'+(hint?'<div class="lp-row">'+E(hint)+'</div>':'')
       +'<div class="lp-tools"><button type="button" class="lp-btn lp-main" data-g="map" data-i="'+i+'">📍 Voir sur la carte</button><button type="button" class="lp-btn" data-g="nav" data-i="'+i+'">🚶 Itinéraire</button><button type="button" class="lp-btn" data-g="cp" data-i="'+i+'">📋 Copier GPS</button></div>';
   }
 
@@ -8102,7 +8135,7 @@ window.__notifInit = function(){
     if(!sel)inf.textContent='Ajoutez un téléphone à surveiller (en haut de la page) : son lieu apparaîtra ici.';
     else if(!t)inf.textContent=R?'Aucun lieu enregistré pour « '+sel.label+' » : dès qu\'il apparaîtra sur le Wi-Fi, le pin se placera sur la carte.':'Définissez d\'abord la position de la borne (ci-dessus).';
     else if(t.live)inf.textContent='🟢 « '+sel.label+' » est dans la zone du Wi-Fi : à moins de ~'+t.r+' m de la borne'+(t.d!=null?' (signal '+t.d+' dBm)':'')+'. Il se trouve dans le cercle vert de la carte. GPS de la zone : '+t.lat.toFixed(6)+', '+t.lng.toFixed(6);
-    else inf.textContent='🔴 « '+sel.label+' » n\'est plus à portée du Wi-Fi. Dernier lieu connu (cercle rouge) : vu '+ago(t.ts)+', à moins de ~'+t.r+' m de la borne. Il peut encore s\'y trouver, éteint ou Wi-Fi coupé.';
+    else inf.textContent='🔴 « '+sel.label+' » n\'est plus à portée du Wi-Fi. Dernier lieu connu (cercle rouge) : vu '+ago(t.ts)+', à moins de ~'+t.r+' m de la borne. '+(sgHint(sel)||'Il peut encore s\'y trouver, éteint ou Wi-Fi coupé.');
     geoDraw();guideUpdate(true);
   }
 
