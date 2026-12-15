@@ -139,6 +139,67 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // ---------- Retrouver mon téléphone (comptes clients) ----------
+    // Le client crée SON compte (e-mail + mot de passe) et enregistre lui-même son téléphone avec 2 consentements :
+    //   consent      = la position de ce téléphone est enregistrée sur son compte (obligatoire)
+    //   adminConsent = l'administrateur peut AUSSI la voir, en lecture seule (facultatif, retirable à tout moment)
+    // Sans adminConsent = true, l'administrateur ne peut ni lister ni lire l'appareil ni sa position.
+    function fdOwner(d) {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && d.ownerUid == request.auth.uid;
+    }
+    match /find_devices/{devId} {
+      allow read: if fdOwner(resource.data)
+        || (isAdmin() && resource.data.adminConsent == true);
+      allow create: if fdOwner(request.resource.data)
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerEmail', 'label', 'consent', 'consentAt', 'adminConsent', 'adminConsentAt', 'createdAt'])
+        && request.resource.data.keys().hasAll(['ownerUid', 'label', 'consent', 'consentAt', 'adminConsent', 'adminConsentAt', 'createdAt'])
+        && request.resource.data.consent == true
+        && request.resource.data.consentAt is number
+        && request.resource.data.adminConsent is bool
+        && (request.resource.data.adminConsentAt == null || request.resource.data.adminConsentAt is number)
+        && strOk(request.resource.data.label, 1, 60)
+        && (!('ownerEmail' in request.resource.data) || strOk(request.resource.data.ownerEmail, 0, 120))
+        && request.resource.data.createdAt == request.time;
+      // Le propriétaire peut seulement : renommer, activer/retirer l'accès de l'administrateur, mettre à jour « dernière activité »
+      allow update: if fdOwner(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen', 'adminConsent', 'adminConsentAt', 'label'])
+        && request.resource.data.adminConsent is bool
+        && (request.resource.data.adminConsentAt == null || request.resource.data.adminConsentAt is number)
+        && strOk(request.resource.data.label, 1, 60)
+        && (!('lastSeen' in request.resource.data) || request.resource.data.lastSeen is number);
+      // Retirer l'appareil : le propriétaire, ou l'administrateur (uniquement un appareil qu'il a le droit de voir)
+      allow delete: if fdOwner(resource.data)
+        || (isAdmin() && resource.data.adminConsent == true);
+    }
+    // Position, sonnerie et état « perdu » : find_devices/{id}/private/state
+    match /find_devices/{devId}/private/{docId} {
+      function parentDev() {
+        return get(/databases/$(database)/documents/find_devices/$(devId)).data;
+      }
+      function stateOk() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['lat', 'lng', 'acc', 'bat', 'ts', 'ringAt', 'msg', 'lost', 'lostMsg'])
+          && (!('lat' in d) || (d.lat is number && d.lat >= -90 && d.lat <= 90))
+          && (!('lng' in d) || (d.lng is number && d.lng >= -180 && d.lng <= 180))
+          && (!('acc' in d) || d.acc is number)
+          && (!('bat' in d) || d.bat == null || (d.bat is number && d.bat >= 0 && d.bat <= 100))
+          && (!('ts' in d) || d.ts is number)
+          && (!('ringAt' in d) || d.ringAt is number)
+          && (!('msg' in d) || (d.msg is string && d.msg.size() <= 200))
+          && (!('lost' in d) || d.lost is bool)
+          && (!('lostMsg' in d) || (d.lostMsg is string && d.lostMsg.size() <= 200));
+      }
+      // Lecture : le propriétaire, et l'administrateur SEULEMENT si le propriétaire a coché la 2e case
+      allow read: if docId == 'state'
+        && (fdOwner(parentDev()) || (isAdmin() && parentDev().adminConsent == true));
+      // Écriture (position envoyée par le téléphone, sonnerie, perdu) : le propriétaire seul
+      allow create, update: if docId == 'state' && fdOwner(parentDev()) && stateOk();
+      allow delete: if docId == 'state'
+        && (fdOwner(parentDev()) || (isAdmin() && parentDev().adminConsent == true));
+    }
+
     // ---------- Réglages ----------
     match /meta/{docId} {
       // annuaire des agents (empreintes + codes désactivés) et design de l'application (meta/theme) : lisibles par les téléphones ;
