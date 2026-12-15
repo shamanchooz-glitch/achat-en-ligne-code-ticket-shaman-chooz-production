@@ -30,6 +30,7 @@ button.link{border:0;padding:6px 0;font-weight:500;font-size:14px;text-decoratio
 .adm{margin:6px 0;font-size:13.5px}
 .adm.on{color:var(--ok)}
 .lostb{color:var(--ko)}
+a.btn{display:inline-block;padding:11px 14px;border-radius:10px;font-weight:600;font-size:15px;text-decoration:none;background:var(--ac);color:#fff;margin:6px 0}
 #lostBar{display:none;background:#b91c1c;color:#fff;padding:12px 14px;text-align:center;font-weight:600}
 #ov{position:fixed;inset:0;background:#b91c1c;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:9;font-size:20px}
 #ov button{margin-top:20px;font-size:18px;background:#fff;color:#b91c1c;border:0}
@@ -66,9 +67,16 @@ button.link{border:0;padding:6px 0;font-weight:500;font-size:14px;text-decoratio
     <div id="geoerr" class="err"></div>
   </div>
 
+  <div class="card" id="apkBox">
+    <h2>🤖 Application Android (suivi en arrière-plan)</h2>
+    <p class="mu">Pour que le téléphone continue d'envoyer sa position <b>écran éteint ou page fermée</b>, installez l'application Android « Retrouver mon téléphone » <b>sur le téléphone à retrouver</b>, connectez-vous avec <b>le même compte</b> et cochez les cases de consentement. Une notification reste visible tant que le suivi est actif, et vous pouvez l'arrêter à tout moment. Ensuite, localisez, faites sonner ou déclarez perdu depuis cette page.</p>
+    <a class="btn" href="retrouver-mon-telephone.apk" download>⬇ Télécharger l'application (.apk)</a>
+    <p class="mu">Installation : autorisez « Installer des applications inconnues » pour votre navigateur quand Android le demande. Un téléphone éteint ou sans internet ne peut pas être localisé.</p>
+  </div>
+
   <div id="list"></div>
   <p id="empty" class="mu" hidden>Aucun appareil enregistré. Ouvrez cette page sur votre téléphone pour l'enregistrer.</p>
-  <p class="mu">Limites : le navigateur ne peut envoyer la position et faire sonner le téléphone que lorsque cette page est ouverte dessus (écran allumé, données ou Wi-Fi actifs). Gardez-la ouverte, ou ajoutez-la à l'écran d'accueil.</p>
+  <p class="mu">Limites : sans l'application Android, le navigateur ne peut envoyer la position et faire sonner le téléphone que lorsque cette page est ouverte dessus (écran allumé, données ou Wi-Fi actifs). Avec l'application Android installée sur le téléphone, le suivi continue en arrière-plan tant que le téléphone est allumé et connecté à internet.</p>
 </section>
 </main>
 
