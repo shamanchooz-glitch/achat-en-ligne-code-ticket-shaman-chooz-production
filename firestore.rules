@@ -121,11 +121,11 @@ service cloud.firestore {
     }
 
     // ---------- Etat du hotspot en direct (le routeur ecrit, l'administrateur lit) ----------
-    // 4 documents : active (connectes), hosts (appareils), stats (routeur + forfaits), log (journal)
+    // 5 documents : active (connectes), hosts (appareils), stats (routeur + forfaits), log (journal), radar (signal Wi-Fi + historique, onglet « Retrouver un téléphone perdu »)
     match /mk_live/{docId} {
       allow read, delete: if isAdmin();
       allow create, update: if isRouter()
-        && docId in ['active', 'hosts', 'stats', 'log']
+        && docId in ['active', 'hosts', 'stats', 'log', 'radar']
         && request.resource.data.keys().hasOnly(['d', 'n', 'ts'])
         && request.resource.data.d is string
         && request.resource.data.d.size() <= 20000

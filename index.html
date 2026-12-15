@@ -1594,6 +1594,7 @@ html[data-kind="frame"] .theme-ground::before{
           <a href="#admin-voix" class="menu-pill"><span>🔊 Voix off des connexions : <b id="vxMenuTxt">DÉSACTIVÉE</b></span></a>
           <a href="#admin-lien" class="menu-pill">Lien de la boutique à partager</a>
           <a href="#admin-qrgen" class="menu-pill">🔲 Générateur de QR code universel</a>
+          <a href="#admin-telephone" class="menu-pill">📍 Retrouver un téléphone perdu</a>
           <a href="#admin-telechargement" class="menu-pill">⬇️ Téléchargement audio / vidéo</a>
           <a href="#admin-design" class="menu-pill">🎨 Style et design</a>
           <a href="#admin-forfaits" class="menu-pill">Stock par forfait</a>
@@ -1747,6 +1748,44 @@ html[data-kind="frame"] .theme-ground::before{
           <div id="qrgenMsg" style="font-size:12px;color:var(--bad-text);margin-top:8px;"></div>
           <div id="qrgenResult" style="margin-top:16px;"></div>
           <a id="qrgenDownload" download="qrcode.png" style="display:none;margin-top:10px;" class="btn-primary">📥 Télécharger l'image</a>
+        </div>
+      </div>
+
+      <div id="page-telephone" class="admin-page" style="display:none;">
+        <a href="#admin" class="page-back">← Retour</a>
+        <div class="card">
+          <h2>📍 Retrouver un téléphone perdu en temps réel</h2>
+          <div id="lpLive" class="lp-live">Connexion au routeur…</div>
+          <p class="lp-note">Le radar voit un téléphone <b>dès qu'il est allumé et à portée de votre Wi-Fi</b> (il se reconnecte seul s'il connaît « WI-FI 6 SHAMAN HOTSPOT »). Laissez cette application ouverte : une alerte (son, voix, notification) part à l'instant où il apparaît. Réservé aux téléphones dont le propriétaire vous a demandé de l'aide.</p>
+          <div class="lp-tools">
+            <button type="button" id="lpNotif">🔔 Activer les alertes</button>
+            <button type="button" id="lpTest">🔊 Tester l'alarme</button>
+          </div>
+          <div id="lpErr" class="lp-err"></div>
+        </div>
+
+        <div class="card">
+          <h3>➕ Surveiller un téléphone</h3>
+          <input id="lpLabel" placeholder="Nom (ex. Téléphone du courtier)" autocomplete="off">
+          <input id="lpPhone" placeholder="Numéro de la puce (ex. 07 78 38 28 20)" inputmode="tel" autocomplete="off">
+          <input id="lpMac" placeholder="Adresse MAC (si vous la connaissez)" autocomplete="off" autocapitalize="characters">
+          <div class="lp-tools">
+            <button type="button" id="lpFind">🔎 Retrouver son adresse MAC</button>
+            <button type="button" id="lpAdd" class="lp-main">✅ Lancer la surveillance</button>
+          </div>
+          <div id="lpCands"></div>
+          <details class="lp-more"><summary>📱 Choisir parmi les appareils vus sur le Wi-Fi</summary><div id="lpDevices"></div></details>
+        </div>
+
+        <div id="lpList"></div>
+
+        <div class="card">
+          <h3>🧭 Pistes complémentaires (hors Wi-Fi)</h3>
+          <ul class="lp-note" style="padding-left:18px;margin:0;">
+            <li><b>Position GPS en direct</b> : seul le compte du propriétaire peut la donner — <a href="https://www.google.com/android/find" target="_blank" rel="noopener">Google Localiser</a> (Android), <a href="https://www.icloud.com/find" target="_blank" rel="noopener">iCloud Localiser</a> (iPhone), <a href="https://smartthingsfind.samsung.com" target="_blank" rel="noopener">Samsung Find</a>. Sur place : « faire sonner », « verrouiller », « effacer ».</li>
+            <li><b>Puce Orange</b> : quand les appels n'aboutissent plus, le téléphone est éteint, sans batterie ou la puce a été retirée. Faites <b>bloquer la ligne</b> auprès d'Orange (pièce d'identité) et demandez un duplicata de la puce.</li>
+            <li><b>Numéro IMEI</b> (<code>*#06#</code> ou boîte du téléphone) : à donner à la police/gendarmerie avec la déclaration de perte ou de vol, et à l'opérateur pour bloquer l'appareil.</li>
+          </ul>
         </div>
       </div>
 
@@ -3395,6 +3434,7 @@ html[data-kind="frame"] .theme-ground::before{
     '#admin-notifications': 'page-notifications',
     '#admin-lien': 'page-lien',
     '#admin-qrgen': 'page-qrgen',
+    '#admin-telephone': 'page-telephone',
     '#admin-telechargement': 'page-telechargement',
     '#admin-design': 'page-design',
     '#admin-forfaits': 'page-forfaits',
@@ -7799,6 +7839,148 @@ window.__notifInit = function(){
     }else{ if(busy)cancel=true; if(mon){mon=false;$('spMonBtn').textContent='▶ Démarrer la surveillance';} wake(false); nextAuto=0; }
   }
   window.addEventListener('hashchange',onRoute); onRoute();
+})();
+</script>
+<style>
+.lp-live{padding:10px 12px;border-radius:12px;background:rgba(127,127,127,.12);font-weight:700;font-size:13.5px;margin-bottom:8px}
+.lp-live.ok{background:rgba(22,163,74,.16);color:#15803d}.lp-live.ko{background:rgba(220,38,38,.14);color:#b91c1c}
+.lp-note{font-size:12.5px;color:var(--muted);line-height:1.55;margin:6px 0}
+.lp-err{font-size:12.5px;color:#b91c1c;margin-top:6px}
+#page-telephone input{width:100%;box-sizing:border-box;margin:5px 0;padding:11px;border-radius:10px;border:1px solid rgba(127,127,127,.35);font-size:14px;background:transparent;color:inherit}
+.lp-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.lp-tools button,.lp-btn{padding:10px 12px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;font-weight:600;font-size:13px}
+.lp-main{background:var(--accent,#1653B8)!important;color:#fff!important;border:0!important}
+.lp-item{border-left:5px solid #888}.lp-item.on{border-color:#16a34a;animation:lpPulse 1.4s infinite}.lp-item.off{border-color:#dc2626}
+@keyframes lpPulse{50%{box-shadow:0 0 0 6px rgba(22,163,74,.25)}}
+.lp-bar{height:12px;border-radius:8px;background:rgba(127,127,127,.25);overflow:hidden;margin:6px 0}
+.lp-bar i{display:block;height:100%;background:linear-gradient(90deg,#dc2626,#f59e0b,#16a34a)}
+.lp-row{font-size:13px;margin:3px 0;line-height:1.5}.lp-more{margin-top:10px;font-size:13px}
+.lp-pick{display:block;width:100%;text-align:left;margin:5px 0}
+</style>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  if(!$('page-telephone')) return;
+  const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const hex=m=>String(m||'').replace(/[^0-9a-f]/gi,'').toUpperCase();
+  const fmac=m=>{m=hex(m);return m.length===12?m.match(/../g).join(':'):m;};
+  const rows=d=>String(d||'').split('~').filter(Boolean).map(r=>r.split('|'));
+  const MO={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+  const hd=(d,t)=>{const m=/^([a-z]{3})\/(\d+)\/(\d{4})$/i.exec(d||''),h=/^(\d+):(\d+):?(\d*)/.exec(t||'');return m&&h?new Date(+m[3],MO[m[1].toLowerCase()],+m[2],+h[1],+h[2],+(h[3]||0)).getTime():0;};
+  const ago=ms=>{if(!ms)return '—';const s=Math.max(0,Math.round((Date.now()-ms)/1000));return s<60?'à l\'instant':s<3600?'il y a '+Math.round(s/60)+' min':s<86400?'il y a '+Math.round(s/3600)+' h':'il y a '+Math.round(s/86400)+' j';};
+  const S={act:[],hosts:[],wifi:[],leases:[],hist:[],ts:{},items:[],on:{},cands:[]};
+  let unsubs=[],started=false,lastSave=0;
+
+  function beep(){try{const c=new(window.AudioContext||window.webkitAudioContext)();[0,.3,.6,.9].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=t%.6?660:990;g.gain.value=.25;o.start(c.currentTime+t);o.stop(c.currentTime+t+.2);});}catch(e){}}
+  function alarm(it,txt){
+    beep(); try{navigator.vibrate&&navigator.vibrate([300,150,300,150,600]);}catch(e){}
+    try{speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(txt),{lang:'fr-FR'}));}catch(e){}
+    try{if(window.Notification&&Notification.permission==='granted')new Notification('📍 '+it.label,{body:txt});}catch(e){}
+  }
+  const sig=w=>{const n=parseInt(String(w&&w[1]).replace(/@.*/,''),10);return isNaN(n)?null:n;};
+  const prox=d=>d>=-55?'🔥 Très proche (quelques mètres)':d>=-67?'🟢 Proche (même bâtiment)':d>=-75?'🟡 Distance moyenne':'🔵 Loin ou obstacles (signal faible)';
+
+  function status(it){
+    const k=hex(it.mac); if(k.length!==12) return null;
+    const w=S.wifi.find(r=>hex(r[0])===k),a=S.act.find(r=>hex(r[2])===k),h=S.hosts.find(r=>hex(r[0])===k),l=S.leases.find(r=>hex(r[0])===k);
+    const fresh=Date.now()-Math.max(S.ts.hosts||0,S.ts.active||0,S.ts.radar||0)<180000;
+    const hist=S.hist.filter(r=>hex(r[5])===k).map(r=>({t:hd(r[0],r[1]),code:r[2],ip:r[4]})).sort((x,y)=>y.t-x.t)[0];
+    return{w,a,h,l,hist,fresh,on:fresh&&!!(w||a||h)};
+  }
+
+  function render(){
+    const fresh=Date.now()-Math.max(S.ts.hosts||0,S.ts.active||0,S.ts.radar||0)<180000,box=$('lpLive');
+    box.className='lp-live '+(fresh?'ok':'ko');
+    box.textContent=fresh?'📡 Radar actif — le routeur répond ('+S.hosts.length+' appareil(s) vu(s), '+S.wifi.length+' en Wi-Fi)':'⚠️ Le routeur n\'envoie plus rien : vérifiez qu\'il est allumé, branché à internet, et que le script shaman-live tourne.';
+    let html='';
+    S.items.forEach((it,i)=>{
+      const st=status(it); let body='';
+      if(!st){body='<div class="lp-row">Adresse MAC inconnue : appuyez sur « Retrouver son adresse MAC » ou choisissez l\'appareil dans la liste.</div>';}
+      else{
+        const d=st.w?sig(st.w):null;
+        if(st.on){
+          const ip=(st.a&&st.a[1])||(st.h&&st.h[1])||(st.l&&st.l[2])||'',nom=st.l&&st.l[1];
+          body='<div class="lp-row"><b>🟢 CONNECTÉ À VOTRE WI-FI EN CE MOMENT</b></div>'
+            +(d!==null?'<div class="lp-bar"><i style="width:'+Math.max(4,Math.min(100,2*(d+100)))+'%"></i></div><div class="lp-row">'+prox(d)+' · '+d+' dBm'+(st.w[2]?' · '+E(st.w[2]):'')+'</div>':'')
+            +'<div class="lp-row">IP '+E(ip)+(nom?' · nom « '+E(nom)+' »':'')+(st.a?' · ticket '+E(st.a[0]):'')+'</div>'
+            +'<div class="lp-row">Allez vers l\'endroit où le signal est le plus fort (marchez, regardez monter la barre).</div>';
+        }else{
+          body='<div class="lp-row"><b>🔴 Pas à portée du Wi-Fi maintenant</b> (éteint, sans batterie ou loin).</div>';
+        }
+        const vu=Math.max(it.seen||0,(st.hist&&st.hist.t)||0);
+        body+='<div class="lp-row">Dernière présence connue : <b>'+(vu?new Date(vu).toLocaleString('fr-FR')+' ('+ago(vu)+')':'aucune pour l\'instant')+'</b>'
+          +(st.hist&&st.hist.t>=(it.seen||0)?' (via ticket '+E(st.hist.code)+')':'')+'</div>';
+      }
+      html+='<div class="card lp-item '+(st&&st.on?'on':'off')+'"><h3 style="margin:0 0 6px">'+E(it.label)+'</h3>'
+        +'<div class="lp-row">📞 '+E(it.phone||'—')+' · MAC '+E(fmac(it.mac)||'—')+'</div>'+body
+        +'<div class="lp-tools"><button class="lp-btn" data-a="blk" data-i="'+i+'">🚫 Commande : bloquer sur le Wi-Fi</button><button class="lp-btn" data-a="unb" data-i="'+i+'">♻️ Commande : débloquer</button><button class="lp-btn" data-a="del" data-i="'+i+'">✅ Retrouvé / retirer</button></div></div>';
+    });
+    $('lpList').innerHTML=html||'<div class="card lp-note">Aucun téléphone surveillé pour l\'instant.</div>';
+    const devs={};
+    S.leases.forEach(r=>devs[hex(r[0])]={mac:r[0],nom:r[1],ip:r[2],vu:r[3]});
+    S.hosts.forEach(r=>{const o=devs[hex(r[0])]||(devs[hex(r[0])]={mac:r[0],nom:''});o.ip=r[1];o.live=1;});
+    $('lpDevices').innerHTML=Object.values(devs).map(d=>'<button class="lp-btn lp-pick" data-mac="'+E(d.mac)+'">'+(d.live?'🟢 ':'⚪ ')+E(d.nom||'(sans nom)')+' · '+E(fmac(d.mac))+' · '+E(d.ip||'')+'</button>').join('')||'<div class="lp-note">Rien reçu du routeur pour l\'instant.</div>';
+  }
+
+  function tick(){
+    let changed=false;
+    S.items.forEach(it=>{
+      const st=status(it),was=S.on[it.id],now=!!(st&&st.on);
+      if(st&&now&&Date.now()-(it.seen||0)>300000&&Date.now()-lastSave>60000){it.seen=Date.now();it.ip=(st.a&&st.a[1])||(st.h&&st.h[1])||'';changed=true;}
+      if(was===false&&now)alarm(it,'Attention ! '+it.label+' vient de se connecter à votre Wi-Fi. Il est à portée.');
+      S.on[it.id]=now;
+    });
+    if(changed)save(); render();
+  }
+  async function save(){try{lastSave=Date.now();await window.__fb.setDoc(window.__fb.doc(window.__db,'meta','lost_phones'),{items:JSON.stringify(S.items)});}catch(e){$('lpErr').textContent='Enregistrement impossible : reconnectez-vous à l\'espace admin.';}}
+
+  function start(){
+    if(started||!(window.__fb&&window.__db)) return; started=true;
+    const{doc,onSnapshot}=window.__fb,db=window.__db,err=()=>{$('lpErr').textContent='Accès refusé : connectez-vous à l\'espace administrateur.';};
+    const sub=(id,fn)=>unsubs.push(onSnapshot(doc(db,'mk_live',id),sn=>{const x=sn.exists()?sn.data():{};S.ts[id]=x.ts&&x.ts.toMillis?x.ts.toMillis():0;fn(x.d||'');tick();},err));
+    sub('active',d=>S.act=rows(d)); sub('hosts',d=>S.hosts=rows(d));
+    sub('radar',d=>{const p=String(d).split('^');S.wifi=rows(p[0]);S.leases=rows(p[1]);S.hist=rows(p[2]).map(r=>r[0].split('-;-'));});
+    unsubs.push(onSnapshot(doc(db,'meta','lost_phones'),sn=>{try{S.items=JSON.parse((sn.exists()&&sn.data().items)||'[]');}catch(e){S.items=[];}render();},err));
+    setInterval(render,30000);
+  }
+  const route=()=>{if(location.hash==='#admin-telephone')start();};
+  window.addEventListener('hashchange',route);window.addEventListener('firebase-ready',route);
+  window.addEventListener('auth-changed',()=>{unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];started=false;route();});
+  route();
+
+  async function trouver(){
+    const n=$('lpPhone').value.replace(/\D/g,'').replace(/^225/,'');
+    if(n.length<8){$('lpCands').innerHTML='<div class="lp-err">Entrez le numéro de la puce.</div>';return;}
+    const pairs=n.replace(/(\d\d)(?=\d)/g,'$1 ').trim(),vars=[n,pairs,'+225'+n,'225'+n,'+225 '+pairs,'+225'+pairs.replace(/ /g,'')];
+    $('lpCands').innerHTML='<div class="lp-note">Recherche dans les achats et l\'historique des connexions…</div>';
+    try{
+      const{collection,query,where,getDocs}=window.__fb,codes=new Set();
+      (await getDocs(query(collection(window.__db,'orders'),where('phone','in',vars)))).forEach(s=>{const c=s.data().ticketCode;if(c)codes.add(String(c));});
+      const out={};
+      S.hist.filter(r=>codes.has(r[2])&&hex(r[5]).length===12).forEach(r=>{const k=hex(r[5]),t=hd(r[0],r[1]);if(!out[k]||t>out[k].t)out[k]={mac:r[5],t,code:r[2]};});
+      S.cands=Object.values(out);
+      $('lpCands').innerHTML=S.cands.length?S.cands.map(c=>'<button class="lp-btn lp-pick" data-mac="'+E(c.mac)+'">✅ '+E(fmac(c.mac))+' — ticket '+E(c.code)+', vu '+ago(c.t)+'</button>').join('')
+        :'<div class="lp-note">'+(codes.size?codes.size+' achat(s) trouvé(s) pour ce numéro, mais leur connexion n\'apparaît pas dans l\'historique récent du routeur (installez le script radar). ':'Aucun achat en ligne avec ce numéro. ')+'Choisissez plutôt l\'appareil dans « appareils vus sur le Wi-Fi » (reconnaissez-le à son nom ou à l\'heure), ou saisissez sa MAC (Réglages du téléphone → Wi-Fi → Adresse MAC).</div>';
+    }catch(e){$('lpCands').innerHTML='<div class="lp-err">Recherche impossible (connectez-vous en administrateur).</div>';}
+  }
+  document.addEventListener('click',e=>{
+    const t=e.target.closest&&e.target.closest('button');if(!t||!$('page-telephone').contains(t))return;
+    if(t.dataset.mac){$('lpMac').value=fmac(t.dataset.mac);return;}
+    if(t.id==='lpFind')trouver();
+    else if(t.id==='lpTest')alarm({label:'Test'},'Test de l\'alarme du radar de téléphone.');
+    else if(t.id==='lpNotif'){try{Notification.requestPermission().then(p=>{t.textContent=p==='granted'?'🔔 Alertes activées':'🔕 Refusées dans le navigateur';});}catch(x){}}
+    else if(t.id==='lpAdd'){
+      const mac=hex($('lpMac').value);
+      if(mac&&mac.length!==12){$('lpErr').textContent='Adresse MAC incomplète (12 caractères).';return;}
+      S.items.push({id:'t'+Date.now(),label:$('lpLabel').value.trim()||'Téléphone perdu',phone:$('lpPhone').value.trim(),mac:fmac(mac),since:Date.now()});
+      $('lpErr').textContent='';['lpLabel','lpPhone','lpMac'].forEach(i=>$(i).value='');save();render();
+    }else if(t.dataset.a){
+      const it=S.items[+t.dataset.i];if(!it)return;
+      if(t.dataset.a==='del'){if(confirm('Retirer ce téléphone de la surveillance ?')){S.items.splice(+t.dataset.i,1);save();render();}}
+      else{const m=fmac(it.mac),cmd=t.dataset.a==='blk'?'/ip hotspot ip-binding add mac-address='+m+' type=blocked comment="telephone perdu"':'/ip hotspot ip-binding remove [find where mac-address='+m+' comment="telephone perdu"]';
+        (navigator.clipboard?navigator.clipboard.writeText(cmd):Promise.reject()).then(()=>{t.textContent='📋 Copié : collez dans le Terminal MikroTik';},()=>prompt('Copiez cette commande :',cmd));}
+    }
+  });
 })();
 </script>
 </body>
