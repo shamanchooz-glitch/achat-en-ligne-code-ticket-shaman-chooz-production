@@ -1,0 +1,48 @@
+name: Construire l'application Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android-retrouver-telephone/**'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Compiler l'application
+        working-directory: android-retrouver-telephone
+        run: gradle assembleDebug --no-daemon
+
+      - name: Copier l'APK à la racine du site
+        run: cp android-retrouver-telephone/app/build/outputs/apk/debug/app-debug.apk retrouver-mon-telephone.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retrouver-mon-telephone-apk
+          path: retrouver-mon-telephone.apk
+
+      - name: Publier l'APK dans le dépôt (lien de téléchargement de la page)
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add retrouver-mon-telephone.apk
+          git commit -m "APK Android : retrouver mon téléphone" || echo "Rien à publier"
+          git push
