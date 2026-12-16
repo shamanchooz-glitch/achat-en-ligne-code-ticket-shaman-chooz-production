@@ -2,7 +2,7 @@ name: APK Retrouver
 on:
   workflow_dispatch:
   push:
-    paths: ['**/*.zip','**/*.gradle*','**/*.java','**/*.kt','**/*.xml','.github/workflows/apk.yml']
+    paths: ['android.zip','android/**','.github/workflows/apk.yml']
 permissions:
   contents: write
 jobs:
@@ -17,24 +17,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Dezipper si besoin
+      - name: Preparer le projet
         run: |
-          for z in *android*.zip; do
-            if [ -f "$z" ]; then unzip -n "$z"; fi
-          done
-      - name: Compiler
-        run: |
-          F=$(find . -name 'settings.gradle*' | head -n 1)
-          if [ -z "$F" ]; then echo "Aucun projet Android"; exit 1; fi
-          cd "$(dirname "$F")"
-          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            bash gradlew assembleDebug
+          mkdir -p "$RUNNER_TEMP/p"
+          if [ -f android.zip ]; then
+            unzip -q android.zip -d "$RUNNER_TEMP/p"
+          elif [ -d android ]; then
+            cp -r android "$RUNNER_TEMP/p/"
           else
-            gradle assembleDebug
+            echo "::error::Envoyez android.zip a la racine"; exit 1
           fi
+          M="maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }"
+          printf '%s\n' "pluginManagement { repositories { google(); $M } }" \
+            "dependencyResolutionManagement { repositories { google(); $M } }" \
+            "rootProject.name = 'shaman-retrouver'" > "$RUNNER_TEMP/p/android/settings.gradle"
+      - name: Compiler
+        run: gradle -p "$RUNNER_TEMP/p/android" assembleDebug
       - name: Publier APK
         run: |
-          cp "$(find . -name '*-debug.apk' | head -n 1)" shaman-retrouver.apk
+          cp "$RUNNER_TEMP"/p/android/build/outputs/apk/debug/*.apk shaman-retrouver.apk
           gh release create apk-${{ github.run_number }} shaman-retrouver.apk --latest --title "APK Retrouver ${{ github.run_number }}" --notes "Application Android"
         env:
           GH_TOKEN: ${{ github.token }}
