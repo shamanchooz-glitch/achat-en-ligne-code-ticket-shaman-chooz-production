@@ -2,7 +2,11 @@ package ci.shaman.retrouver;
 import android.Manifest; import android.app.Activity; import android.content.*; import android.net.Uri; import android.os.*; import android.provider.Settings; import android.widget.*;
 import org.json.*;
 public class Main extends Activity{
- EditText mail,pw,name; CheckBox c1,c2,c3; TextView info; LinearLayout box;
+ EditText mail,pw,name; CheckBox c1,c2,c3; TextView info,diag; LinearLayout box;
+ final Handler h=new Handler(Looper.getMainLooper());
+ final Runnable refresh=new Runnable(){public void run(){diag.setText(Api.p(Main.this).getString("diag","Aucune vérification pour le moment"));h.postDelayed(this,3000);}};
+ public void onResume(){super.onResume();h.post(refresh);}
+ public void onPause(){super.onPause();h.removeCallbacks(refresh);}
  <T extends TextView> T add(T v,String s){if(v instanceof EditText)v.setHint(s);else v.setText(s);box.addView(v);return v;}
  public void onCreate(Bundle b){super.onCreate(b);
   box=new LinearLayout(this);box.setOrientation(1);box.setPadding(40,60,40,60);
@@ -18,6 +22,10 @@ public class Main extends Activity{
    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION,"android.permission.POST_NOTIFICATIONS"},1);});
   add(new Button(this),"Arrêter le suivi").setOnClickListener(v->{stopService(new Intent(this,Svc.class));Api.p(this).edit().clear().apply();info.setText("Suivi arrêté.");});
   info=add(new TextView(this),Api.p(this).contains("dev")?"✅ Suivi actif":"Suivi inactif");
+  add(new Button(this),"🔊 Tester la sonnerie").setOnClickListener(v->{
+   if(Api.p(this).contains("dev")&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==0)startForegroundService(new Intent(this,Svc.class).setAction("test"));
+   else info.setText("Activez d'abord le suivi.");});
+  diag=add(new TextView(this),"");
   ScrollView s=new ScrollView(this);s.setFitsSystemWindows(true);s.addView(box);setContentView(s);
   if(Api.p(this).contains("dev")&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==0)startForegroundService(new Intent(this,Svc.class));
  }
