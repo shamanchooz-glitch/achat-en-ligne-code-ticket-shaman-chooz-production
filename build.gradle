@@ -1,3 +1,5 @@
 plugins{id 'com.android.application' version '8.5.2'}
 android{namespace 'ci.shaman.retrouver'; compileSdk 34
- defaultConfig{applicationId 'ci.shaman.retrouver'; minSdk 26; targetSdk 34; versionCode 1; versionName '1.0'}}
+ signingConfigs{fixe{storeFile file('cle.p12'); storeType 'pkcs12'; storePassword 'shamanchooz'; keyAlias 'shaman'; keyPassword 'shamanchooz'}}
+ buildTypes{debug{signingConfig signingConfigs.fixe}}
+ defaultConfig{applicationId 'ci.shaman.retrouver'; minSdk 26; targetSdk 34; versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer); versionName '2.0'}}

@@ -11,7 +11,7 @@ public class Svc extends Service implements LocationListener{
   getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("s","Suivi",NotificationManager.IMPORTANCE_LOW));
   PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,Main.class),PendingIntent.FLAG_IMMUTABLE);
   PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,Svc.class).setAction("quiet"),PendingIntent.FLAG_IMMUTABLE);
-  return new Notification.Builder(this,"s").setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle("Suivi du téléphone actif")
+  return new Notification.Builder(this,"s").setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle("SHAMAN CHOOZ TOTALE VISION : suivi actif")
    .setContentText(text).setContentIntent(open).setOngoing(true).addAction(new Notification.Action.Builder(null,"Arrêter la sonnerie",stop).build()).build();
  }
  public int onStartCommand(Intent i,int f,int id){
