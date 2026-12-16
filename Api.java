@@ -1,0 +1,44 @@
+package ci.shaman.retrouver;
+import android.content.*;
+import java.io.*; import java.net.*;
+import org.json.*;
+class Api{
+ static final String KEY="AIzaSyDvVEN68EduHLRZ_LVUfQCYjXTGs-A9ygQ", ROOT="projects/achat-de-code-ticket-en-ligne/databases/(default)/documents", URLB="https://firestore.googleapis.com/v1/";
+ static SharedPreferences p(Context c){return c.getSharedPreferences("p",0);}
+ static class Err extends IOException{int code;Err(int c){super("Erreur "+c);code=c;}}
+ static JSONObject http(String url,String body,String type,String token,boolean patch)throws Exception{
+  HttpURLConnection h=(HttpURLConnection)new URL(url).openConnection();
+  h.setConnectTimeout(15000);h.setReadTimeout(15000);
+  if(token!=null)h.setRequestProperty("Authorization","Bearer "+token);
+  if(body!=null){h.setRequestMethod("POST");h.setDoOutput(true);h.setRequestProperty("Content-Type",type);
+   if(patch)h.setRequestProperty("X-HTTP-Method-Override","PATCH");
+   h.getOutputStream().write(body.getBytes("UTF-8"));}
+  int code=h.getResponseCode(); if(code>=300)throw new Err(code);
+  InputStream in=h.getInputStream();ByteArrayOutputStream o=new ByteArrayOutputStream();byte[] b=new byte[4096];
+  for(int n;(n=in.read(b))>0;)o.write(b,0,n);
+  return new JSONObject(o.toString("UTF-8"));
+ }
+ static JSONObject login(String mail,String pw)throws Exception{
+  return http("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key="+KEY,
+   new JSONObject().put("email",mail).put("password",pw).put("returnSecureToken",true).toString(),"application/json",null,false);
+ }
+ static String token(Context c)throws Exception{
+  return http("https://securetoken.googleapis.com/v1/token?key="+KEY,"grant_type=refresh_token&refresh_token="+URLEncoder.encode(p(c).getString("rt",""),"UTF-8"),
+   "application/x-www-form-urlencoded",null,false).getString("id_token");
+ }
+ static JSONObject fields(Object... kv)throws Exception{
+  JSONObject f=new JSONObject();
+  for(int i=0;i<kv.length;i+=2){Object v=kv[i+1];JSONObject x=new JSONObject();
+   if(v==null)x.put("nullValue",JSONObject.NULL);
+   else if(v instanceof Boolean)x.put("booleanValue",v);
+   else if(v instanceof Long||v instanceof Integer)x.put("integerValue",v.toString());
+   else if(v instanceof Number)x.put("doubleValue",v);
+   else x.put("stringValue",v);
+   f.put((String)kv[i],x);}
+  return f;
+ }
+ static void patch(String path,String t,Object... kv)throws Exception{
+  String q="?";for(int i=0;i<kv.length;i+=2)q+="updateMask.fieldPaths="+kv[i]+"&";
+  http(URLB+ROOT+path+q,new JSONObject().put("fields",fields(kv)).toString(),"application/json",t,true);
+ }
+}

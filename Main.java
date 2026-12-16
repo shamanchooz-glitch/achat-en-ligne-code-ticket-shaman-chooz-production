@@ -1,0 +1,47 @@
+package ci.shaman.retrouver;
+import android.Manifest; import android.app.Activity; import android.content.*; import android.net.Uri; import android.os.*; import android.provider.Settings; import android.widget.*;
+import org.json.*;
+public class Main extends Activity{
+ EditText mail,pw,name; CheckBox c1,c2,c3; TextView info; LinearLayout box;
+ <T extends TextView> T add(T v,String s){if(v instanceof EditText)v.setHint(s);else v.setText(s);box.addView(v);return v;}
+ public void onCreate(Bundle b){super.onCreate(b);
+  box=new LinearLayout(this);box.setOrientation(1);box.setPadding(40,60,40,60);
+  add(new TextView(this),"📍 Retrouver mon téléphone\nUtilisez le même compte que sur le site.");
+  mail=add(new EditText(this),"E-mail");mail.setInputType(33);
+  pw=add(new EditText(this),"Mot de passe");pw.setInputType(129);
+  name=add(new EditText(this),"Nom du téléphone");
+  c1=add(new CheckBox(this),"Je suis le propriétaire de ce téléphone (obligatoire)");
+  c2=add(new CheckBox(this),"J'accepte que sa position soit enregistrée sur mon compte, même application fermée (obligatoire)");
+  c3=add(new CheckBox(this),"J'autorise l'administrateur à voir la position (facultatif)");
+  add(new Button(this),"Activer le suivi").setOnClickListener(v->{
+   if(!c1.isChecked()||!c2.isChecked()){info.setText("Cochez les deux cases obligatoires.");return;}
+   requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION,"android.permission.POST_NOTIFICATIONS"},1);});
+  add(new Button(this),"Arrêter le suivi").setOnClickListener(v->{stopService(new Intent(this,Svc.class));Api.p(this).edit().clear().apply();info.setText("Suivi arrêté.");});
+  info=add(new TextView(this),Api.p(this).contains("dev")?"✅ Suivi actif":"Suivi inactif");
+  ScrollView s=new ScrollView(this);s.setFitsSystemWindows(true);s.addView(box);setContentView(s);
+  if(Api.p(this).contains("dev")&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==0)startForegroundService(new Intent(this,Svc.class));
+ }
+ public void onRequestPermissionsResult(int code,String[] n,int[] r){
+  if(code!=1)return;
+  if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=0){info.setText("Autorisez la position précise.");return;}
+  String m=mail.getText().toString().trim(),w=pw.getText().toString(),l=name.getText().toString().trim();
+  boolean admin=c3.isChecked();info.setText("Connexion…");
+  new Thread(()->{String res;try{
+    JSONObject u=Api.login(m,w);String t=u.getString("idToken"),uid=u.getString("localId");
+    SharedPreferences p=Api.p(this);String dev=uid.equals(p.getString("uid",""))?p.getString("dev",null):null;
+    long now=System.currentTimeMillis();
+    if(dev==null){dev="a"+java.util.UUID.randomUUID().toString().replace("-","").substring(0,19);
+     String label=l.isEmpty()?Build.MODEL:l;if(label.length()>60)label=label.substring(0,60);
+     JSONObject doc=new JSONObject().put("name",Api.ROOT+"/find_devices/"+dev).put("fields",Api.fields("ownerUid",uid,"ownerEmail",m,"label",label,"consent",true,"consentAt",now,"adminConsent",admin,"adminConsentAt",admin?(Long)now:null));
+     JSONObject wr=new JSONObject().put("update",doc).put("updateTransforms",new JSONArray().put(new JSONObject().put("fieldPath","createdAt").put("setToServerValue","REQUEST_TIME")));
+     Api.http(Api.URLB+Api.ROOT+":commit",new JSONObject().put("writes",new JSONArray().put(wr)).toString(),"application/json",t,false);
+    }else Api.patch("/find_devices/"+dev,t,"adminConsent",admin,"adminConsentAt",admin?(Long)now:null);
+    p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).apply();
+    res="✅ Suivi actif. Choisissez « Toujours autoriser » pour la position.";
+   }catch(Exception e){res="Échec : vérifiez e-mail, mot de passe et Internet ("+e.getMessage()+")";}
+   String out=res;runOnUiThread(()->{info.setText(out);if(out.startsWith("✅")){pw.setText("");startForegroundService(new Intent(this,Svc.class));
+     if(Build.VERSION.SDK_INT>=29)requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},2);
+     try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception e){}}});
+  }).start();
+ }
+}

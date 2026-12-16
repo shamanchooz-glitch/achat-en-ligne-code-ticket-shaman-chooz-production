@@ -1,0 +1,58 @@
+package ci.shaman.retrouver;
+import android.app.*; import android.content.*; import android.location.*; import android.media.*; import android.os.*;
+import org.json.*;
+public class Svc extends Service implements LocationListener{
+ volatile boolean run; volatile Location loc; MediaPlayer mp; PowerManager.WakeLock wl;
+ Handler ui=new Handler(Looper.getMainLooper()); Runnable quiet=this::silence;
+ public IBinder onBind(Intent i){return null;}
+ public void onLocationChanged(Location l){if(loc==null||l.getTime()-loc.getTime()>60000||l.getAccuracy()<=loc.getAccuracy())loc=l;}
+ public void onProviderEnabled(String s){} public void onProviderDisabled(String s){} public void onStatusChanged(String s,int a,Bundle b){}
+ Notification note(String text){
+  getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("s","Suivi",NotificationManager.IMPORTANCE_LOW));
+  PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,Main.class),PendingIntent.FLAG_IMMUTABLE);
+  PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,Svc.class).setAction("quiet"),PendingIntent.FLAG_IMMUTABLE);
+  return new Notification.Builder(this,"s").setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle("Suivi du téléphone actif")
+   .setContentText(text).setContentIntent(open).setOngoing(true).addAction(new Notification.Action.Builder(null,"Arrêter la sonnerie",stop).build()).build();
+ }
+ public int onStartCommand(Intent i,int f,int id){
+  if(Build.VERSION.SDK_INT>=29)startForeground(1,note("Position envoyée à votre compte"),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+  else startForeground(1,note("Position envoyée à votre compte"));
+  if(i!=null&&"quiet".equals(i.getAction()))silence();
+  if(!run){run=true;
+   LocationManager lm=getSystemService(LocationManager.class);
+   for(String s:new String[]{"gps","network"})try{lm.requestLocationUpdates(s,30000,0,this,Looper.getMainLooper());}catch(Exception e){}
+   wl=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"shaman:suivi");wl.acquire();
+   new Thread(()->{for(int n=0;run;n++){try{tick(n);}catch(Exception e){}SystemClock.sleep(20000);}}).start();
+  }
+  return START_STICKY;
+ }
+ void tick(int n)throws Exception{
+  SharedPreferences p=Api.p(this);String dev=p.getString("dev",null);if(dev==null){stopSelf();return;}
+  String t=Api.token(this),path="/find_devices/"+dev;
+  try{Api.http(Api.URLB+Api.ROOT+path,null,null,t,false);}
+  catch(Api.Err e){if(e.code==403||e.code==404){p.edit().remove("dev").apply();stopSelf();}return;}
+  boolean lost=false;
+  try{JSONObject s=Api.http(Api.URLB+Api.ROOT+path+"/private/state",null,null,t,false).getJSONObject("fields");
+   lost=s.has("lost")&&s.getJSONObject("lost").optBoolean("booleanValue");
+   long r=s.has("ringAt")?s.getJSONObject("ringAt").optLong("integerValue"):0;
+   if(r!=0&&r!=p.getLong("ring",0)){p.edit().putLong("ring",r).apply();if(Math.abs(System.currentTimeMillis()-r)<600000)ui.post(this::ring);}
+   String msg=lost&&s.has("lostMsg")?s.getJSONObject("lostMsg").optString("stringValue"):"";
+   getSystemService(NotificationManager.class).notify(1,note(lost?"Téléphone déclaré perdu. "+msg:"Position envoyée à votre compte"));
+  }catch(Api.Err e){if(e.code!=404)throw e;}
+  Location l=loc;
+  if(l!=null&&(lost||n%3==0)){
+   int bat=getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+   Api.patch(path+"/private/state",t,"lat",l.getLatitude(),"lng",l.getLongitude(),"acc",(double)l.getAccuracy(),"bat",bat,"ts",l.getTime());
+   Api.patch(path,t,"lastSeen",System.currentTimeMillis());
+  }
+ }
+ void ring(){
+  silence();
+  try{AudioManager am=getSystemService(AudioManager.class);am.setStreamVolume(AudioManager.STREAM_ALARM,am.getStreamMaxVolume(AudioManager.STREAM_ALARM),0);
+   mp=new MediaPlayer();mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
+   mp.setDataSource(this,RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM));mp.setLooping(true);mp.prepare();mp.start();
+   ui.postDelayed(quiet,60000);}catch(Exception e){}
+ }
+ void silence(){ui.removeCallbacks(quiet);if(mp!=null){mp.release();mp=null;}}
+ public void onDestroy(){run=false;silence();getSystemService(LocationManager.class).removeUpdates(this);if(wl!=null&&wl.isHeld())wl.release();}
+}
