@@ -2,7 +2,7 @@ name: APK Retrouver
 on:
   workflow_dispatch:
   push:
-    paths: ['*.java','AndroidManifest.xml','build.gradle','.github/workflows/apk.yml']
+    paths: ['*.java','AndroidManifest.xml','build.gradle','photo.*','.github/workflows/apk.yml']
 permissions:
   contents: write
 jobs:
@@ -18,6 +18,8 @@ jobs:
         with:
           gradle-version: '8.7'
       - name: Preparer le projet
+        env:
+          CLE: ${{ secrets.SIGNING_KEY }}
         run: |
           P="$RUNNER_TEMP/app"
           J="$P/src/main/java/ci/shaman/retrouver"
@@ -25,6 +27,13 @@ jobs:
           cp Api.java Boot.java Main.java Svc.java "$J/"
           cp AndroidManifest.xml "$P/src/main/"
           cp build.gradle "$P/"
+          if [ -z "$CLE" ]; then echo "::error::Ajoutez le secret SIGNING_KEY"; exit 1; fi
+          echo "$CLE" | base64 -d -i > "$P/cle.p12"
+          I=icon-512.png
+          for f in photo.png photo.jpg photo.jpeg; do [ -f $f ] && I=$f; done
+          X=${I##*.}; [ $X = jpeg ] && X=jpg
+          mkdir -p "$P/src/main/res/drawable"
+          cp "$I" "$P/src/main/res/drawable/icone.$X"
           M="maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }"
           printf '%s\n' "pluginManagement { repositories { google(); $M } }" \
             "dependencyResolutionManagement { repositories { google(); $M } }" \
