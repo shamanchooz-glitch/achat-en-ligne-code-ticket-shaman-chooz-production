@@ -1,0 +1,82 @@
+/* 🎂 Anniversaires SHAMAN : formulaire, validation admin et fête automatique (appli + portail captif) */
+(()=>{
+const KEY='AIzaSyDvVEN68EduHLRZ_LVUfQCYjXTGs-A9ygQ',DB='https://firestore.googleapis.com/v1/projects/achat-de-code-ticket-en-ligne/databases/(default)/documents';
+const admin=()=>!!(window.__isAdminUser&&window.__isAdminUser());
+let tok;
+async function token(){
+ if(window.__authReady){await window.__authReady;if(window.__auth.currentUser)return window.__auth.currentUser.getIdToken();}
+ if(!tok){const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"returnSecureToken":true}'});tok=(await r.json()).idToken;}
+ return tok;
+}
+async function api(path,method='GET',body){
+ const r=await fetch(DB+path,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+await token()},body:body&&JSON.stringify(body)});
+ if(!r.ok)throw Error(r.status);return r.json();
+}
+const S=v=>({stringValue:v});
+const val=f=>f?(f.stringValue??(f.arrayValue?(f.arrayValue.values||[]).map(val):f.booleanValue)):'';
+const obj=d=>({id:d.name.split('/').pop(),fields:d.fields,...Object.fromEntries(Object.entries(d.fields).map(([k,v])=>[k,val(v)]))});
+const E=s=>String(s||'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const imgs=p=>[].concat(p||[]).filter(u=>/^data:image\/jpeg;base64,[\w+/=]+$/.test(u));
+function el(css,html){const d=document.createElement('div');d.style.cssText=css;d.innerHTML=html;document.body.appendChild(d);return d;}
+const st=document.createElement('style');
+st.textContent='@keyframes anFall{to{transform:translateY(110vh) rotate(540deg)}}@keyframes anPop{from{transform:scale(.3);opacity:0}}.an-b{border:0;border-radius:30px;padding:12px 18px;font-size:16px;font-weight:700;background:#fff;color:#222;margin:5px;cursor:pointer}.an-i{display:block;box-sizing:border-box;width:100%;margin:8px 0;padding:11px;border-radius:10px;border:1px solid #bbb;font-size:16px}@media(prefers-reduced-motion:reduce){.an-c{display:none}}';
+document.head.appendChild(st);
+
+/* Fête : couleurs et animations tirées du nom, donc différentes pour chaque personne */
+function fete(list){
+ let i=0;const o=el('position:fixed;inset:0;z-index:99990;overflow:auto;color:#fff;text-align:center;font-family:Georgia,serif','');
+ const show=()=>{
+  const p=list[i],h=[...p.nom].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7),ph=imgs(p.photos);
+  o.style.background=`radial-gradient(circle at 50% 25%,hsl(${h} 75% 45%),hsl(${(h+70)%360} 70% 16%))`;
+  o.innerHTML=Array.from({length:45},(_,k)=>`<i class="an-c" style="position:fixed;top:-8vh;left:${Math.random()*100}%;font-style:normal;color:hsl(${(h+k*47)%360} 95% 70%);font-size:${14+k%4*8}px;animation:anFall ${4+Math.random()*5}s ${-Math.random()*8}s linear infinite;pointer-events:none">${['●','■','★','🎈'][k%4]}</i>`).join('')
+  +`<div style="position:relative;padding:36px 18px;animation:anPop .8s"><h1 style="font-size:34px;margin:0">🎂 Joyeux anniversaire</h1><h2 style="font-size:28px">${E(p.nom)}</h2>${ph.map(u=>`<img src="${u}" alt="" style="width:${ph.length>1?'44%':'75%'};max-width:320px;margin:6px;border:5px solid hsl(${(h+180)%360} 90% 75%);border-radius:24px">`).join('')}<p style="font-size:20px;white-space:pre-wrap">${E(p.message)}</p><button class="an-b" data-x>Continuer</button>${list.length>1?'<button class="an-b" data-n>Suivant 🎉</button>':''}</div>`;
+  o.querySelector('[data-x]').onclick=()=>o.remove();
+  const n=o.querySelector('[data-n]');if(n)n.onclick=()=>{i=(i+1)%list.length;show();};
+ };show();
+}
+async function today(){
+ const d=new Date(),md=[String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')];
+ if(md[0]==='02-28'&&new Date(d.getFullYear(),1,29).getMonth()!==1)md.push('02-29');
+ const r=await api(':runQuery','POST',{structuredQuery:{from:[{collectionId:'anniversaires'}],where:{fieldFilter:{field:{fieldPath:'md'},op:'IN',value:{arrayValue:{values:md.map(S)}}}}}});
+ const l=r.filter(x=>x.document).map(x=>obj(x.document));if(l.length)fete(l);
+}
+const small=f=>new Promise((ok,ko)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.7));};im.onerror=ko;im.src=u;});
+
+function onglet(){
+ const o=el('position:fixed;inset:0;z-index:99980;overflow:auto;background:#123a8c;color:#fff;padding:20px;font-family:sans-serif',
+ `<div style="max-width:430px;margin:auto"><button class="an-b" data-x>✖ Fermer</button><h2>🎂 Fêter mon anniversaire</h2>
+ <input class="an-i" data-nom maxlength="60" placeholder="Nom de la personne"><label>Date de naissance<input class="an-i" type="date" data-date></label>
+ <label>Photos (1 à 3)<input class="an-i" type="file" accept="image/*" multiple data-ph></label><textarea class="an-i" rows="4" maxlength="500" data-msg placeholder="Message d'anniversaire"></textarea>
+ <label><input type="checkbox" data-ok> La personne (ou son parent) accepte l'affichage de son nom et de ses photos sur le réseau SHAMAN</label><br>
+ <button class="an-b" data-save>Enregistrer</button><p data-info></p><div data-adm></div></div>`);
+ const q=s=>o.querySelector('[data-'+s+']'),info=t=>q('info').textContent=t;
+ q('x').onclick=()=>o.remove();
+ q('save').onclick=async()=>{
+  const nom=q('nom').value.trim(),date=q('date').value,files=[...q('ph').files].slice(0,3);
+  if(!nom||!date||!files.length||!q('ok').checked)return info('Remplissez le nom, la date, au moins une photo, et cochez l\'accord.');
+  q('save').disabled=true;info('Envoi…');
+  try{const photos=await Promise.all(files.map(small));
+   await api('/anniv_demandes','POST',{fields:{nom:S(nom),date:S(date),message:S(q('msg').value.trim()),photos:{arrayValue:{values:photos.map(S)}},accord:{booleanValue:true}}});
+   info('✅ Enregistré. La fête sera publiée après validation par l\'administrateur.');
+  }catch(e){info('Envoi impossible. Vérifiez la connexion au Wi-Fi SHAMAN et réessayez.');q('save').disabled=false;}
+ };
+ if(admin())liste(q('adm'));
+}
+async function liste(box){
+ box.innerHTML='<h3>Administration</h3>';
+ try{for(const col of ['anniv_demandes','anniversaires']){
+  const r=await api('/'+col+'?pageSize=100'),wait=col==='anniv_demandes';
+  for(const p of (r.documents||[]).map(obj)){
+   const c=document.createElement('div');c.style.cssText='border:1px solid #fff6;border-radius:12px;padding:10px;margin:8px 0';
+   c.innerHTML=`<b>${E(p.nom)}</b> · ${E(wait?p.date:p.md)} · ${wait?'à valider':'publié'}<br>${imgs(p.photos).map(u=>`<img src="${u}" width="70">`).join(' ')}<p>${E(p.message)}</p>${wait?'<button class="an-b" data-v>✅ Valider</button>':''}<button class="an-b" data-d>🗑️ Supprimer</button>`;
+   const fail=()=>alert('Action impossible : publiez les nouvelles règles Firebase.'),del=()=>api('/'+col+'/'+p.id,'DELETE').then(()=>c.remove());
+   c.querySelector('[data-d]').onclick=()=>{if(confirm('Supprimer '+p.nom+' ?'))del().catch(fail);};
+   if(wait)c.querySelector('[data-v]').onclick=()=>api('/anniversaires/'+p.id,'PATCH',{fields:{nom:p.fields.nom,message:p.fields.message,photos:p.fields.photos,md:S(p.date.slice(5))}}).then(del).then(()=>liste(box)).catch(fail);
+   box.appendChild(c);
+  }
+ }}catch(e){box.append('Liste inaccessible : publiez les nouvelles règles Firebase.');}
+}
+const b=el('position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:99970','<button class="an-b" style="box-shadow:0 3px 12px #0006">🎂 Fêter mon anniversaire</button>');
+b.onclick=onglet;
+today().catch(e=>console.warn('anniversaire',e));
+})();
