@@ -1769,6 +1769,7 @@ html[data-kind="frame"] .theme-ground::before{
           <input id="lpTicket" placeholder="Code ticket (ex : 5559)" autocomplete="off" autocapitalize="characters">
           <input id="lpPhone" type="tel" inputmode="tel" placeholder="Numéro de téléphone (ex : 07 00 00 00 00)" autocomplete="off">
           <input id="lpMac" placeholder="Adresse MAC (ex : AA:BB:CC:DD:EE:FF)" autocomplete="off" autocapitalize="characters">
+<input id="lpName" placeholder="Nom du téléphone sur le réseau (facultatif)">
           <div class="lp-tools">
             <button type="button" id="lpFind" class="lp-btn">🔎 Trouver la MAC (depuis ticket / numéro)</button>
             <button type="button" id="lpAdd" class="lp-btn lp-main">➕ Surveiller</button>
@@ -1779,7 +1780,7 @@ html[data-kind="frame"] .theme-ground::before{
             <button type="button" id="lpTest">🔊 Tester l'alarme</button>
           </div>
           <div id="lpErr" class="lp-err"></div>
-          <p class="lp-note">Gardez cette page ouverte : l'alarme ne sonne que si elle est affichée. Le radar voit uniquement les téléphones dont le Wi-Fi est activé et qui se connectent au hotspot.</p>
+          <p class="lp-note">Gardez l'application ouverte, écran allumé, en administrateur : l'alarme sonne toute seule, sur n'importe quelle page. Le radar voit uniquement les téléphones dont le Wi-Fi est activé et qui se connectent au hotspot.</p>
         </div>
         <div id="lpList"></div>
         <div class="card" id="geoCard">
@@ -7909,18 +7910,34 @@ window.__notifInit = function(){
   let unsubs=[],started=false,lastSave=0,lastRefresh=0,firstLoad=true;
 
   function beep(){try{const c=new(window.AudioContext||window.webkitAudioContext)();[0,.3,.6,.9].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=t%.6?660:990;g.gain.value=.25;o.start(c.currentTime+t);o.stop(c.currentTime+t+.2);});}catch(e){}}
-  function alarm(it,txt){
-    beep(); try{navigator.vibrate&&navigator.vibrate([300,150,300,150,600]);}catch(e){}
-    try{speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(txt),{lang:'fr-FR'}));}catch(e){}
-    try{if(window.Notification&&Notification.permission==='granted')new Notification('📍 '+it.label,{body:txt});}catch(e){}
-  }
-  const sig=w=>{const n=parseInt(String(w&&w[1]).replace(/@.*/,''),10);return isNaN(n)?null:n;};
+  let alTimer=null;
+const epel=v=>String(v||'').split('').join(' ');
+function infos(it,st){
+const l=st.l||[],a=st.a||[],ip=a[1]||(st.h&&st.h[1])||l[2]||(st.hist&&st.hist.ip)||'',code=a[0]||(st.hist&&st.hist.code)||it.ticket||'',d=st.w?sig(st.w):null;
+return [['Nom',it.label],['Nom du téléphone',l[1]||it.name],['Adresse MAC',fmac(st.k),epel(hex(st.k))],['Adresse IP',ip,ip.split('.').join(' point ')],['Numéro de téléphone',it.phone,epel(String(it.phone||'').replace(/\D/g,''))],['Code de connexion',code,epel(code)],['Signal',d===null?'':d+' décibels, '+prox(d).replace(/[^A-Za-zÀ-ÿ ()']/g,'')],['Détecté à',new Date().toLocaleTimeString('fr-FR')]];
+}
+function stopAlarm(){clearInterval(alTimer);alTimer=null;try{speechSynthesis.cancel();}catch(e){}const o=$('lpAlarm');if(o)o.remove();}
+function alarm(it,txt,rows){
+stopAlarm(); rows=rows||[];
+const voix='Téléphone perdu, cherchez autour de vous. '+txt+' '+rows.filter(r=>r[1]).map(r=>r[0]+' : '+(r[2]||r[1])).join('. ');
+const o=document.createElement('div');o.id='lpAlarm';
+o.style.cssText='position:fixed;inset:0;z-index:99999;background:#b00020;color:#fff;overflow:auto;padding:40px 20px;text-align:center';
+o.innerHTML='<h2>🚨 TÉLÉPHONE PERDU DANS LA ZONE</h2><p>'+E(txt)+'</p>'+rows.map(r=>'<p>'+E(r[0])+' : <b>'+E(r[1]||'non disponible')+'</b></p>').join('')+'<button type="button" style="font-size:20px;padding:14px 24px;border-radius:12px;border:0">⏹ Arrêter l\'alarme</button>';
+o.querySelector('button').onclick=stopAlarm;document.body.appendChild(o);
+const sonne=()=>{if(window.speechSynthesis&&speechSynthesis.speaking)return;beep();try{navigator.vibrate&&navigator.vibrate([300,150,600]);}catch(e){}
+setTimeout(()=>{if(!alTimer)return;try{speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(voix),{lang:'fr-FR'}));}catch(e){}},1500);};
+alTimer=setInterval(sonne,8000);sonne();
+try{if(window.Notification&&Notification.permission==='granted')new Notification('📍 '+it.label,{body:txt});}catch(e){}
+}
+document.addEventListener('pointerdown',()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}catch(e){}},{once:true});
+const sig=w=>{const n=parseInt(String(w&&w[1]).replace(/@.*/,''),10);return isNaN(n)?null:n;};
   const prox=d=>d>=-55?'🔥 Très proche (quelques mètres)':d>=-67?'🟢 Proche (même bâtiment)':d>=-75?'🟡 Distance moyenne':'🔵 Loin ou obstacles (signal faible)';
 
   /* Toutes les adresses MAC liées à l'élément : MAC saisie + MAC des tickets (saisi ou achetés avec ce numéro) vus par le routeur */
   function macsOf(it){
     const m=new Set(),add=x=>{x=hex(x);if(x.length===12)m.add(x);};
-    add(it.mac);
+    add(it.mac);(it.macs||[]).forEach(add);
+const nm=up(it.name);if(nm)S.leases.forEach(r=>{if(up(r[1])===nm)add(r[0]);});
     const codes=new Set([].concat(it.ticket?[it.ticket]:[],it.codes||[]).map(up).filter(Boolean));
     if(codes.size){
       S.act.forEach(r=>{if(codes.has(up(r[0])))add(r[2]);});
@@ -7966,7 +7983,7 @@ window.__notifInit = function(){
   }
 
   function render(){
-    setTimeout(()=>{try{geoRender();}catch(e){console.error('geo',e);}},0);
+    setTimeout(()=>{if(location.hash!=='#admin-telephone')return;try{geoRender();}catch(e){console.error('geo',e);}},0);
     const fresh=Date.now()-Math.max(S.ts.hosts||0,S.ts.active||0,S.ts.radar||0)<180000,box=$('lpLive');
     box.className='lp-live '+(fresh?'ok':'ko');
     box.textContent=fresh?'📡 Radar actif sur '+SSID+' — '+S.hosts.length+' appareil(s) vu(s), '+S.wifi.length+' en Wi-Fi':"⚠️ Le routeur n'envoie plus rien : vérifiez qu'il est allumé, branché à internet, et que les scripts shaman-live et shaman-radar tournent.";
@@ -8044,8 +8061,9 @@ window.__notifInit = function(){
       if(st&&now&&Date.now()-(it.seen||0)>300000&&Date.now()-lastSave>60000){it.seen=Date.now();changed=true;}
       if(now&&S.router&&dbLoaded&&(!it.last||Date.now()-(it.last.ts||0)>300000||was===false)&&Date.now()-lastSave>20000){it.last={lat:S.router.lat,lng:S.router.lng,r:zoneR(d),d:d,ts:Date.now()};changed=true;}
       sgTrack(it,now,d,st,()=>{changed=true;});
-      if(was===false&&now){alarm(it,'Attention ! '+it.label+' vient d\'entrer dans la zone du Wi-Fi Shaman. Il est connecté.');fired=true;}
-      if(isClose&&!wasClose&&!fired)alarm(it,it.label+' est très proche de la borne Wi-Fi. Cherchez autour de vous.');
+      if(now){const k=hex(st.k),n=st.l&&st.l[1];if(!(it.macs||[]).includes(k)){it.macs=(it.macs||[]).concat(k).slice(-5);changed=true;}if(n&&!it.name){it.name=n;changed=true;}}
+if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st));fired=true;}
+      if(isClose&&!wasClose&&!fired)alarm(it,it.label+' est très proche de la borne Wi-Fi.',infos(it,st));
       S.on[it.id]=now;S.close[it.id]=isClose;
     });
     if(changed)save(); render(); refreshCodes();
@@ -8358,7 +8376,7 @@ window.__notifInit = function(){
     },err));
     setInterval(()=>{render();refreshCodes();},30000);
   }
-  const route=()=>{if(location.hash==='#admin-telephone')start();};
+  const route=()=>{if(location.hash==='#admin-telephone'){start();if(started)render();}else if(window.__isAdminUser&&window.__isAdminUser())start();};
   window.addEventListener('hashchange',route);window.addEventListener('firebase-ready',route);
   window.addEventListener('auth-changed',()=>{unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];started=false;firstLoad=true;route();});
   route();
@@ -8390,10 +8408,11 @@ window.__notifInit = function(){
     else if(t.id==='lpAdd'){
       const mac=hex($('lpMac').value),tk=up($('lpTicket').value),ph=$('lpPhone').value.trim();
       if(mac&&mac.length!==12){$('lpErr').textContent='Adresse MAC incomplète (12 caractères).';return;}
-      if(!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entrez au moins un : code ticket, numéro de téléphone (8 chiffres) ou adresse MAC.';return;}
-      const it={id:'t'+Date.now(),label:$('lpLabel').value.trim()||'Téléphone perdu',ticket:tk,phone:ph,mac:fmac(mac),codes:[],since:Date.now()};
+      const nom=$('lpName').value.trim();
+if(!nom&&!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entrez au moins un : code ticket, numéro de téléphone (8 chiffres) ou adresse MAC.';return;}
+      const it={id:'t'+Date.now(),label:$('lpLabel').value.trim()||'Téléphone perdu',ticket:tk,phone:ph,mac:fmac(mac),name:nom,codes:[],since:Date.now()};
       S.items.push(it);
-      $('lpErr').textContent='';['lpLabel','lpTicket','lpPhone','lpMac'].forEach(i=>$(i).value='');$('lpCands').innerHTML='';
+      $('lpErr').textContent='';['lpLabel','lpTicket','lpPhone','lpMac','lpName'].forEach(i=>$(i).value='');$('lpCands').innerHTML='';
       save();render();
       if(ph)phoneCodes(ph).then(c=>{it.codes=c;save();tick();}).catch(()=>{});
     }else if(t.dataset.a){
