@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3066C8">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="-1">
+<title>WI-FI 6 SHAMAN HOTSPOT</title>
+<style>
+/* Design initial = le portail actuel (carte bleue, boutons verts arc-en-ciel).
+   Les variables ci-dessous portent les mêmes noms que dans l'application :
+   le moteur de thèmes (portail-theme.js) les remplace dès qu'il est chargé. */
+:root{
+  --page:#ffffff; --blue-deep:#0B3D91; --blue-mid:#3066C8; --signal:#2ED9A0; --on-signal:#06260f;
+  --accent:#0B3D91; --input-ink:#1b2a3a; --pbtn:#2fa843; --line:rgba(255,255,255,.9);
+}
+*{box-sizing:border-box}
+html{background:var(--page)}
+body{margin:0;padding:10px 10px 20px;font-family:Arial,Helvetica,sans-serif;background:var(--page);color:#fff;-webkit-text-size-adjust:100%}
+a{-webkit-tap-highlight-color:transparent}
+
+#clientView{position:relative;max-width:520px;margin:0 auto;background:#3066C8;color:#fff;border-radius:22px;overflow:hidden;padding-bottom:6px}
+html[data-kind="plain"] #clientView{background:var(--blue-mid)}
+html[data-kind="plain"] body,html[data-kind="plain"]{background:var(--page)}
+html[data-kind="plain"]{--pbtn:var(--signal)}
+
+header{padding:18px 20px 4px;text-align:center}
+.brand-row{display:flex;justify-content:center;align-items:center}
+.photo-wrap{position:relative;display:inline-block;flex-shrink:0}
+.brand-photo{display:block;width:104px;height:104px;border-radius:50%;object-fit:cover;border:4px solid #fff;background:#1d4fb0}
+h1{margin:14px 0 6px;font-size:clamp(19px,6vw,30px);line-height:1.15;font-weight:700}
+.sub{margin:0 0 6px;font-size:clamp(14px,4vw,17px);opacity:.92}
+
+main{padding:0 20px}
+form{margin:12px 0 0}
+input[type=text],input[type=password]{display:block;width:100%;height:52px;margin:0 0 14px;padding:0 16px;border:0;border-radius:10px;background:#fff;color:#1b2a3a;font:18px Arial,Helvetica,sans-serif}
+input::placeholder{color:#8a8f98;opacity:1}
+.err{background:#ffe3e3;color:#a30d1d;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:15px;font-weight:700;text-align:center}
+
+/* boutons : bordure arc-en-ciel animée + étincelles (design initial) */
+.pbtn{position:relative;display:block;width:100%;padding:13px 12px;border:4px solid transparent;border-radius:16px;
+  font:700 clamp(19px,6vw,24px)/1.15 Arial,Helvetica,sans-serif;color:#fff;text-align:center;text-decoration:none;cursor:pointer;
+  text-shadow:0 1px 3px rgba(0,0,0,.5);
+  background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.04) 55%,rgba(0,0,0,.14)) padding-box,
+             linear-gradient(var(--pbtn),var(--pbtn)) padding-box,
+             linear-gradient(90deg,#ff1f1f,#ff9a00,#ffe600,#2bff2b,#00e5ff,#1f3bff,#c800ff,#ff1f1f) border-box;
+  background-size:100% 100%,100% 100%,300% 100%;
+  box-shadow:0 0 14px rgba(110,255,160,.5),0 0 7px rgba(0,229,255,.45);
+  animation:rbMove 8s linear infinite}
+@keyframes rbMove{to{background-position:0 0,0 0,150% 0}}
+.pbtn::before,.pbtn::after{content:"\2726";position:absolute;color:#fff;font-size:15px;line-height:1;text-shadow:0 0 6px #fff;pointer-events:none;animation:twk 2.6s ease-in-out infinite}
+.pbtn::before{left:11%;top:12%}
+.pbtn::after{right:8%;bottom:12%;animation-delay:1.3s}
+@keyframes twk{0%,100%{opacity:.25;transform:scale(.7)}50%{opacity:1;transform:scale(1.15)}}
+.pbtn small{display:block;margin-top:3px;font-size:.74em}
+html[data-kind="plain"] .pbtn{color:var(--on-signal);text-shadow:none}
+html[data-kind="frame"] .pbtn{color:var(--on-signal);text-shadow:none;border-radius:14px;animation:none;
+  background:linear-gradient(180deg,var(--cta1),var(--cta2)) padding-box,repeating-linear-gradient(45deg,var(--candyA1) 0 9px,var(--candyA2) 9px 18px) border-box;
+  background-size:100% 100%,auto;box-shadow:0 4px 14px rgba(0,0,0,.35),0 0 16px var(--frame-glow)}
+html[data-kind="frame"] .pbtn::before,html[data-kind="frame"] .pbtn::after{display:none}
+#buy{margin-top:28px;font-size:clamp(15px,4.9vw,21px)}
+
+h2{margin:24px 0 10px;text-align:center;font-size:clamp(20px,6.4vw,28px);font-weight:700}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:clamp(13px,4vw,18px)}
+th,td{border:1px solid rgba(255,255,255,.92);padding:9px 4px;text-align:center}
+th{font-weight:700}
+
+footer{padding:24px 20px 20px;text-align:center}
+.tel{color:#fff;font-weight:700;font-size:clamp(14px,4.4vw,22px);text-decoration:underline;text-underline-offset:6px}
+.powered{max-width:520px;margin:20px auto 0;text-align:center;font-style:italic;font-size:19px;color:#d12b2b}
+html[data-kind="plain"] .powered{color:var(--accent)}
+html[data-kind="frame"] .powered{display:none}
+@media (prefers-reduced-motion:reduce){.pbtn,.pbtn::before,.pbtn::after{animation:none}}
+</style>
+<script>
+/* ============================================================================
+   portail-theme.js — design du portail captif WI-FI 6 SHAMAN
+   Le portail (login.html sur le MikroTik) charge ce fichier depuis GitHub Pages
+   pour avoir EXACTEMENT le même design que l'application de vente de tickets :
+   mêmes fêtes du monde, mêmes couleurs, mêmes décors, même réglage « meta/theme ».
+   Fichier généré à partir du moteur de thèmes de index.html (copie fidèle).
+   Si ce fichier est inaccessible, le portail garde simplement le design initial.
+============================================================================ */
+
+/* 1) Structure CSS des thèmes (identique à index.html) */
+(function(){
+  try{
+    var s = document.createElement('style'); s.id = 'themeBase';
+    s.textContent = "/* ============================================================\n   THÈMES — structure commune (les couleurs viennent du moteur\n   de thèmes, voir <style id=\"themeVars\"> ajouté par le script).\n   data-kind : \"initial\" (design d'origine, rien ne change),\n               \"plain\"   (couleurs recolorées, mise en page d'origine),\n               \"frame\"   (fêtes : carte encadrée + décors animés).\n============================================================ */\ninput,select,textarea{color:var(--input-ink);}\n.theme-garland,.theme-orn,.theme-ground,.theme-greeting,.theme-hat{display:none;}\n.photo-wrap{position:relative;display:inline-block;flex-shrink:0;}\n.photo-wrap .brand-photo{display:block;}\n#fxCanvas{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:900;}\n@media print{#fxCanvas,.theme-garland,.theme-orn,.theme-ground,#designBar{display:none !important;}}\n\n/* --- message de fête (toutes les variantes sauf le design initial) --- */\nhtml[data-kind=\"plain\"] .theme-greeting:not(:empty){display:inline-block;margin-top:12px;padding:7px 16px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);color:#fff;font-weight:700;font-size:13px;}\nhtml[data-kind=\"plain\"] header.top .theme-greeting:not(:empty){margin-top:6px;padding:4px 12px;font-size:11.5px;}\n\n/* --- animations : coupées si l'administrateur les désactive --- */\nhtml[data-anim=\"off\"] *,html[data-anim=\"off\"] *::before,html[data-anim=\"off\"] *::after{animation:none !important;}\n@media (prefers-reduced-motion:reduce){\n  .bulb,.theme-orn,html[data-kind=\"frame\"] .brand-photo{animation:none !important;}\n}\n@keyframes thBlink{0%,100%{opacity:1;}50%{opacity:.3;}}\n@keyframes thSwing{from{transform:rotate(-6deg);}to{transform:rotate(6deg);}}\n@keyframes thGlow{0%,100%{box-shadow:0 0 14px var(--frame-glow);}50%{box-shadow:0 0 28px var(--frame-glow),0 0 6px var(--frame-border);}}\n\n/* ======================= KIND = FRAME ======================= */\nhtml[data-kind=\"frame\"]{background:var(--page);}\nhtml[data-kind=\"frame\"] body{background:var(--page-grad,var(--page));min-height:100vh;}\nhtml[data-kind=\"frame\"] .ticket .stub-hole{background:var(--hole);}\nhtml[data-kind=\"frame\"] #clientView,\nhtml[data-kind=\"frame\"] #adminView #app{\n  position:relative;width:calc(100% - 16px);max-width:520px;margin:8px auto 0;min-height:0;\n  border:3px solid var(--frame-border);border-radius:30px;background:var(--frame-bg);color:var(--ink);\n  box-shadow:0 0 0 5px rgba(0,0,0,.28),0 0 34px var(--frame-glow);overflow:hidden;\n}\nhtml[data-kind=\"frame\"] #adminView #app{max-width:940px;}\nhtml[data-kind=\"frame\"] #clientView::after,\nhtml[data-kind=\"frame\"] #adminView #app::after{\n  content:\"\";position:absolute;left:0;right:0;bottom:0;height:34px;pointer-events:none;z-index:3;\n  background:var(--hill);-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40V22C40 8 70 6 110 16S190 30 240 18 340 4 400 14V40Z'/%3E%3C/svg%3E\") bottom/100% 100% no-repeat;\n  mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40V22C40 8 70 6 110 16S190 30 240 18 340 4 400 14V40Z'/%3E%3C/svg%3E\") bottom/100% 100% no-repeat;\n}\nhtml[data-kind=\"frame\"] .theme-garland{display:block;position:absolute;left:0;right:0;top:0;height:78px;pointer-events:none;z-index:4;}\n.theme-garland svg{display:block;width:100%;height:100%;overflow:visible;}\n.theme-garland .bulb{animation:thBlink 1.7s ease-in-out infinite;}\n.theme-garland .b2{animation-delay:.35s;}.theme-garland .b3{animation-delay:.7s;}\n.theme-garland .b4{animation-delay:1.05s;}.theme-garland .b5{animation-delay:1.4s;}\nhtml[data-kind=\"frame\"] .theme-orn:not(:empty){display:block;position:absolute;top:0;width:44px;pointer-events:none;z-index:4;transform-origin:50% 0;animation:thSwing 3.2s ease-in-out infinite alternate;}\nhtml[data-kind=\"frame\"] .theme-orn.l{left:5%;}\nhtml[data-kind=\"frame\"] .theme-orn.r{right:5%;animation-duration:3.9s;animation-delay:-1.2s;}\n.theme-orn svg{display:block;width:100%;height:auto;}\n\nhtml[data-kind=\"frame\"] #clientView header{padding:76px 20px 14px;position:relative;z-index:2;}\nhtml[data-kind=\"frame\"] #clientView h1{text-shadow:0 2px 6px rgba(0,0,0,.35);}\nhtml[data-kind=\"frame\"] .brand-row{flex-direction:column;gap:12px;margin-bottom:12px;}\nhtml[data-kind=\"frame\"] .brand-name{text-align:center;font-size:12.5px;opacity:.92;}\nhtml[data-kind=\"frame\"] .signal{display:none;}\nhtml[data-kind=\"frame\"] .photo-wrap{padding:6px;border-radius:50%;background:conic-gradient(var(--ring1),var(--ring2),var(--ring3),var(--ring1),var(--ring2),var(--ring3),var(--ring1));animation:thGlow 3s ease-in-out infinite;margin-top:4px;}\nhtml[data-kind=\"frame\"] .brand-photo{width:104px;height:104px;border:4px solid #fff;}\nhtml[data-kind=\"frame\"] .theme-hat:not(:empty){display:block;position:absolute;top:-40px;left:-28px;width:100px;height:84px;transform:rotate(-14deg);pointer-events:none;z-index:3;}\n.theme-hat svg{display:block;width:100%;height:100%;}\nhtml[data-kind=\"frame\"] .theme-greeting:not(:empty){display:inline-block;margin-top:12px;padding:8px 18px;border-radius:999px;background:var(--pill-bg);border:2px solid var(--frame-border);color:#fff;font-weight:700;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.3);}\nhtml[data-kind=\"frame\"] header.top .theme-greeting:not(:empty){margin-top:6px;padding:4px 12px;font-size:11.5px;border-width:1.5px;}\nhtml[data-kind=\"frame\"] #clientView footer{padding:20px 20px 56px;}\nhtml[data-kind=\"frame\"] #adminView main{padding-bottom:64px;}\nhtml[data-kind=\"frame\"] .card,html[data-kind=\"frame\"] .stat,html[data-kind=\"frame\"] .confirm-box,html[data-kind=\"frame\"] #agentToggle,html[data-kind=\"frame\"] #agentPanel,html[data-kind=\"frame\"] .menu-pill,html[data-kind=\"frame\"] .ticket,html[data-kind=\"frame\"] .ag-agent{border-color:var(--card-border);}\nhtml[data-kind=\"frame\"] .ticket{box-shadow:0 2px 8px rgba(0,0,0,.25);}\nhtml[data-kind=\"frame\"] th{background:var(--blue-deep);color:#fff;text-align:center;border:1px solid var(--line);}\nhtml[data-kind=\"frame\"] td{border:1px solid var(--line);}\n\n/* boutons façon sucre d'orge */\nhtml[data-kind=\"frame\"] button.primary:not(:disabled),\nhtml[data-kind=\"frame\"] .agent-btn.signal:not(:disabled){\n  border:4px solid transparent !important;border-radius:14px;color:var(--on-signal) !important;\n  background:linear-gradient(180deg,var(--cta1),var(--cta2)) padding-box,repeating-linear-gradient(45deg,var(--candyA1) 0 9px,var(--candyA2) 9px 18px) border-box !important;\n  box-shadow:0 4px 14px rgba(0,0,0,.35),0 0 16px var(--frame-glow);\n}\nhtml[data-kind=\"frame\"] .btn-primary,\nhtml[data-kind=\"frame\"] .agent-btn:not(.ghost):not(.signal):not(:disabled),\nhtml[data-kind=\"frame\"] .lock-card button:not(#pwToggleBtn){\n  border:3px solid transparent !important;border-radius:12px;color:#fff !important;\n  background:linear-gradient(180deg,var(--blue-mid),var(--blue-deep)) padding-box,repeating-linear-gradient(45deg,var(--candyB1) 0 9px,var(--candyB2) 9px 18px) border-box !important;\n  box-shadow:0 3px 10px rgba(0,0,0,.3);\n}\nhtml[data-kind=\"frame\"] .lock-card #pwToggleBtn{color:var(--accent) !important;}\nhtml[data-kind=\"frame\"] .menu-pill{position:relative;overflow:hidden;padding-left:24px;}\nhtml[data-kind=\"frame\"] .menu-pill::before{content:\"\";position:absolute;left:0;top:0;bottom:0;width:8px;background:repeating-linear-gradient(45deg,var(--candyA1) 0 6px,var(--candyA2) 6px 12px);}\nhtml[data-kind=\"frame\"] header.top{position:relative;background:transparent;padding:66px 20px 12px;flex-wrap:wrap;gap:10px;z-index:2;}\nhtml[data-kind=\"frame\"] header.top .sub{opacity:.85;}\nhtml[data-kind=\"frame\"] #lockScreen{background:transparent;}\nhtml[data-kind=\"frame\"] .lock-card{position:relative;overflow:hidden;background:var(--frame-bg);border:3px solid var(--frame-border);border-radius:28px;padding:70px 26px 28px;color:var(--ink);box-shadow:0 0 0 5px rgba(0,0,0,.28),0 0 34px var(--frame-glow);}\nhtml[data-kind=\"frame\"] .lock-card input{background:#fff;color:#1b2a3a;}\nhtml[data-kind=\"frame\"] .lock-card p{color:var(--muted);}\nhtml[data-kind=\"frame\"] #showQrModal,html[data-kind=\"frame\"] #scanQrModal,html[data-kind=\"frame\"] #wifiQrModal{background:var(--frame-bg);}\nhtml[data-kind=\"frame\"] .qr-close-btn,html[data-kind=\"frame\"] .wifi-tabs button{background:var(--surface);color:var(--accent);border:1px solid var(--card-border);}\nhtml[data-kind=\"frame\"] .wifi-tabs button.active{box-shadow:0 0 0 3px var(--accent);}\n\n/* neige au sol, sous la carte */\nhtml[data-kind=\"frame\"] .theme-ground{display:block;position:relative;margin-top:44px;padding:30px 16px 34px;text-align:center;background:var(--hill);}\nhtml[data-kind=\"frame\"] .theme-ground::before{\n  content:\"\";position:absolute;left:0;right:0;top:-38px;height:40px;background:var(--hill);\n  -webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40V24C50 6 90 4 140 18S230 34 280 18 350 6 400 16V40Z'/%3E%3C/svg%3E\") bottom/100% 100% no-repeat;\n  mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40V24C50 6 90 4 140 18S230 34 280 18 350 6 400 16V40Z'/%3E%3C/svg%3E\") bottom/100% 100% no-repeat;\n}\n.theme-ground .gtxt{font-style:italic;font-size:17px;font-weight:600;color:var(--ground-ink);}\n\n/* ============ Page admin « Style et design » ============ */\n.th-note{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 12px;}\n.th-actions{display:flex;gap:8px;flex-wrap:wrap;}\n.th-actions button{flex:1;min-width:140px;}\n.th-ghost{background:var(--surface);color:var(--accent);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-weight:700;font-size:13px;cursor:pointer;}\n.th-grid{display:grid;gap:8px;}\n.th-holidays{grid-template-columns:1fr 1fr;}\n.th-tile{display:flex;align-items:center;gap:10px;padding:9px 10px;border:2px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;text-align:left;color:var(--ink);font-family:'Inter',sans-serif;font-weight:600;font-size:12.5px;line-height:1.25;}\n.th-tile.sel{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent2);}\n.th-sw{flex:0 0 auto;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:19px;}\n.th-colors{grid-template-columns:repeat(5,1fr);}\n.th-color{position:relative;aspect-ratio:1/1;border-radius:12px;border:3px solid transparent;cursor:pointer;padding:0;font-size:10.5px;font-weight:700;font-family:'IBM Plex Mono',monospace;display:flex;align-items:center;justify-content:center;}\n.th-color.sel{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface) inset;}\n.th-color.sel::after{content:\"✓\";font-size:18px;font-weight:700;}\n.th-color.sel span{display:none;}\n.th-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;}\n.th-row label{font-size:13px;font-weight:600;}\n.th-switch{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;margin-top:12px;}\n.th-switch input{width:20px;height:20px;accent-color:var(--blue-deep);flex:0 0 auto;}\n#designPage input[type=text],#designPage select{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);font-size:14px;font-family:'Inter',sans-serif;background:var(--input-bg);color:var(--input-ink);}\n#designPage input[type=color]{width:54px;height:42px;padding:2px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;}\n#thColorName{font-size:13px;font-weight:700;color:var(--accent);margin:10px 0 0;min-height:18px;}\n#thMsg{font-size:12.5px;line-height:1.5;margin-top:10px;min-height:0;}\n#thMsg.ok{color:var(--ok-text);}\n#thMsg.bad{color:var(--bad-text);}\n#thMotion{display:none;background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-text);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.5;margin-bottom:14px;}\n#designBar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:960;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:3px solid var(--accent);box-shadow:0 -8px 24px rgba(0,0,0,.28);}\n#designBar .bar-in{max-width:520px;margin:0 auto;}\n#designBar .bar-name{font-size:12.5px;font-weight:700;color:var(--ink);margin-bottom:8px;}\n#designBar .th-actions button{min-width:0;}";
+    document.head.appendChild(s);
+  }catch(e){}
+})();
+
+/* 2) Lecture du design choisi par l'administrateur (Firestore meta/theme, via REST) —
+      remplace le SDK Firebase pour rester léger sur le portail. */
+(function(){
+  var KEY = "AIzaSyDvVEN68EduHLRZ_LVUfQCYjXTGs-A9ygQ", PRJ = "achat-de-code-ticket-en-ligne", LS = "shaman_portal_auth_v1";
+  function jget(k){ try{ return JSON.parse(localStorage.getItem(k) || "null"); }catch(e){ return null; } }
+  function jset(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  function newUser(){
+    return fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + KEY, {
+      method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ returnSecureToken:true })
+    }).then(function(r){ if(!r.ok) throw new Error("auth"); return r.json(); })
+      .then(function(j){ return { t:j.idToken, r:j.refreshToken, e:Date.now() + (+j.expiresIn || 3600) * 1000 }; });
+  }
+  function refresh(rt){
+    return fetch("https://securetoken.googleapis.com/v1/token?key=" + KEY, {
+      method:"POST", headers:{ "Content-Type":"application/x-www-form-urlencoded" },
+      body:"grant_type=refresh_token&refresh_token=" + encodeURIComponent(rt)
+    }).then(function(r){ if(!r.ok) throw new Error("refresh"); return r.json(); })
+      .then(function(j){ return { t:j.id_token, r:j.refresh_token, e:Date.now() + (+j.expires_in || 3600) * 1000 }; });
+  }
+  var pend = null;
+  function token(){
+    var a = jget(LS);
+    if(a && a.t && a.e > Date.now() + 60000) return Promise.resolve(a.t);
+    if(!pend){
+      pend = (a && a.r ? refresh(a.r).catch(newUser) : newUser()).then(function(n){ jset(LS, n); pend = null; return n.t; },
+                                                                      function(e){ pend = null; throw e; });
+    }
+    return pend;
+  }
+  function dec(v){
+    if(v == null) return null;
+    if("stringValue" in v) return v.stringValue;
+    if("booleanValue" in v) return v.booleanValue;
+    if("integerValue" in v) return Number(v.integerValue);
+    if("doubleValue" in v) return v.doubleValue;
+    if("timestampValue" in v) return v.timestampValue;
+    if("arrayValue" in v) return (v.arrayValue.values || []).map(dec);
+    if("mapValue" in v){ var o = {}, f = v.mapValue.fields || {}; for(var k in f) o[k] = dec(f[k]); return o; }
+    return null;
+  }
+  function snapOf(d, ex){ return { exists:function(){ return ex; }, data:function(){ return d; } }; }
+  function getDoc(ref){
+    return token().then(function(t){
+      return fetch("https://firestore.googleapis.com/v1/projects/" + PRJ + "/databases/(default)/documents/" + ref.path,
+                   { headers:{ Authorization:"Bearer " + t } });
+    }).then(function(r){
+      if(r.status === 404) return snapOf({}, false);
+      if(r.status === 401 || r.status === 403){ jset(LS, null); throw new Error("denied"); }
+      if(!r.ok) throw new Error("http " + r.status);
+      return r.json().then(function(j){ var d = {}, f = j.fields || {}; for(var k in f) d[k] = dec(f[k]); return snapOf(d, true); });
+    });
+  }
+  window.__db = {};
+  window.__authReady = Promise.resolve();
+  window.__fb = {
+    doc:function(db, c, i){ return { path:c + "/" + i }; },
+    getDoc:getDoc,
+    onSnapshot:function(ref, ok){          /* « temps réel » : on relit toutes les 45 s tant que le portail est ouvert */
+      var stop = false;
+      var iv = setInterval(function(){
+        if(stop || document.hidden) return;
+        getDoc(ref).then(function(s){ if(!stop) ok(s); }).catch(function(){});
+      }, 45000);
+      return function(){ stop = true; clearInterval(iv); };
+    }
+  };
+})();
+
+/* 3) Moteur de thèmes — copie fidèle de celui de l'application (index.html) */
+/* ============================================================
+   MOTEUR DE THÈMES — style et design de toute l'application
+   - Design initial = l'apparence d'origine (rien n'est modifié).
+   - 100 couleurs (clair ou sombre), 15 fêtes (Noël, Nouvel An...),
+     une couleur personnalisée, des animations au choix.
+   - Le choix de l'administrateur est enregistré dans Firestore
+     (meta/theme) : toute l'application l'affiche. Une copie est gardée
+     sur chaque téléphone (affichage immédiat, même hors-ligne).
+============================================================= */
+(function(){
+  'use strict';
+  var LS_KEY = 'shaman_theme_v1';
+  var DEFAULT_CFG = { id:'initial', fx:'auto', anim:true, auto:true };   // design de départ : automatique (fêtes du monde)
+
+  /* ---------- outils couleur ---------- */
+  function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+  function hex2rgb(h){
+    h = String(h||'#000000').replace('#','');
+    if(h.length === 3) h = h.split('').map(function(c){ return c+c; }).join('');
+    var n = parseInt(h,16); if(isNaN(n)) n = 0;
+    return [n>>16 & 255, n>>8 & 255, n & 255];
+  }
+  function rgb2hex(r){ return '#' + r.map(function(v){ return ('0'+Math.round(clamp(v,0,255)).toString(16)).slice(-2); }).join(''); }
+  function rgb2hsl(c){
+    var r=c[0]/255,g=c[1]/255,b=c[2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),h=0,s=0,l=(mx+mn)/2,d=mx-mn;
+    if(d){ s = l>.5 ? d/(2-mx-mn) : d/(mx+mn);
+      if(mx===r) h=(g-b)/d+(g<b?6:0); else if(mx===g) h=(b-r)/d+2; else h=(r-g)/d+4; h*=60; }
+    return [h, s*100, l*100];
+  }
+  function hsl2rgb(h,s,l){
+    h=((h%360)+360)%360; s=clamp(s,0,100)/100; l=clamp(l,0,100)/100;
+    var c=(1-Math.abs(2*l-1))*s, x=c*(1-Math.abs((h/60)%2-1)), m=l-c/2, r=0,g=0,b=0;
+    if(h<60){r=c;g=x;} else if(h<120){r=x;g=c;} else if(h<180){g=c;b=x;} else if(h<240){g=x;b=c;} else if(h<300){r=x;b=c;} else {r=c;b=x;}
+    return [(r+m)*255,(g+m)*255,(b+m)*255];
+  }
+  function hsl(h,s,l){ return rgb2hex(hsl2rgb(h,s,l)); }
+  function lum(hex){
+    var c = hex2rgb(hex).map(function(v){ v/=255; return v<=.03928 ? v/12.92 : Math.pow((v+.055)/1.055,2.4); });
+    return .2126*c[0] + .7152*c[1] + .0722*c[2];
+  }
+  function contrast(a,b){ var x=lum(a),y=lum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); }
+  function mix(a,b,t){ var x=hex2rgb(a),y=hex2rgb(b); return rgb2hex([x[0]+(y[0]-x[0])*t, x[1]+(y[1]-x[1])*t, x[2]+(y[2]-x[2])*t]); }
+  function rgba(hex,a){ var c=hex2rgb(hex); return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')'; }
+  function darkenTo(hex,min){ var c=hex; for(var i=0;i<30 && contrast(c,'#ffffff')<min;i++) c=mix(c,'#000000',.08); return c; }
+  function lightenTo(hex,min,bg){ var c=hex; for(var i=0;i<30 && contrast(c,bg)<min;i++) c=mix(c,'#ffffff',.08); return c; }
+  function isLight(hex){ return lum(hex) > .38; }
+
+  /* ---------- couleurs d'état (succès / alerte / erreur...) ---------- */
+  var STATUS_LIGHT = {
+    '--ok-bg':'#E9F9F1','--ok-line':'#B7E9CE','--ok-text':'#0A6B4A','--ok-ink':'#064E36',
+    '--warn-bg':'#FFF3DA','--warn-line':'#F0D28C','--warn-text':'#8A5A00',
+    '--bad-bg':'#FDEBEC','--bad-line':'#F5B7BC','--bad-text':'#8A1E27',
+    '--info-bg':'#E9F1FF','--info-line':'#BFD0F0','--info-text':'#1B3A7A',
+    '--gray-bg':'#EEF1F6','--gray-line':'#D5DBE6','--gray-text':'#44546F',
+    '--vio-bg':'#F1E8FF','--vio-text':'#5B2A9E'
+  };
+  var STATUS_DARK = {
+    '--ok-bg':'rgba(63,196,95,.16)','--ok-line':'rgba(63,196,95,.5)','--ok-text':'#9ef0b3','--ok-ink':'#c9ffd8',
+    '--warn-bg':'rgba(255,208,72,.15)','--warn-line':'rgba(255,208,72,.5)','--warn-text':'#ffe08a',
+    '--bad-bg':'rgba(255,99,115,.16)','--bad-line':'rgba(255,99,115,.5)','--bad-text':'#ffb3bb',
+    '--info-bg':'rgba(120,170,255,.16)','--info-line':'rgba(120,170,255,.5)','--info-text':'#bcd4ff',
+    '--gray-bg':'rgba(255,255,255,.1)','--gray-line':'rgba(255,255,255,.3)','--gray-text':'#dbe5df',
+    '--vio-bg':'rgba(190,150,255,.18)','--vio-text':'#dcc8ff'
+  };
+  function extend(a,b){ for(var k in b) if(Object.prototype.hasOwnProperty.call(b,k)) a[k]=b[k]; return a; }
+
+  /* ---------- 100 couleurs ---------- */
+  var COLORS = [
+    ['Rouge vif','#D62828'],['Cerise','#C1121F'],['Carmin','#A4161A'],['Grenat','#8E1B2B'],['Bordeaux','#7B1E3A'],
+    ['Tomate','#D9381E'],['Corail','#E4572E'],['Saumon','#E76F51'],['Brique','#B5472D'],['Rouille','#9C3D1F'],
+    ['Rose bonbon','#D6336C'],['Fuchsia','#C2185B'],['Framboise','#A8176E'],['Magenta','#B5179E'],['Pivoine','#CF2E7B'],
+    ['Rose poudré','#C9748F'],['Vieux rose','#A5566E'],['Rose thé','#B4617A'],['Cyclamen','#B83280'],['Rubis','#9B111E'],
+    ['Orange vif','#D9640A'],['Mandarine','#E8710A'],['Abricot','#D9822B'],['Citrouille','#CC5500'],['Cuivre','#B5651D'],
+    ['Ambre','#C77700'],['Caramel','#A9632E'],['Terre cuite','#A0522D'],['Or','#B8860B'],['Moutarde','#A67C00'],
+    ['Safran','#C9A100'],['Miel','#BF8A1B'],['Soleil','#D4A800'],['Paille','#B59B3F'],['Ocre','#A3761D'],['Sable','#A58F5C'],
+    ['Émeraude','#0B8457'],['Vert forêt','#1B5E3B'],['Vert sapin','#14532D'],['Menthe','#2A9D8F'],['Vert pomme','#4C9F38'],
+    ['Prairie','#3E8E41'],['Lime','#6A9A1F'],['Olive','#6B7B2B'],['Mousse','#55702F'],['Jade','#0E9A6A'],
+    ['Pin','#0F5132'],['Sauge','#6B8F71'],['Céladon','#5E9C84'],['Bouteille','#0B3D2E'],["Vert Côte d'Ivoire",'#009E60'],
+    ['Vert nuit','#0A3F34'],["Vert d'eau",'#3F9C8C'],['Fougère','#4F7942'],
+    ['Turquoise','#00929C'],['Sarcelle','#0F766E'],['Lagon','#0E8C9B'],['Aqua','#0E9AA7'],['Canard','#00656B'],
+    ['Pétrole','#0B5563'],['Cyan profond','#00789C'],['Océan','#006D77'],
+    ['Bleu initial','#0B3D91'],['Bleu roi','#1F4FBF'],['Bleu France','#0055A4'],['Bleu nuit','#0B1F4D'],['Marine','#12285E'],
+    ['Bleu ciel','#2B7BC4'],['Azur','#1976D2'],['Cobalt','#0047AB'],['Saphir','#0F4C9E'],['Outremer','#2C3E9E'],
+    ['Bleu acier','#3D6A99'],['Bleu glacier','#4A7FA5'],['Denim','#2B5C8A'],['Indigo','#3F3FA8'],['Bleu minuit','#101B3D'],['Bleu lavande','#5468C7'],
+    ['Violet','#6A32A8'],['Pourpre','#5B2A86'],['Lavande','#7D63B8'],['Lilas','#8E6BBF'],['Améthyste','#7B4FA8'],
+    ['Aubergine','#4A2545'],['Prune','#5E2750'],['Mauve','#8A5A99'],['Violet royal','#4B2E83'],['Orchidée','#A24F9E'],
+    ['Chocolat','#5A3A29'],['Café','#4B3621'],['Noisette','#7A5230'],['Cacao','#6B4423'],['Acajou','#6F2D1B'],['Taupe','#7A6A5C'],
+    ['Ardoise','#3C4B5A'],['Anthracite','#2B2F36'],['Gris acier','#5C6B7A'],['Gris perle','#7A8794'],['Noir velours','#1A1A1F'],['Argent','#8A94A0']
+  ];
+
+  /* Palette complète déduite d'UNE couleur (clair ou sombre) */
+  function colorVars(base, dark){
+    var h = rgb2hsl(hex2rgb(base)), hue = h[0], sat = Math.min(h[1], 38);
+    var mid = darkenTo(base, 4.6), deep = mix(mid, '#000000', .32);
+    var sig = base.toUpperCase() === '#0B3D91' ? '#2ED9A0' : hsl(hue+35, 70, 52), onSig = isLight(sig) ? '#10161c' : '#ffffff';
+    var v = { '--blue-deep':deep, '--blue-mid':mid, '--signal':sig, '--on-signal':onSig, '--ticket':'#FFB020', '--danger':'#E4535C' };
+    if(!dark){
+      extend(v, {
+        '--page':hsl(hue,sat,96), '--paper':hsl(hue,sat,95), '--surface':'#ffffff',
+        '--input-bg':hsl(hue,sat,96), '--input-ink':hsl(hue,30,12), '--ink':hsl(hue,Math.min(h[1],45),12),
+        '--muted':hsl(hue,14,40), '--muted2':hsl(hue,12,50), '--line':hsl(hue,Math.min(sat,32),88),
+        '--accent':mid, '--accent2':mid, '--disabled':hsl(hue,10,76)
+      });
+      extend(v, STATUS_LIGHT);
+    } else {
+      var surf = hsl(hue, sat*.9, 14);
+      var acc = lightenTo(hsl(hue, clamp(h[1],45,85), 62), 4.8, surf);
+      extend(v, {
+        '--page':hsl(hue,sat,8), '--paper':hsl(hue,sat,11), '--surface':surf,
+        '--input-bg':'#f1f3f7', '--input-ink':'#0b1b33', '--ink':hsl(hue,20,93),
+        '--muted':hsl(hue,14,73), '--muted2':hsl(hue,12,58), '--line':hsl(hue,Math.min(sat,30),26),
+        '--accent':acc, '--accent2':acc, '--disabled':hsl(hue,10,30)
+      });
+      extend(v, STATUS_DARK);
+    }
+    return v;
+  }
+
+  /* ---------- fêtes (mise en page « carte encadrée » + décors) ---------- */
+  var HOLIDAYS = [
+    { id:'noel', name:'Noël', emoji:'🎄', fx:'snow', hat:'santa', orn:['ball:#d7263d','ball:#f5c542'],
+      bulbs:['#ff3b4e','#ffd23f','#3aa0ff','#43d36b','#ff7ac8'], greet:'🎄 Joyeux Noël & Bonne Année {Y} 🎄',
+      p:{ page1:'#071530', page2:'#13315a', card1:'#1d7442', card2:'#0c4626', border:'#fbcd49', primary:'#bd162e', primary2:'#d92440',
+          cta1:'#63d87d', cta2:'#2f9e48', onCta:'#06260f', accent:'#ffd048', surface:'#0b3d22', paper:'#09331c', pill:'#bd162e',
+          hill:'#f4f6f2', groundInk:'#c4122f', ring:['#fbcd49','#e1263d','#ffffff'], candyA:['#d71f3a','#ffffff'], candyB:['#f5c542','#ffffff'] } },
+    { id:'nouvel-an', name:'Nouvel An', emoji:'🎆', fx:'fireworks', hat:'party', orn:['ball:#f5c542','ball:#c0c7d1'],
+      bulbs:['#ffd23f','#ffffff','#f5a623','#c0c7d1','#ffe28a'], greet:'🎆 Bonne Année {Y} 🎆',
+      p:{ page1:'#04050d', page2:'#171340', card1:'#1b2150', card2:'#0b0f2a', border:'#f5c542', primary:'#8a6500', primary2:'#b07d00',
+          cta1:'#ffd84d', cta2:'#e0a800', onCta:'#2a1d00', accent:'#ffd84d', surface:'#10163a', paper:'#0c1230', pill:'#8a6500',
+          hill:'#e9ecf5', groundInk:'#8a6500', ring:['#f5c542','#ffffff','#c0c7d1'], candyA:['#f5c542','#10163a'], candyB:['#f5c542','#ffffff'] } },
+    { id:'saint-valentin', name:'Saint-Valentin', emoji:'💖', fx:'hearts', hat:'', orn:['emoji:❤️','emoji:💘'],
+      bulbs:['#ff4d8d','#ff9ec4','#ffffff','#e0245e','#ffb3d1'], greet:'💖 Joyeuse Saint-Valentin 💖',
+      p:{ page1:'#2b0a1c', page2:'#5a1236', card1:'#a8245a', card2:'#5e1237', border:'#ffb3d1', primary:'#a31650', primary2:'#c81f63',
+          cta1:'#ff8fb5', cta2:'#ee4f87', onCta:'#3a0620', accent:'#ffc9de', surface:'#6b1740', paper:'#561034', pill:'#a31650',
+          hill:'#fff0f5', groundInk:'#c81f63', ring:['#ffb3d1','#ff4d8d','#ffffff'], candyA:['#ff4d8d','#ffffff'], candyB:['#ffb3d1','#ffffff'] } },
+    { id:'paques', name:'Pâques', emoji:'🐣', fx:'eggs', hat:'bunny', orn:['emoji:🥚','emoji:🐣'],
+      bulbs:['#ffd54f','#f48fb1','#81d4fa','#a5d6a7','#ce93d8'], greet:'🐣 Joyeuses Pâques 🐣',
+      p:{ page1:'#1c3a2c', page2:'#3f6e55', card1:'#2f7f62', card2:'#1d5642', border:'#ffe28a', primary:'#b83b78', primary2:'#d4528f',
+          cta1:'#ffe27a', cta2:'#f2b83a', onCta:'#3a2600', accent:'#ffe28a', surface:'#1b5a43', paper:'#17503a', pill:'#b83b78',
+          hill:'#f3f9ee', groundInk:'#b83b78', ring:['#ffe28a','#f48fb1','#ffffff'], candyA:['#f48fb1','#ffffff'], candyB:['#ffe28a','#ffffff'] } },
+    { id:'ramadan', name:'Ramadan', emoji:'🌙', fx:'moons', hat:'', orn:['emoji:🌙','emoji:⭐'],
+      bulbs:['#ffd86b','#ffffff','#7ee0b8','#ffc24a','#bfe9ff'], greet:'🌙 Ramadan Moubarak 🌙',
+      p:{ page1:'#06122a', page2:'#102a4d', card1:'#0f4a46', card2:'#072a2e', border:'#e5c25a', primary:'#0b6b52', primary2:'#10916e',
+          cta1:'#f2d27a', cta2:'#d4a82e', onCta:'#2a2000', accent:'#f2d17a', surface:'#0a3b3a', paper:'#082f30', pill:'#0b6b52',
+          hill:'#eef4ef', groundInk:'#0b6b52', ring:['#e5c25a','#10916e','#ffffff'], candyA:['#e5c25a','#0a3b3a'], candyB:['#e5c25a','#ffffff'] } },
+    { id:'korite', name:'Korité (Aïd)', emoji:'🕌', fx:'moons', hat:'', orn:['emoji:🌙','emoji:✨'],
+      bulbs:['#ffd86b','#ffffff','#7ee0b8','#ffc24a','#bfe9ff'], greet:'🌙 Aïd Moubarak — Bonne fête de Korité 🌙',
+      p:{ page1:'#07203a', page2:'#0f4a4a', card1:'#117a5b', card2:'#0a4a39', border:'#f0d27a', primary:'#0a5a45', primary2:'#0f7a5c',
+          cta1:'#ffe08a', cta2:'#e2b73d', onCta:'#2a2000', accent:'#ffe08a', surface:'#0b4a3a', paper:'#093f32', pill:'#0a5a45',
+          hill:'#f2f8f3', groundInk:'#0a5a45', ring:['#f0d27a','#0f7a5c','#ffffff'], candyA:['#f0d27a','#0b4a3a'], candyB:['#f0d27a','#ffffff'] } },
+    { id:'tabaski', name:'Tabaski', emoji:'🐑', fx:'stars', hat:'', orn:['emoji:🌙','emoji:🐑'],
+      bulbs:['#ffffff','#ffd86b','#8ecbff','#7ee0b8','#ffe9a8'], greet:'🐑 Tabaski Moubarak — Bonne fête de l\'Aïd 🐑',
+      p:{ page1:'#071a38', page2:'#143a6b', card1:'#17508f', card2:'#0c3160', border:'#f0d27a', primary:'#0d4f87', primary2:'#1670b8',
+          cta1:'#fff0b0', cta2:'#e8c24a', onCta:'#2a2000', accent:'#ffe08a', surface:'#0e3d70', paper:'#0b3262', pill:'#0d4f87',
+          hill:'#f1f6fb', groundInk:'#0d4f87', ring:['#f0d27a','#ffffff','#8ecbff'], candyA:['#f0d27a','#0e3d70'], candyB:['#ffffff','#8ecbff'] } },
+    { id:'independance', name:'Indépendance CI', emoji:'🇨🇮', fx:'confetti', hat:'', orn:['ball:#f77f00','ball:#009e60'],
+      bulbs:['#ff8c1a','#ffffff','#1fbf7a','#ffb35c','#7ee3b4'], greet:'🇨🇮 Joyeuse fête de l\'Indépendance 🇨🇮',
+      conf:['#f77f00','#ffffff','#009e60'],
+      p:{ page1:'#07281a', page2:'#0c4a2e', card1:'#0f8a52', card2:'#066439', border:'#ff9a2e', primary:'#b85600', primary2:'#e06d00',
+          cta1:'#ffb347', cta2:'#f08a1a', onCta:'#2c1500', accent:'#ffc27a', surface:'#075a35', paper:'#054a2c', pill:'#b85600',
+          hill:'#f7f5ee', groundInk:'#d76900', ring:['#f77f00','#ffffff','#009e60'], candyA:['#f77f00','#ffffff'], candyB:['#009e60','#ffffff'] } },
+    { id:'fete-travail', name:'Fête du Travail', emoji:'⚒️', fx:'confetti', hat:'', orn:['ball:#c0392b','ball:#f0b429'],
+      bulbs:['#f0b429','#ffffff','#e4572e','#7fb3e6','#c0392b'], greet:'⚒️ Bonne fête du Travail ⚒️',
+      conf:['#f0b429','#c0392b','#ffffff','#3b82c4'],
+      p:{ page1:'#0c1f33', page2:'#243b53', card1:'#245d92', card2:'#143b5f', border:'#f0b429', primary:'#a82d20', primary2:'#c9402f',
+          cta1:'#ffd166', cta2:'#e0a21f', onCta:'#2a1c00', accent:'#ffd166', surface:'#123656', paper:'#0f2e49', pill:'#a82d20',
+          hill:'#eef3f8', groundInk:'#a82d20', ring:['#f0b429','#c0392b','#ffffff'], candyA:['#c0392b','#ffffff'], candyB:['#f0b429','#ffffff'] } },
+    { id:'fete-meres', name:'Fête des mères', emoji:'💐', fx:'petals', hat:'', orn:['emoji:🌷','emoji:🌸'],
+      bulbs:['#ff8fc7','#ffd1e8','#ffffff','#ffb6d9','#ff5fae'], greet:'💐 Bonne fête Maman 💐',
+      p:{ page1:'#33102b', page2:'#6a2258', card1:'#a8407a', card2:'#6a2252', border:'#ffd1e8', primary:'#a3205f', primary2:'#c92d78',
+          cta1:'#ffc4e2', cta2:'#f08cc0', onCta:'#3a0828', accent:'#ffd6ec', surface:'#7a2860', paper:'#66204f', pill:'#a3205f',
+          hill:'#fff2f9', groundInk:'#c92d78', ring:['#ffd1e8','#ff8fc7','#ffffff'], candyA:['#ff8fc7','#ffffff'], candyB:['#ffd1e8','#ffffff'] } },
+    { id:'fete-peres', name:'Fête des pères', emoji:'👔', fx:'confetti', hat:'', orn:['ball:#c9a24b','ball:#4a90d9'],
+      bulbs:['#e6c878','#ffffff','#4a90d9','#c9a24b','#9cc7f0'], greet:'👔 Bonne fête Papa 👔',
+      conf:['#c9a24b','#4a90d9','#ffffff'],
+      p:{ page1:'#0b1826', page2:'#1b3047', card1:'#1f527f', card2:'#12364f', border:'#c9a24b', primary:'#7a4e22', primary2:'#9a6a34',
+          cta1:'#e6c878', cta2:'#c9a24b', onCta:'#2a1c00', accent:'#e6c878', surface:'#12405f', paper:'#0f3550', pill:'#7a4e22',
+          hill:'#eef2f6', groundInk:'#7a4e22', ring:['#c9a24b','#4a90d9','#ffffff'], candyA:['#c9a24b','#12405f'], candyB:['#4a90d9','#ffffff'] } },
+    { id:'halloween', name:'Halloween', emoji:'🎃', fx:'bats', hat:'witch', orn:['emoji:🎃','emoji:🕷️'],
+      bulbs:['#ff8c1a','#a855f7','#7ee06b','#ffb347','#c084fc'], greet:'🎃 Joyeux Halloween 🎃',
+      p:{ page1:'#0b0812', page2:'#1c1230', card1:'#32204a', card2:'#170d26', border:'#ff7a00', primary:'#b84a00', primary2:'#e06100',
+          cta1:'#ffa14d', cta2:'#f06a00', onCta:'#2a1000', accent:'#ffb066', surface:'#241538', paper:'#1b102c', pill:'#b84a00',
+          hill:'#e9e2f2', groundInk:'#d46000', ring:['#ff7a00','#a855f7','#ffffff'], candyA:['#ff7a00','#1b102c'], candyB:['#a855f7','#ffffff'] } },
+    { id:'black-friday', name:'Black Friday', emoji:'🛍️', fx:'confetti', hat:'', orn:['ball:#d90429','ball:#ffd400'],
+      bulbs:['#ffd400','#ffffff','#d90429','#ffd400','#ff5d73'], greet:'🛍️ Black Friday — Offres spéciales 🛍️',
+      conf:['#ffd400','#d90429','#ffffff'],
+      p:{ page1:'#000000', page2:'#141414', card1:'#232323', card2:'#0b0b0b', border:'#ffd400', primary:'#b3001f', primary2:'#d90429',
+          cta1:'#ffe14d', cta2:'#e6b800', onCta:'#201800', accent:'#ffd400', surface:'#151515', paper:'#0f0f0f', pill:'#b3001f',
+          hill:'#ececec', groundInk:'#b3001f', ring:['#ffd400','#d90429','#ffffff'], candyA:['#ffd400','#111111'], candyB:['#d90429','#ffffff'] } },
+    { id:'journee-femme', name:'Journée de la Femme', emoji:'🌸', fx:'petals', hat:'', orn:['emoji:🌸','emoji:🌼'],
+      bulbs:['#d86bff','#ffd166','#ffffff','#ff9ee0','#b583ff'], greet:'🌸 Bonne Journée de la Femme 🌸',
+      p:{ page1:'#220a35', page2:'#481a6a', card1:'#7c2fa3', card2:'#4a1a6e', border:'#ffd166', primary:'#a3158f', primary2:'#c61fae',
+          cta1:'#ffe099', cta2:'#f0b83f', onCta:'#2e1f00', accent:'#ffd98a', surface:'#5a2085', paper:'#4a1a6e', pill:'#a3158f',
+          hill:'#f6eefc', groundInk:'#a3158f', ring:['#ffd166','#d86bff','#ffffff'], candyA:['#d86bff','#ffffff'], candyB:['#ffd166','#ffffff'] } },
+    { id:'anniversaire', name:'Anniversaire', emoji:'🎂', fx:'balloons', hat:'party', orn:['ball:#e63946','ball:#2ec4b6'],
+      bulbs:['#ffd23f','#ff5d8f','#2ec4b6','#7aa2ff','#ff9a3c'], greet:'🎂 Joyeux anniversaire 🎂',
+      conf:['#ffd23f','#ff5d8f','#2ec4b6','#7aa2ff'],
+      p:{ page1:'#160a36', page2:'#341a76', card1:'#5a2fa8', card2:'#37197a', border:'#ffd23f', primary:'#c4222f', primary2:'#e63946',
+          cta1:'#5fe3d3', cta2:'#1fb3a4', onCta:'#04241f', accent:'#ffd96a', surface:'#432090', paper:'#37197a', pill:'#c4222f',
+          hill:'#f3eefc', groundInk:'#c4222f', ring:['#ffd23f','#e63946','#2ec4b6'], candyA:['#e63946','#ffffff'], candyB:['#ffd23f','#ffffff'] } }
+  ];
+
+  var FX_LIST = [
+    ['auto','Automatique (selon le thème)'],['none','Aucune animation'],['snow','❄️ Neige'],['hearts','❤️ Cœurs'],
+    ['confetti','🎉 Confettis'],['stars','✨ Étoiles scintillantes'],['moons','🌙 Lune et étoiles'],['balloons','🎈 Ballons'],
+    ['petals','🌸 Pétales de fleurs'],['eggs','🐣 Œufs de Pâques'],['bats','🦇 Chauves-souris'],['leaves','🍂 Feuilles'],['fireworks','🎆 Feux d\'artifice']
+  ];
+
+  function frameVars(p){
+    var v = {
+      '--page':p.page2, '--page-grad':'linear-gradient(180deg,'+p.page1+' 0%,'+p.page2+' 100%)',
+      '--frame-bg':'linear-gradient(180deg,'+p.card1+' 0%,'+p.card2+' 100%)', '--frame-border':p.border, '--frame-glow':rgba(p.border,.35),
+      '--card-border':rgba('#ffffff',.3),
+      '--blue-deep':p.primary, '--blue-mid':p.primary2,
+      '--signal':p.cta1, '--cta1':p.cta1, '--cta2':p.cta2, '--on-signal':p.onCta, '--ticket':'#FFB020', '--danger':'#ff5d6c',
+      '--surface':p.surface, '--paper':p.paper, '--input-bg':'#ffffff', '--input-ink':'#1b2a3a', '--ink':'#ffffff',
+      '--muted':mix('#ffffff',p.surface,.24), '--muted2':mix('#ffffff',p.surface,.46), '--line':'rgba(255,255,255,.4)',
+      '--accent':p.accent, '--accent2':p.accent, '--disabled':mix(p.surface,'#ffffff',.28),
+      '--pill-bg':p.pill, '--hill':p.hill, '--ground-ink':p.groundInk, '--hole':mix(p.card1,p.card2,.4),
+      '--ring1':p.ring[0], '--ring2':p.ring[1], '--ring3':p.ring[2],
+      '--candyA1':p.candyA[0], '--candyA2':p.candyA[1], '--candyB1':p.candyB[0], '--candyB2':p.candyB[1]
+    };
+    return extend(v, STATUS_DARK);
+  }
+
+  /* ---------- décors : bonnets, boules, guirlande ---------- */
+  var HATS = {
+    santa:'<svg viewBox="0 0 100 84"><path d="M10 64C8 30 40 6 74 14c8 2 14 8 18 16-16-4-26 6-24 30Z" fill="#d7263d"/><path d="M10 64C8 30 40 6 74 14 60 20 40 34 36 62Z" fill="#9c0f26" opacity=".32"/><rect x="4" y="56" width="74" height="22" rx="11" fill="#f7f7f5"/><circle cx="90" cy="26" r="9" fill="#f7f7f5"/></svg>',
+    party:'<svg viewBox="0 0 100 84"><path d="M10 70 38 6l26 64Z" fill="#e63946"/><path d="M20 46l36 0 6 16-48 0Z" fill="#ffd23f"/><path d="M14 60l44 0 6 10-56 0Z" fill="#2ec4b6" opacity=".9"/><rect x="6" y="68" width="62" height="10" rx="5" fill="#ffffff"/><circle cx="38" cy="6" r="8" fill="#ffd23f"/></svg>',
+    witch:'<svg viewBox="0 0 100 84"><path d="M22 66C30 40 40 22 70 8c-6 14-4 30 2 58Z" fill="#1b1230"/><rect x="26" y="52" width="46" height="9" fill="#a855f7"/><ellipse cx="40" cy="68" rx="38" ry="9" fill="#120c22"/><rect x="42" y="50" width="12" height="13" rx="2" fill="none" stroke="#ffd23f" stroke-width="3"/></svg>',
+    bunny:'<svg viewBox="0 0 100 84"><ellipse cx="26" cy="34" rx="11" ry="30" fill="#ffffff"/><ellipse cx="26" cy="36" rx="5.5" ry="22" fill="#f8b8d0"/><ellipse cx="56" cy="30" rx="11" ry="30" fill="#ffffff" transform="rotate(10 56 30)"/><ellipse cx="56" cy="32" rx="5.5" ry="22" fill="#f8b8d0" transform="rotate(10 56 30)"/><rect x="8" y="62" width="64" height="16" rx="8" fill="#f7f7f5"/></svg>'
+  };
+  function ornSVG(spec){
+    var kind = spec.split(':')[0], val = spec.slice(spec.indexOf(':')+1);
+    var line = '<line x1="22" y1="0" x2="22" y2="46" stroke="#d6d6d6" stroke-width="1.4"/>';
+    if(kind === 'emoji') return '<svg viewBox="0 0 44 110">'+line+'<text x="22" y="86" font-size="34" text-anchor="middle">'+val+'</text></svg>';
+    return '<svg viewBox="0 0 44 110">'+line+'<rect x="17" y="44" width="10" height="9" rx="2" fill="#d4b13a"/><circle cx="22" cy="73" r="19" fill="'+val+'"/><ellipse cx="15" cy="65" rx="5" ry="8.5" fill="#ffffff" opacity=".38" transform="rotate(25 15 65)"/></svg>';
+  }
+  function garlandSVG(w, colors){
+    var H = 78, n = Math.max(2, Math.round(w/130)), seg = w/n, sag = 22, y0 = 14, step = 5, d = '', x, i;
+    function Y(x){ var t = (x % seg)/seg; if(x>0 && t===0) t = 1; return y0 + sag*4*t*(1-t); }
+    for(x=0; x<=w; x+=step){ d += (x?'L':'M') + x.toFixed(0) + ' ' + Y(x).toFixed(1) + ' '; }
+    var bulbs = '', k = 0, gap = 27;
+    for(x=gap/2; x<w-6; x+=gap){
+      var y = Y(x), c = colors[k % colors.length], cls = 'b' + ((k % 5) + 1);
+      bulbs += '<g class="bulb '+cls+'" style="color:'+c+'"><circle cx="'+x.toFixed(1)+'" cy="'+(y+13).toFixed(1)+'" r="11" fill="currentColor" opacity=".28"/>' +
+               '<rect x="'+(x-2.5).toFixed(1)+'" y="'+y.toFixed(1)+'" width="5" height="6" rx="1.5" fill="#1d2b22"/>' +
+               '<ellipse cx="'+x.toFixed(1)+'" cy="'+(y+13).toFixed(1)+'" rx="5.2" ry="7.2" fill="currentColor"/>' +
+               '<ellipse cx="'+(x-1.6).toFixed(1)+'" cy="'+(y+10.5).toFixed(1)+'" rx="1.4" ry="2.4" fill="#fff" opacity=".6"/></g>';
+      k++;
+    }
+    return '<svg viewBox="0 0 '+w+' '+H+'" width="'+w+'" height="'+H+'" preserveAspectRatio="xMinYMin meet" aria-hidden="true"><path d="'+d+'" fill="none" stroke="#14231b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'+bulbs+'</svg>';
+  }
+
+
+  /* ---------- CALENDRIER MONDIAL AUTOMATIQUE ----------
+     Pays : CODE + MMJJ + type + couleurs du drapeau (principale, accent, 3e).
+     Types : I indépendance, N fête nationale, C constitution, L libération, R république. */
+  var PAL = {r:'#CE1126',g:'#00964B',b:'#0F47AF',n:'#0B2A6B',l:'#3F9BDB',y:'#FCD116',o:'#F77F00',k:'#17171C',w:'#FFFFFF',m:'#8A1538',s:'#D6336C'};
+  var NTYPE = {I:"Fête de l'Indépendance",N:'Fête nationale',C:'Fête de la Constitution',L:'Fête de la Libération',R:'Fête de la République'};
+  var NAT = ('DZ0705Igwr AO1111Iryk BJ0801Igyr BW0930Ilkw BF0805Irgy BI0701Irgw CV0705Ibry CM0520Ngry CF1201Nbyg TD0811Inyr KM0706Igyb CG0815Igyr CD0630Ibyr CI0807Igow DJ0627Ilgr EG0723Nrky GQ1012Igrb ER0524Ibgr SZ0906Ibyr ET0528Ngyr GA0817Igyb GM0218Irbg GH0306Iryg GN1002Iryg GW0924Iryg KE1212Igrw LS1004Ibgw LR0726Irbw LY1224Irgk MG0626Irgw MW0706Irgk ML0922Igyr MR1128Igyr MU0312Irby MA1118Irgw MZ0625Igyr NA0321Ibrg NE0803Iogw NG1001Igw RW0701Ilyg ST0712Igyr SN0404Igyr SC0629Ibyr SL0427Igbw SO0701Ilw ZA0427Lgyr SS0709Igrb SD0101Irgk TZ1209Igly TG0427Igyr TN0320Irw UG1009Iryk ZM1024Igro ZW0418Igyr '
+   + 'AL1128Irkw AD0908Nbyr AT1026Nrw BY0703Irgw BE0721Nryk BA0301Ibyw BG0303Igrw HR0530Nrbw CY1001Igow CZ1028Nbrw DK0605Crw EE0224Ibkw FI1206Ibw FR0714Nbrw DE1003Nryk GR0325Ibw HU0820Nrgw IS0617Nbrw IE0317Ngow IT0602Rgrw LV1118Imw LI0815Nbr LT0216Igyr LU0623Nrlw MT0921Irw MD0827Ibyr MC1119Nrw ME0521Iry NL0427Nbor MK0908Iry NO0517Nrnw PL1111Irw PT0610Ngry RO1201Nbyr RU0612Nbrw SM0903Nlw RS0215Nrbw SK0901Cbrw SI0625Nbrw ES1012Nry SE0606Nby CH0801Nrw UA0824Iby '
+   + 'AF0819Irgk AM0921Irbo AZ0528Ilrg BH1216Nrw BD0326Igr BT1217Noy BN0223Nryk KH1109Ibrw CN1001Nry GE0526Irw IN0815Igon ID0817Irw IR0211Ngrw IQ1003Irgk JP0223Nrw JO0525Irgk KZ1216Ily KW0225Ngrk KG0831Iry LA1202Nrbw LB1122Irgw MY0831Ibry MV0726Irgw MN0711Nrby MM0104Igyr NP0920Crbw KP0909Nbrw OM1118Nrgw PK0814Igw PS1115Igrk PH0612Ibry QA1218Nmw SA0923Ngw SG0809Nrw KR0815Lrbw LK0204Imyo SY0417Irgk TJ0909Irgw TH1205Nrbw TL0520Iryk TR1029Rrw TM0927Igry AE1202Ngrk UZ0901Ibgw VN0902Nry YE0522Nrwk '
+   + 'AG1101Irby AR0525Nlyw BS0710Ilyk BB1130Iby BZ0921Ibrw BO0806Igry BR0907Igyb CA0701Nrw CL0918Nbrw CO0720Ibyr CR0915Ibrw CU1010Nbrw DM1103Igyr DO0227Ibrw EC0810Nbyr SV0915Ibw GD0207Igyr GT0915Ilw GY0526Igyr HT0518Nbrw HN0915Ibw JM0806Igyk MX0916Igrw NI0915Ibw PA1103Irbw PY0514Irbw PE0728Irw KN0919Igry LC0222Ilyk VC1027Ibyg SR1125Igry TT0831Irkw US0704Ibrw UY0825Ibyw VE0705Ibyr '
+   + 'AU0126Nbrw FJ1010Ilrw KI0712Ibry MH0501Cbow FM1103Ilw NR0131Ibyw NZ0206Nbrw PW1001Ily PG0916Iryk WS0601Irbw SB0707Ibgy TO1104Crw TV1001Ily VU0730Irgy').split(' ');
+  /* Journées internationales : début, fin, nom, emoji, couleurs, animation, priorité */
+  var DAYS = [
+    ['0320','0320','Journée de la Francophonie','🗣️','bry','confetti',50],
+    ['0321','0321','Norouz — Nouvel An persan','🌷','grw','petals',50],
+    ['0422','0422','Journée de la Terre','🌍','gbw','leaves',50],
+    ['0525','0525',"Journée de l'Afrique",'🌍','gyr','confetti',70],
+    ['0605','0605',"Journée mondiale de l'environnement",'🌱','gbw','leaves',50],
+    ['0621','0621','Fête de la musique','🎶','rby','confetti',55],
+    ['0921','0921','Journée internationale de la paix','🕊️','lbw','stars',50],
+    ['1001','1031','Octobre rose','🎀','sw','petals',20],
+    ['1024','1024','Journée des Nations Unies','🇺🇳','lw','stars',50],
+    ['1120','1120',"Journée universelle de l'enfance",'🧒','lyg','balloons',50],
+    ['1210','1210',"Journée des droits de l'homme",'🕊️','lbw','stars',50]
+  ];
+  var DIWALI = {2026:'1108',2027:'1029',2028:'1017',2029:'1105',2030:'1026'};
+  function pad(n){ return ('0'+n).slice(-2); }
+  function mdOf(d){ return pad(d.getMonth()+1) + pad(d.getDate()); }
+  function inR(m,a,b){ return a <= b ? (m >= a && m <= b) : (m >= a || m <= b); }
+  function easter(y){
+    var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+        h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+        t=h+l-7*m+114; return new Date(y, Math.floor(t/31)-1, t%31+1);
+  }
+  function dayDiff(a,b){ return Math.round((new Date(a.getFullYear(),a.getMonth(),a.getDate()) - new Date(b.getFullYear(),b.getMonth(),b.getDate()))/864e5); }
+  function nthDow(y,m,dow,n){   // n-ième jour de semaine du mois (n=-1 : le dernier)
+    if(n > 0){ var f = new Date(y,m,1).getDay(); return 1 + ((dow - f + 7) % 7) + 7*(n-1); }
+    var l = new Date(y,m+1,0); return l.getDate() - ((l.getDay() - dow + 7) % 7);
+  }
+  function calParts(d, c, long){
+    try{
+      var o = {}; new Intl.DateTimeFormat('en-u-ca-'+c, { day:'numeric', month:long?'long':'numeric' }).formatToParts(d).forEach(function(x){ o[x.type] = x.value; });
+      return { m:long ? o.month : parseInt(o.month,10), d:parseInt(o.day,10) };
+    }catch(e){ return null; }
+  }
+  function flag(cc){ try{ return String.fromCodePoint.apply(null, cc.split('').map(function(c){ return 127397 + c.charCodeAt(0); })); }catch(e){ return '🏳️'; } }
+  function cname(cc){ try{ return new Intl.DisplayNames(['fr'], { type:'region' }).of(cc); }catch(e){ return cc; } }
+  function natEv(cc, t, cols){
+    var fl = flag(cc), nm = cname(cc), lab = fl + ' ' + NTYPE[t] + ' — ' + nm;
+    if(cc === 'CI') return { th:'independance', lbl:lab };
+    return { lbl:lab, ev:{ n:nm, e:fl, c:cols, f:'confetti', g:fl + ' ' + NTYPE[t] + ' — ' + nm + ' ' + fl } };
+  }
+  /* Tous les événements d'un jour donné (avec leur priorité) */
+  function eventsOn(d){
+    var L = [], m = mdOf(d), y = d.getFullYear(), dow = d.getDay();
+    function add(pr, o){ o.pr = pr; L.push(o); }
+    function hol(id, pr){ var h = find(HOLIDAYS, id); add(pr, { th:id, lbl:h.emoji + ' ' + h.name }); }
+    NAT.forEach(function(t){ if(t.slice(2,6) === m) add(t.slice(0,2) === 'CI' ? 100 : 60, natEv(t.slice(0,2), t[6], t.slice(7))); });
+    DAYS.forEach(function(x){ if(inR(m, x[0], x[1])) add(x[6], { lbl:x[3] + ' ' + x[2], ev:{ n:x[2], e:x[3], c:x[4], f:x[5], g:x[3] + ' ' + x[2] + ' ' + x[3] } }); });
+    if(m === '0214') hol('saint-valentin', 80);
+    if(m === '0308') hol('journee-femme', 80);
+    if(m === '0501') hol('fete-travail', 85);
+    if(m === '1031') hol('halloween', 80);
+    if(dow === 5 && d.getMonth() === 10 && d.getDate() === nthDow(y,10,4,4) + 1) hol('black-friday', 80);
+    if(dow === 0 && d.getMonth() === 4 && d.getDate() === nthDow(y,4,0,-1)) hol('fete-meres', 80);
+    if(dow === 0 && d.getMonth() === 5 && d.getDate() === nthDow(y,5,0,3)) hol('fete-peres', 80);
+    if(inR(m,'1201','1230')) hol('noel', 30);
+    if(inR(m,'1224','1226')) hol('noel', 100);
+    if(inR(m,'1231','0102')) hol('nouvel-an', 100);
+    var dd = dayDiff(d, easter(y)); if(dd >= -2 && dd <= 1) hol('paques', 90);
+    var hj = calParts(d, 'islamic-umalqura');
+    if(hj){
+      if(hj.m === 9) hol('ramadan', 40);
+      if(hj.m === 10 && hj.d <= 3) hol('korite', 100);
+      if(hj.m === 12 && (hj.d === 10 || hj.d === 11)) hol('tabaski', 100);
+    }
+    var cn = calParts(d, 'chinese');
+    if(cn && cn.m === 1 && cn.d <= 3) add(75, { lbl:'🧧 Nouvel An lunaire', ev:{ n:'Nouvel An lunaire', e:'🧧', c:'ryo', f:'fireworks', g:'🧧 Bonne année lunaire 🧧' } });
+    if(DIWALI[y] && Math.abs(dayDiff(d, new Date(y, +DIWALI[y].slice(0,2)-1, +DIWALI[y].slice(2)))) <= 1) add(75, { lbl:'🪔 Diwali — fête des lumières', ev:{ n:'Diwali', e:'🪔', c:'moy', f:'stars', g:'🪔 Joyeux Diwali — la fête des lumières 🪔' } });
+    var he = calParts(d, 'hebrew', true);   // Israël : 5 Iyar (avec les décalages officiels)
+    if(he && he.m === 'Iyar' && ((he.d === 5 && [1,5,6].indexOf(dow) < 0) || (he.d === 4 && dow === 4) || (he.d === 3 && dow === 4) || (he.d === 6 && dow === 2))) add(60, natEv('IL','I','bw'));
+    return L;
+  }
+  function autoCfg(now){
+    var L = eventsOn(now || new Date()), top = 0;
+    if(!L.length) return { id:'initial' };
+    L.forEach(function(o){ if(o.pr > top) top = o.pr; });
+    var C = L.filter(function(o){ return o.pr === top; });
+    var o = C[Math.floor((now || new Date()).getTime() / 144e5) % C.length];   // change toutes les 4 h s'il y a plusieurs fêtes
+    return o.th ? { id:o.th } : { id:'ev', ev:o.ev };
+  }
+  function upcoming(n, from){
+    var out = [], d0 = from || new Date(), i, d, L, top, o;
+    for(i = 0; i <= n; i++){
+      d = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + i, 12);
+      L = eventsOn(d).filter(function(x){ return x.pr >= 50; });
+      if(L.length){ top = L.reduce(function(a,b){ return b.pr > a.pr ? b : a; }); out.push({ d:d, lbl:top.lbl, n:L.length }); }
+    }
+    return out;
+  }
+  /* Thème construit à partir des couleurs d'une fête du calendrier (drapeau, journée internationale...) */
+  function dyn(ev){
+    var c = String(ev.c || 'bw').split('').map(function(k){ return PAL[k] || PAL.b; });
+    var a = c[0], b = c[1] || a, d = c[2] || b;
+    if(rgb2hsl(hex2rgb(d))[1] < 15) d = mix(a, '#000000', .3);   /* blanc/noir/gris : pas de pastille grise */
+    function br(x){ return lightenTo(x, 3.2, '#101a14'); }
+    var card1 = darkenTo(a, 7), card2 = mix(card1, '#000000', .4);
+    var cta1 = lum(b) < .2 ? br(b) : b, onCta = contrast(cta1, '#1a1200') > contrast(cta1, '#ffffff') ? '#1a1200' : '#ffffff';
+    var pr = darkenTo(d, 4.6);
+    return { id:'ev', name:ev.n, emoji:ev.e, fx:ev.f || 'confetti', hat:'', orn:['ball:'+br(b), 'ball:'+br(d)],
+      bulbs:[br(b), br(a), br(d), '#ffffff', br(c[1] || a)], greet:ev.g || (ev.e + ' ' + ev.n + ' ' + ev.e), conf:[br(b), br(a), br(d), '#ffffff'],
+      p:{ page1:mix(card2,'#000000',.55), page2:mix(card1,'#000000',.35), card1:card1, card2:card2, border:lightenTo(b, 3, card2), primary:pr, primary2:darkenTo(mix(d,'#ffffff',.14), 4.6),
+          cta1:cta1, cta2:mix(cta1,'#000000',.18), onCta:onCta, accent:lightenTo(b, 4.8, card2), surface:mix(card1,'#000000',.28), paper:mix(card1,'#000000',.38), pill:pr,
+          hill:'#f5f6f8', groundInk:darkenTo(d, 4.6), ring:[lightenTo(b,3,card2), br(d), '#ffffff'], candyA:[br(b), '#ffffff'], candyB:[br(d), '#ffffff'] } };
+  }
+
+  /* ---------- calcul du thème à partir de la configuration ---------- */
+  function year(){ var d=new Date(), y=d.getFullYear(); return d.getMonth() >= 10 ? y+1 : y; }
+  function find(arr,id){ for(var i=0;i<arr.length;i++) if(arr[i].id===id) return arr[i]; return null; }
+  function normalize(c){
+    c = c && typeof c === 'object' ? c : {};
+    var o = { id:String(c.id||'initial'), fx:String(c.fx||'auto'), anim:c.anim !== false, auto:c.auto !== false };
+    if(c.ev && typeof c.ev === 'object') o.ev = { n:String(c.ev.n||'').slice(0,60), e:String(c.ev.e||'🎉').slice(0,8), c:(String(c.ev.c||'bw').replace(/[^rgbnlyokwms]/g,'').slice(0,3) || 'bw'), f:String(c.ev.f||'confetti').slice(0,12), g:String(c.ev.g||'').slice(0,90) };
+    if(c.dark === true) o.dark = true;
+    if(typeof c.ci === 'number') o.ci = clamp(Math.round(c.ci),0,COLORS.length-1);
+    if(/^#[0-9a-fA-F]{6}$/.test(c.base||'')) o.base = c.base;
+    if(typeof c.greet === 'string' && c.greet.trim()) o.greet = c.greet.trim().slice(0,90);
+    if(c.greetOn === false) o.greetOn = false;
+    return o;
+  }
+  function resolve(cfg, now){
+    cfg = normalize(cfg);
+    var isAuto = cfg.auto === true;
+    if(isAuto){   /* mode automatique : le calendrier du monde choisit le design du jour */
+      var a = autoCfg(now), eff = { id:a.id, fx:cfg.fx, anim:cfg.anim, auto:false };
+      if(a.ev) eff.ev = a.ev;
+      if(cfg.greet) eff.greet = cfg.greet;
+      if(cfg.greetOn === false) eff.greetOn = false;
+      cfg = normalize(eff);
+    }
+    var r = { auto:isAuto, emoji:'', cfg:cfg, kind:'initial', vars:{}, fx:'none', hat:'', orn:[], bulbs:['#ff3b4e','#ffd23f','#3aa0ff','#43d36b','#ff7ac8'], conf:null, greet:'', tc:'#0B3D91', name:'Design initial' };
+    var hol = (cfg.id === 'ev' && cfg.ev) ? dyn(cfg.ev) : find(HOLIDAYS, cfg.id);
+    if(cfg.id === 'initial'){
+      /* rien : l'apparence d'origine */
+    } else if(hol){
+      r.kind = 'frame'; r.vars = frameVars(hol.p); r.fx = hol.fx; r.hat = hol.hat; r.orn = hol.orn; r.bulbs = hol.bulbs; r.conf = hol.conf || null;
+      r.greet = hol.greet; r.tc = hol.p.page1; r.name = hol.name; r.emoji = hol.emoji;
+    } else {
+      var base = null, nm = 'Couleur';
+      if(cfg.id === 'custom' && cfg.base){ base = cfg.base; nm = 'Couleur personnalisée'; }
+      else if(cfg.id === 'color' && typeof cfg.ci === 'number'){ base = COLORS[cfg.ci][1]; nm = COLORS[cfg.ci][0]; }
+      if(base){
+        r.kind = 'plain'; r.vars = colorVars(base, !!cfg.dark); r.tc = r.vars['--blue-deep']; r.name = nm + (cfg.dark ? ' (sombre)' : '');
+      } else { r.cfg = cfg = normalize({id:'initial', anim:cfg.anim}); }
+    }
+    if(r.kind !== 'initial' && cfg.fx !== 'auto') r.fx = cfg.fx;
+    if(r.kind === 'initial' && cfg.fx !== 'auto') r.fx = cfg.fx;
+    var g = cfg.greetOn === false ? '' : (cfg.greet || r.greet || '');
+    r.greet = r.kind === 'initial' ? '' : g.replace(/\{Y\}/g, String(year()));
+    return r;
+  }
+
+  /* ---------- animations (canvas) ---------- */
+  var EMOJI = {
+    hearts:['❤️','💖','💗','💕','💘'], petals:['🌸','🌷','🌼','💐','🌺'], eggs:['🥚','🐣','🌸','🐰'], bats:['🦇','🎃','👻','🦇'],
+    balloons:['🎈','🎈','🎉','🎈'], moons:['🌙','⭐','✨','⭐'], leaves:['🍂','🍁','🍃','🍂']
+  };
+  var fx = { cv:null, ctx:null, raf:0, parts:[], rockets:[], sparks:[], name:'none', w:0, h:0, dpr:1, last:0, colors:['#ffffff'], t0:0, nextRocket:0 };
+  function reduced(){ try{ return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
+  function rnd(a,b){ return a + Math.random()*(b-a); }
+  function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+  function fxResize(){
+    if(!fx.cv) return;
+    fx.dpr = Math.min(2, window.devicePixelRatio || 1);
+    fx.w = window.innerWidth; fx.h = window.innerHeight;
+    fx.cv.width = Math.round(fx.w*fx.dpr); fx.cv.height = Math.round(fx.h*fx.dpr);
+    fx.ctx.setTransform(fx.dpr,0,0,fx.dpr,0,0);
+  }
+  function count(base){ var a = fx.w*fx.h/(360*700); return Math.round(clamp(base*a, base*.6, base*2)); }
+  function fxStop(){
+    if(fx.raf) cancelAnimationFrame(fx.raf);
+    fx.raf = 0; fx.parts = []; fx.rockets = []; fx.sparks = []; fx.name = 'none';
+    if(fx.cv){ fx.ctx.clearRect(0,0,fx.w,fx.h); fx.cv.style.display = 'none'; }
+  }
+  function newPart(init){
+    var n = fx.name, p = { x:rnd(0,fx.w), y:init ? rnd(0,fx.h) : -20, ph:rnd(0,6.28), sp:rnd(.6,1.4) };
+    if(n === 'snow'){ p.s = rnd(1.1,3.8); p.vy = rnd(.35,1.05)*(.6+p.s/5); p.a = rnd(.55,.95); p.sw = rnd(.25,.7); }
+    else if(n === 'confetti'){ p.w = rnd(6,10); p.h = rnd(3,5); p.vy = rnd(.9,2.1); p.c = pick(fx.colors); p.r = rnd(0,6.28); p.vr = rnd(-.12,.12); p.sw = rnd(.3,.9); p.a = .95; }
+    else if(n === 'stars'){ p.s = rnd(.8,2.4); p.c = pick(['#ffffff','#ffe28a','#fff4c2']); p.y = rnd(0,fx.h); p.tw = rnd(.0008,.0022); }
+    else if(n === 'balloons'){ p.ch = pick(EMOJI.balloons); p.s = rnd(22,38); p.vy = -rnd(.45,1.1); p.y = init ? rnd(0,fx.h) : fx.h+40; p.sw = rnd(.3,.8); p.a = .95; }
+    else if(n === 'bats'){ p.ch = pick(EMOJI.bats); p.s = rnd(18,30); p.vx = (Math.random()<.5?-1:1)*rnd(.5,1.5); p.y = rnd(10,fx.h*.8); p.base = p.y; p.a = .95; p.amp = rnd(10,40); }
+    else if(n === 'moons'){ p.ch = pick(EMOJI.moons); p.s = rnd(12,24); p.vy = rnd(.15,.5); p.sw = rnd(.2,.5); p.tw = rnd(.001,.003); }
+    else { var list = EMOJI[n] || EMOJI.petals; p.ch = pick(list); p.s = rnd(14,28); p.vy = rnd(.5,1.3); p.sw = rnd(.4,1); p.a = .95; p.r = rnd(-.5,.5); }
+    return p;
+  }
+  function fxStart(name, colors){
+    fxStop();
+    if(!name || name === 'none' || reduced() || !fx.cv) return;
+    fx.name = name; fx.colors = colors && colors.length ? colors : ['#ffffff'];
+    fxResize(); fx.cv.style.display = 'block';
+    var base = { snow:70, confetti:60, stars:70, balloons:12, bats:12, moons:26, hearts:28, petals:28, eggs:22, leaves:30, fireworks:0 }[name];
+    if(base === undefined) base = 28;
+    for(var i=0;i<count(base);i++) fx.parts.push(newPart(true));
+    fx.last = performance.now(); fx.t0 = fx.last; fx.nextRocket = fx.last + 300;
+    fx.raf = requestAnimationFrame(fxFrame);
+  }
+  function fxFrame(now){
+    fx.raf = requestAnimationFrame(fxFrame);
+    var dt = Math.min(50, now - fx.last)/16.67; fx.last = now;
+    var c = fx.ctx, n = fx.name, i, p; c.clearRect(0,0,fx.w,fx.h);
+    if(n === 'fireworks'){ fwFrame(now, dt, c); return; }
+    for(i=0;i<fx.parts.length;i++){
+      p = fx.parts[i];
+      if(n === 'snow'){
+        p.y += p.vy*dt; p.x += Math.sin(now*.001*p.sp + p.ph)*p.sw*dt;
+        if(p.y > fx.h+6){ p.y = -6; p.x = rnd(0,fx.w); }
+        c.globalAlpha = p.a; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(p.x,p.y,p.s,0,6.283); c.fill();
+      } else if(n === 'confetti'){
+        p.y += p.vy*dt; p.x += Math.sin(now*.001*p.sp + p.ph)*p.sw*dt; p.r += p.vr*dt;
+        if(p.y > fx.h+12){ p.y = -12; p.x = rnd(0,fx.w); p.c = pick(fx.colors); }
+        c.save(); c.translate(p.x,p.y); c.rotate(p.r); c.globalAlpha = p.a; c.fillStyle = p.c; c.fillRect(-p.w/2,-p.h/2,p.w,p.h); c.restore();
+      } else if(n === 'stars'){
+        var tw = .25 + .75*Math.abs(Math.sin(now*p.tw + p.ph));
+        c.globalAlpha = tw; c.fillStyle = p.c; c.beginPath(); c.arc(p.x,p.y,p.s*(.7+.5*tw),0,6.283); c.fill();
+        if(p.s > 1.9){ c.globalAlpha = tw*.7; c.fillRect(p.x-p.s*2.2,p.y-.4,p.s*4.4,.8); c.fillRect(p.x-.4,p.y-p.s*2.2,.8,p.s*4.4); }
+      } else if(n === 'bats'){
+        p.x += p.vx*dt; p.y = p.base + Math.sin(now*.002*p.sp + p.ph)*p.amp;
+        if(p.vx > 0 && p.x > fx.w+40) p.x = -40; else if(p.vx < 0 && p.x < -40) p.x = fx.w+40;
+        c.globalAlpha = p.a; c.font = p.s+'px serif'; c.textBaseline = 'middle'; c.fillText(p.ch,p.x,p.y);
+      } else {
+        if(n === 'balloons'){ p.y += p.vy*dt; if(p.y < -50){ p.y = fx.h+40; p.x = rnd(0,fx.w); } }
+        else { p.y += p.vy*dt; if(p.y > fx.h+30){ p.y = -30; p.x = rnd(0,fx.w); } }
+        p.x += Math.sin(now*.001*p.sp + p.ph)*(p.sw||.5)*dt;
+        c.globalAlpha = n === 'moons' ? (.35 + .65*Math.abs(Math.sin(now*p.tw + p.ph))) : (p.a||.9);
+        c.font = p.s+'px serif'; c.textBaseline = 'middle';
+        if(p.r){ c.save(); c.translate(p.x,p.y); c.rotate(Math.sin(now*.001*p.sp+p.ph)*.5); c.fillText(p.ch,0,0); c.restore(); }
+        else c.fillText(p.ch,p.x,p.y);
+      }
+    }
+    c.globalAlpha = 1;
+  }
+  function fwFrame(now, dt, c){
+    var i, s, r;
+    if(now > fx.nextRocket && fx.rockets.length < 3){
+      fx.rockets.push({ x:rnd(fx.w*.12,fx.w*.88), y:fx.h+4, ty:rnd(fx.h*.1,fx.h*.42), vy:-rnd(6,8.5), c:pick(fx.colors) });
+      fx.nextRocket = now + rnd(700,1500);
+    }
+    for(i=fx.rockets.length-1;i>=0;i--){
+      r = fx.rockets[i]; r.y += r.vy*dt;
+      c.globalAlpha = 1; c.fillStyle = r.c; c.fillRect(r.x-1,r.y,2,8);
+      if(r.y <= r.ty){
+        var m = 34; for(var k=0;k<m;k++){ var a = k/m*6.283 + rnd(-.1,.1), sp = rnd(1.4,3.6); fx.sparks.push({ x:r.x, y:r.y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:1, c:r.c }); }
+        fx.rockets.splice(i,1);
+      }
+    }
+    for(i=fx.sparks.length-1;i>=0;i--){
+      s = fx.sparks[i]; s.x += s.vx*dt; s.y += s.vy*dt; s.vy += .045*dt; s.vx *= .992; s.life -= .014*dt;
+      if(s.life <= 0){ fx.sparks.splice(i,1); continue; }
+      c.globalAlpha = s.life; c.fillStyle = s.c; c.beginPath(); c.arc(s.x,s.y,1.8,0,6.283); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+
+  /* ---------- application dans la page ---------- */
+  var state = { cfg:normalize(DEFAULT_CFG), res:null, committed:normalize(DEFAULT_CFG), previewing:false, domReady:false, styleEl:null, lastRemote:0 };
+  function el(tag, cls){ var e = document.createElement(tag); if(cls) e.className = cls; return e; }
+
+  function ensureDom(){
+    var b = document.body; if(!b || state.domReady) return;
+    state.domReady = true;
+    var cv = el('canvas'); cv.id = 'fxCanvas'; cv.setAttribute('aria-hidden','true'); cv.style.display = 'none';
+    b.appendChild(cv); fx.cv = cv; fx.ctx = cv.getContext('2d');
+    ['clientView','app'].forEach(function(id){
+      var host = document.getElementById(id); if(host) host.insertBefore(el('div','theme-garland'), host.firstChild);
+    });
+    var lock = document.querySelector('.lock-card'); if(lock) lock.insertBefore(el('div','theme-garland'), lock.firstChild);
+    var cv2 = document.getElementById('clientView');
+    if(cv2){ cv2.insertBefore(el('div','theme-orn r'), cv2.firstChild); cv2.insertBefore(el('div','theme-orn l'), cv2.firstChild); }
+    var ground = el('div','theme-ground'); ground.innerHTML = '<div class="gtxt">Powered by WI-FI 6 SHAMAN</div>'; b.appendChild(ground);
+    window.addEventListener('resize', function(){ fxResize(); fitGarlands(false); });
+    if(window.ResizeObserver){
+      var ro = new ResizeObserver(function(){ fitGarlands(false); });
+      document.querySelectorAll('.theme-garland').forEach(function(g){ ro.observe(g); });
+    }
+  }
+  function fitGarlands(force){
+    var cols = state.res ? state.res.bulbs : [];
+    document.querySelectorAll('.theme-garland').forEach(function(g){
+      var w = Math.round(g.getBoundingClientRect().width);
+      if(!w) return;
+      if(!force && g.getAttribute('data-w') === String(w) && g.getAttribute('data-c') === cols.join()) return;
+      g.setAttribute('data-w', w); g.setAttribute('data-c', cols.join());
+      g.innerHTML = garlandSVG(w, cols);
+    });
+  }
+  function decorate(){
+    ensureDom(); var r = state.res; if(!r) return;
+    document.querySelectorAll('.theme-greeting').forEach(function(e){ e.textContent = r.greet; });
+    document.querySelectorAll('.theme-hat').forEach(function(e){ e.innerHTML = r.hat ? HATS[r.hat] : ''; });
+    var o = document.querySelectorAll('.theme-orn');
+    o.forEach(function(e){ var idx = e.className.indexOf(' r') > -1 ? 1 : 0; e.innerHTML = r.orn[idx] ? ornSVG(r.orn[idx]) : ''; });
+    fitGarlands(true);
+    var cols = r.conf || (r.kind === 'frame' ? r.bulbs : ['#ff5d8f','#ffd23f','#2ec4b6','#7aa2ff','#ff9a3c']);
+    fxStart(r.cfg.anim === false ? 'none' : r.fx, cols);
+  }
+  function apply(cfg, opts){
+    opts = opts || {};
+    var r = resolve(cfg); state.res = r; state.cfg = r.cfg;
+    var root = document.documentElement;
+    root.setAttribute('data-kind', r.kind);
+    root.setAttribute('data-theme', r.cfg.id);
+    root.setAttribute('data-anim', r.cfg.anim === false ? 'off' : 'on');
+    if(!state.styleEl){ state.styleEl = document.getElementById('themeVars') || el('style'); state.styleEl.id = 'themeVars'; document.head.appendChild(state.styleEl); }
+    var css = ':root{', k; for(k in r.vars) css += k + ':' + r.vars[k] + ';'; css += '}';
+    state.styleEl.textContent = css;
+    var meta = document.querySelector('meta[name="theme-color"]'); if(meta) meta.setAttribute('content', r.tc);
+    state.previewing = !!opts.preview;
+    if(document.body) decorate();
+    window.dispatchEvent(new CustomEvent('theme-applied', { detail:{ cfg:r.cfg, res:r, preview:!!opts.preview } }));
+    return r;
+  }
+
+  /* ---------- sauvegarde locale + Firestore ---------- */
+  function lsGet(){ try{ var s = localStorage.getItem(LS_KEY); return s ? JSON.parse(s) : null; }catch(e){ return null; } }
+  function lsSet(c){ try{ localStorage.setItem(LS_KEY, JSON.stringify(c)); }catch(e){} }
+  function withTimeout(p, ms){ return new Promise(function(res, rej){ var t = setTimeout(function(){ rej(new Error('timeout')); }, ms); p.then(function(v){ clearTimeout(t); res(v); }, function(e){ clearTimeout(t); rej(e); }); }); }
+  function fbReady(){ return !!(window.__fb && window.__db && window.__authReady); }
+  function pullRemote(force){
+    if(!fbReady()) return Promise.resolve(false);
+    if(!force && Date.now() - state.lastRemote < 60000) return Promise.resolve(false);
+    state.lastRemote = Date.now();
+    return withTimeout(window.__authReady, 6000).then(function(){
+      var f = window.__fb; return withTimeout(f.getDoc(f.doc(window.__db, 'meta', 'theme')), 7000);
+    }).then(function(snap){
+      if(!snap.exists() || !snap.data().cfg) return false;
+      var cfg = normalize(snap.data().cfg);
+      state.committed = cfg; lsSet(cfg);
+      if(!state.previewing) apply(cfg);
+      return true;
+    }).catch(function(){ return false; });
+  }
+  function commit(cfg){
+    var c = normalize(cfg);
+    state.committed = c; lsSet(c); apply(c);
+    if(!fbReady()) return Promise.reject(new Error('firebase'));
+    return withTimeout(window.__authReady, 6000).then(function(){
+      var f = window.__fb;
+      return withTimeout(f.setDoc(f.doc(window.__db, 'meta', 'theme'), { cfg:c, updatedMs:Date.now() }), 9000);
+    }).then(function(){ return true; });
+  }
+
+  /* ---------- temps réel : Firestore en direct + horloge ---------- */
+  var unsub = null;
+  function listenRemote(){
+    if(unsub || !fbReady()) return;
+    withTimeout(window.__authReady, 6000).then(function(){
+      var f = window.__fb;
+      unsub = f.onSnapshot(f.doc(window.__db, 'meta', 'theme'), function(snap){
+        if(!snap.exists() || !snap.data().cfg) return;
+        var c = normalize(snap.data().cfg); state.committed = c; lsSet(c);
+        if(!state.previewing) apply(c);
+      }, function(){ unsub = null; });
+    }).catch(function(){});
+  }
+  function keyOf(r){ return r ? r.cfg.id + '|' + (r.cfg.ev ? r.cfg.ev.n : '') + '|' + r.fx + '|' + r.greet : ''; }
+  function tick(){   /* minuit passé, nouvelle fête, ou rotation : on met à jour sans recharger */
+    if(state.previewing || !state.committed.auto) return;
+    if(keyOf(resolve(state.committed)) !== keyOf(state.res)) apply(state.committed);
+  }
+  setInterval(tick, 60000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) tick(); });
+
+  /* ---------- démarrage ---------- */
+  var first = lsGet();
+  state.committed = normalize(first || DEFAULT_CFG);
+  apply(state.committed);
+  function boot(){ ensureDom(); decorate(); }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  window.addEventListener('firebase-ready', function(){ pullRemote(true); listenRemote(); });
+  if(fbReady()){ pullRemote(true); listenRemote(); }
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) pullRemote(false); });
+
+  window.SHAMAN_THEME = {
+    COLORS:COLORS, HOLIDAYS:HOLIDAYS, FX_LIST:FX_LIST, DEFAULT_CFG:DEFAULT_CFG,
+    normalize:normalize, resolve:resolve, apply:apply, eventsOn:eventsOn, autoCfg:autoCfg, upcoming:upcoming, commit:commit, pull:pullRemote,
+    getCfg:function(){ return state.cfg; }, getCommitted:function(){ return state.committed; },
+    reduced:reduced, hex:{ lum:lum, contrast:contrast, mix:mix }
+  };
+})();
+
+</script>
+</head>
+<body>
+
+<div id="clientView">
+  <header>
+    <div class="brand-row">
+      <span class="photo-wrap"><img class="brand-photo" alt="" src="data:image/jpeg;base64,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"><span class="theme-hat" aria-hidden="true"></span></span>
+    </div>
+    <h1>WI-FI 6 SHAMAN HOTSPOT</h1>
+    <p class="sub">Entre ton code pour te connecter</p>
+    <div class="theme-greeting" role="status"></div>
+  </header>
+
+  <main>
+$(if error)    <div class="err">$(error)</div>
+$(endif)    <form name="login" id="lf" action="$(link-login-only)" method="post" onsubmit="return doLogin(this)">
+      <input type="hidden" name="dst" value="$(link-orig)">
+      <input type="hidden" name="popup" value="true">
+      <input type="text" name="username" value="$(username)" placeholder="Code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <input type="password" name="password" placeholder="Mot de passe (si tu en as un)" autocomplete="off">
+      <button type="submit" class="pbtn">Connexion</button>
+    </form>
+
+    <h2>NOS FORFAITS</h2>
+    <div class="tbl">
+      <table>
+        <tr><th>FORFAIT</th><th>VALIDITE</th><th>TARIF</th></tr>
+        <tr><td>1 HEURE</td><td>1 heure</td><td>100 FCFA</td></tr>
+        <tr><td>1 JOUR</td><td>1 jour</td><td>300 FCFA</td></tr>
+        <tr><td>2 JOURS</td><td>2 jours</td><td>400 FCFA</td></tr>
+        <tr><td>3 JOURS</td><td>3 jours</td><td>500 FCFA</td></tr>
+        <tr><td>4 JOURS</td><td>4 jours</td><td>600 FCFA</td></tr>
+        <tr><td>1 SEMAINE</td><td>7 jours</td><td>1.000 FCFA</td></tr>
+        <tr><td>2 SEMAINES</td><td>14 jours</td><td>1.500 FCFA</td></tr>
+        <tr><td>3 SEMAINES</td><td>21 jours</td><td>2.000 FCFA</td></tr>
+        <tr><td>1 MOIS</td><td>30 jours</td><td>3.000 FCFA</td></tr>
+      </table>
+    </div>
+
+    <!-- Ouvre l'application d'achat (GitHub Pages) : accessible avant connexion grâce au walled garden -->
+    <a id="buy" class="pbtn" href="https://shamanchooz-glitch.github.io/achat-en-ligne-code-ticket-shaman-chooz-production/index.html">Acheter un code ticket en ligne<small>via Wave Money</small></a>
+  </main>
+
+  <footer>
+    <a class="tel" href="tel:+2250748935686">WI-FI 6 SHAMAN : 07 48 93 56 86</a>
+  </footer>
+</div>
+<div class="powered">Powered by WI-FI 6 SHAMAN</div>
+
+<!-- envoi réel au routeur (PAP, ou CHAP si le hotspot l'exige) -->
+<form name="sendin" id="sendin" action="$(link-login-only)" method="post" style="display:none">
+  <input type="hidden" name="username">
+  <input type="hidden" name="password">
+  <input type="hidden" name="dst" value="$(link-orig)">
+  <input type="hidden" name="popup" value="true">
+</form>
+$(if chap-id)<script src="/md5.js"></script>
+$(endif)<script>
+function doLogin(f){
+  var u = (f.username.value || '').replace(/^\s+|\s+$/g, ''), p = f.password.value || '';
+  if(!u){ f.username.focus(); return false; }
+  if(!p) p = u;                       /* code seul : le mot de passe = le code (comme dans l'application) */
+  var s = document.getElementById('sendin'), chapId = '$(chap-id)', chapCh = '$(chap-challenge)';
+  s.username.value = u;
+  if(chapId && typeof hexMD5 === 'function') s.password.value = hexMD5(chapId + p + chapCh);
+  else s.password.value = p;
+  s.submit();
+  return false;
+}
+</script>
+</body>
+</html>
