@@ -54,28 +54,61 @@ async function today(){
  if(PORTAIL){try{if(sessionStorage.anVu===md[0])return;sessionStorage.anVu=md[0];}catch(e){}}
  fete(l);
 }
-const small=f=>new Promise((ok,ko)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.7));};im.onerror=ko;im.src=u;});
+/* Photos : tout format lisible par le téléphone (+ HEIC), réduites en JPEG 600 px */
+const lire=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(Error('accès au fichier refusé par le téléphone'));r.readAsArrayBuffer(f);});
+function dessin(src,w,h){const k=Math.min(1,600/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7);}
+async function decoder(blob){
+ try{const m=await createImageBitmap(blob),r=dessin(m,m.width,m.height);m.close();return r;}catch(e){}
+ const url=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(blob);});
+ return new Promise((ok,ko)=>{const im=new Image();im.onload=()=>ok(dessin(im,im.naturalWidth,im.naturalHeight));im.onerror=()=>ko(Error('format non reconnu'));im.src=url;});
+}
+const heic=()=>new Promise((ok,ko)=>{if(window.heic2any)return ok();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';s.onload=ok;s.onerror=()=>{s.remove();ko(Error('photo HEIC : Internet nécessaire pour la convertir'));};document.head.appendChild(s);});
+async function small(f){
+ const buf=await lire(f);
+ if(!buf.byteLength)throw Error('fichier vide, téléchargez d\'abord la photo sur le téléphone');
+ const blob=new Blob([buf],{type:f.type||'image/jpeg'});
+ try{return await decoder(blob);}catch(e){
+  if(!/ftyp(hei|hev|mif|msf)/.test(String.fromCharCode(...new Uint8Array(buf.slice(4,12)))))throw e;
+  await heic();return decoder([].concat(await window.heic2any({blob,toType:'image/jpeg'}))[0]);
+ }
+}
 
 function onglet(){
  const o=el('position:fixed;inset:0;z-index:99980;overflow:auto;background:#123a8c;color:#fff;padding:20px;font-family:sans-serif',
  `<div style="max-width:430px;margin:auto"><button class="an-b" data-x>${PORTAIL?'↩️ Retour au portail':'✖ Fermer'}</button><h2>🎂 Fêter mon anniversaire</h2>
  <input class="an-i" data-nom maxlength="60" placeholder="Nom de la personne"><label>Date de naissance<input class="an-i" type="date" data-date></label>
- <label>Photos (1 à 3)<input class="an-i" type="file" accept="image/*" multiple data-ph></label><textarea class="an-i" rows="4" maxlength="500" data-msg placeholder="Message d'anniversaire"></textarea>
+ <p style="margin:10px 0 2px">Photos (1 à 3)</p>
+ <button type="button" class="an-b" data-cam>📷 Prendre une photo</button><button type="button" class="an-b" data-gal>🖼️ Choisir dans mes fichiers</button>
+ <input type="file" accept="image/*" capture="environment" hidden data-fcam><input type="file" accept="image/*,.heic,.heif" multiple hidden data-fgal>
+ <div data-apercu style="display:flex;flex-wrap:wrap;gap:12px;margin:10px 0"></div><p data-etat role="status"></p>
+ <textarea class="an-i" rows="4" maxlength="500" data-msg placeholder="Message d'anniversaire"></textarea>
  <label><input type="checkbox" data-ok> La personne (ou son parent) accepte l'affichage de son nom et de ses photos sur le réseau SHAMAN</label><br>
  <button class="an-b" data-save>Enregistrer</button><p data-info></p></div>`);
  const q=s=>o.querySelector('[data-'+s+']'),info=t=>q('info').textContent=t;
  q('x').onclick=()=>o.remove();
+ let photos=[];
+ function apercu(){
+  q('apercu').innerHTML=photos.map((u,i)=>`<div style="position:relative"><img src="${u}" alt="Photo ${i+1}" style="height:150px;max-width:100%;border-radius:12px;border:3px solid #fff;display:block"><button type="button" data-i="${i}" aria-label="Retirer la photo ${i+1}" style="position:absolute;top:-8px;right:-8px;width:34px;height:34px;border-radius:50%;border:0;background:#c1121f;color:#fff;font-size:18px">✕</button></div>`).join('');
+  q('apercu').querySelectorAll('button').forEach(x=>x.onclick=()=>{photos.splice(+x.dataset.i,1);q('etat').textContent='';apercu();});
+ }
+ async function ajouter(input){
+  const files=[...input.files];if(!files.length)return;
+  const place=3-photos.length,bts=['cam','gal','save'].map(q);let msg=files.length>place?'3 photos maximum.':'';
+  bts.forEach(x=>x.disabled=true);q('etat').textContent='Préparation de la photo…';
+  for(const f of files.slice(0,place)){try{photos.push(await small(f));apercu();}catch(e){msg='Photo non lue ('+(f.type||f.name)+') : '+(e&&e.message||'format non pris en charge');}}
+  input.value='';bts.forEach(x=>x.disabled=false);q('etat').textContent=msg;
+ }
+ for(const [bt,inp] of [['cam','fcam'],['gal','fgal']]){q(bt).onclick=()=>q(inp).click();q(inp).onchange=()=>ajouter(q(inp));}
  q('save').onclick=async()=>{
-  const nom=q('nom').value.trim(),date=q('date').value,files=[...q('ph').files].slice(0,3);
-  if(!nom||!date||!files.length||!q('ok').checked)return info('Remplissez le nom, la date, au moins une photo, et cochez l\'accord.');
+  const nom=q('nom').value.trim(),date=q('date').value;
+  if(!nom||!date||!photos.length||!q('ok').checked)return info('Remplissez le nom, la date, au moins une photo, et cochez l\'accord.');
   q('save').disabled=true;info('Envoi…');
-  try{const photos=await Promise.all(files.map(small));
-   await api('/anniv_demandes','POST',{fields:{nom:S(nom),date:S(date),message:S(q('msg').value.trim()),photos:{arrayValue:{values:photos.map(S)}},accord:{booleanValue:true}}});
+  try{await api('/anniv_demandes','POST',{fields:{nom:S(nom),date:S(date),message:S(q('msg').value.trim()),photos:{arrayValue:{values:photos.map(S)}},accord:{booleanValue:true}}});
    info('✅ '+nom+' : enregistrement réussi. La fête sera publiée après validation par l\'administrateur.');
-   ['nom','date','ph','msg'].forEach(k=>q(k).value='');q('ok').checked=false;q('save').disabled=false;
+   ['nom','date','msg'].forEach(k=>q(k).value='');photos=[];apercu();q('ok').checked=false;q('save').disabled=false;
    page();compte();
    if(admin()){const v=document.createElement('button');v.className='an-b';v.textContent='👉 Voir et valider';v.onclick=()=>{o.remove();if(location.hash==='#admin-anniversaire')page();else location.hash='admin-anniversaire';};q('info').appendChild(v);}
-  }catch(e){info('Envoi impossible : '+(e&&e.message||'photo illisible, utilisez une image JPG ou PNG'));q('save').disabled=false;}
+  }catch(e){info('Envoi impossible : '+(e&&e.message||'erreur inconnue'));q('save').disabled=false;}
  };
 }
 const mdU=(d=new Date())=>d.toISOString().slice(5,10);
