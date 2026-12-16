@@ -3526,6 +3526,7 @@ html[data-kind="frame"] .theme-ground::before{
     if(!x) return null;
     return FORFAITS.find(f => f.id.toLowerCase() === x || f.label.toLowerCase() === x) || null;
   }
+  window.__forfaitParCle = forfaitParCle;
   // [[intitulé, valeur], …] pour les fiches de recherche et les factures
   function forfaitDureesLignes(k){
     const f = forfaitParCle(k);
@@ -7881,7 +7882,14 @@ window.__notifInit = function(){
 #page-telephone .lp-btn.act{background:#16a34a;color:#fff;border-color:#16a34a}
 #geoMap{height:320px;border-radius:12px;overflow:hidden;margin-top:8px;position:relative;z-index:0;isolation:isolate}
 .geo-ico{background:none;border:0}.geo-ico span{display:block;font-size:24px;line-height:30px;text-align:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
-.geo-guide{text-align:center}.geo-arrow{width:96px;height:96px;margin:6px auto}
+.geo-guide{text-align:center}
+#lpFiche{position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center}
+#lpFiche .box{background:#fff;color:#111827;width:100%;max-width:480px;max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+#lpFiche h3{margin:0 0 4px;font-size:20px}
+#lpFiche dl{margin:10px 0}
+#lpFiche dl div{padding:9px 0;border-bottom:1px solid #e5e7eb}
+#lpFiche dt{font-size:13px;color:#6b7280}
+#lpFiche dd{margin:2px 0 0;font-size:18px;font-weight:700;overflow-wrap:anywhere}.geo-arrow{width:96px;height:96px;margin:6px auto}
 </style>
 <script>
 (function(){
@@ -7967,6 +7975,64 @@ window.__notifInit = function(){
     S.hosts.forEach(r=>{const o=devs[hex(r[0])]||(devs[hex(r[0])]={mac:r[0],nom:''});o.ip=r[1];o.live=1;});
     $('lpDevices').innerHTML=Object.values(devs).map(d=>'<button class="lp-btn lp-pick" data-mac="'+E(d.mac)+'">'+(d.live?'🟢 ':'⚪ ')+E(d.nom||'(sans nom)')+' · '+E(fmac(d.mac))+' · '+E(d.ip||'')+'</button>').join('')||'<div class="lp-note">Rien reçu du routeur pour l\'instant.</div>';
   }
+
+  /* ====== Fiche détaillée d'un appareil (actualisée chaque seconde) ====== */
+  let fMac='',fTimer=null;const TK={};
+  const secs=v=>{v=String(v||'');let t=0,m;const re=/(\d+)\s*([wdhms])/g,U={w:604800,d:86400,h:3600,m:60,s:1};while((m=re.exec(v)))t+=m[1]*U[m[2]];const c=/(\d+):(\d\d):(\d\d)/.exec(v);if(c)t+=c[1]*3600+c[2]*60+ +c[3];return t;};
+  const clock=n=>{n=Math.max(0,Math.floor(n));const j=n/86400|0,h=n%86400/3600|0,m=n%3600/60|0;return (j?j+' j ':'')+(j||h?h+' h ':'')+m+' min '+String(n%60).padStart(2,'0')+' s';};
+  async function ticketInfo(code){
+    const c=TK[code]||(TK[code]={at:0});
+    if(c.busy||Date.now()-c.at<60000)return; c.busy=true;
+    try{
+      const{collection,query,where,getDocs}=window.__fb,get=(col,f)=>getDocs(query(collection(window.__db,col),where(f,'==',code)));
+      const[t,o]=await Promise.all([get('tickets','code'),get('orders','ticketCode')]);
+      t.forEach(d=>c.t=d.data()); o.forEach(d=>{if(d.data().phone)c.phone=d.data().phone;}); c.err=false;
+    }catch(e){c.err=true;}
+    c.at=Date.now();c.busy=false;drawFiche();
+  }
+  function drawFiche(){
+    const box=$('lpFiche');if(!box)return;
+    const k=hex(fMac),l=S.leases.find(r=>hex(r[0])===k),h=S.hosts.find(r=>hex(r[0])===k);
+    const a=S.act.find(r=>hex(r[2])===k)||(h&&S.act.find(r=>!r[2]&&r[1]===h[1]));
+    const last=S.hist.filter(r=>hex(r[5])===k).sort((x,y)=>hd(y[0],y[1])-hd(x[0],x[1]))[0];
+    const code=(a&&a[0])||(last&&last[2])||'';
+    if(code)ticketInfo(code);
+    const info=TK[code]||{},t=info.t||{};
+    const f=window.__forfaitParCle&&window.__forfaitParCle(t.forfaitId);
+    const age=S.ts.active?(Date.now()-S.ts.active)/1000:Infinity,fresh=age<180,el=fresh?age:0;
+    const session=a?secs(a[3])+el:0,total=a?secs(a[7])+session:0,left=a&&secs(a[4])?secs(a[4])-el:null;
+    let valid=null,approx='';
+    const used=t.usedAt&&t.usedAt.toMillis?t.usedAt.toMillis():0;
+    if(typeof t.expireMs==='number')valid=(t.expireMs-Date.now())/1000;
+    else if(used&&f){valid=(used+f.dureeMs-Date.now())/1000;approx='≈ ';}
+    else if(left!==null&&f&&(!f.connexionMs||left>f.connexionMs/1000)){valid=left;approx='≈ ';}
+    let conn=null;
+    if(a&&f&&f.connexionMs){conn=f.connexionMs/1000-total;if(valid!==null)conn=Math.min(conn,valid);}
+    else if(left!==null)conn=left;
+    else if(a&&f)conn=valid;
+    const wait=code&&!info.at,phone=info.phone||t.vendPhone||'';
+    const row=(n,v)=>'<div><dt>'+n+'</dt><dd>'+v+'</dd></div>';
+    $('lpFicheBody').innerHTML='<h3>'+E((l&&l[1])||'(sans nom)')+'</h3><div>'
+      +(!fresh?'⚠️ Routeur sans nouvelles : valeurs du dernier relevé':a?'🟢 Connecté en ce moment':h?'🟡 Sur le Wi-Fi, sans code actif':'⚪ Hors ligne')+'</div><dl>'
+      +row('Nom du téléphone',E((l&&l[1])||'Non communiqué'))
+      +row('Adresse MAC',E(fmac(k)))
+      +row('Adresse IP',E((a&&a[1])||(h&&h[1])||(l&&l[2])||'—'))
+      +row('Numéro de téléphone',phone?'<a href="tel:'+E(phone)+'">'+E(phone)+'</a>':wait?'Recherche…':info.err?'Lecture impossible (accès administrateur)':'Non enregistré')
+      +row(a?'Code de connexion (en cours)':'Dernier code utilisé',E(code||'Aucun'))
+      +row('Temps de connexion restant',conn===null?'—':clock(conn))
+      +row('Temps de validité restant',valid===null?(wait?'Recherche…':'—'):valid<=0?'Expiré':approx+clock(valid))
+      +row('Temps passé en ligne',a?clock(total)+'<div style="font-size:13px;font-weight:400">dont session en cours : '+clock(session)+'</div>':'—')
+      +'</dl>';
+  }
+  function fiche(mac){
+    closeFiche();fMac=mac;
+    const box=document.createElement('div');box.id='lpFiche';
+    box.innerHTML='<div class="box" role="dialog" aria-modal="true"><div id="lpFicheBody"></div><button class="lp-btn" data-f="watch">📍 Surveiller cet appareil</button> <button class="lp-btn" data-f="close">Fermer</button></div>';
+    box.onclick=e=>{const f=e.target.dataset.f;if(f==='watch'){$('lpMac').value=fmac(fMac);closeFiche();$('lpMac').scrollIntoView({block:'center'});}else if(f==='close'||e.target===box)closeFiche();};
+    document.body.appendChild(box);drawFiche();fTimer=setInterval(drawFiche,1000);
+  }
+  function closeFiche(){clearInterval(fTimer);const b=$('lpFiche');if(b)b.remove();}
+  window.addEventListener('hashchange',closeFiche);window.addEventListener('auth-changed',()=>{closeFiche();for(const c in TK)delete TK[c];});
 
   function tick(){
     let changed=false;
@@ -8304,7 +8370,7 @@ window.__notifInit = function(){
   }
   document.addEventListener('click',e=>{
     const t=e.target.closest&&e.target.closest('button');if(!t||!$('page-telephone').contains(t))return;
-    if(t.dataset.mac){$('lpMac').value=fmac(t.dataset.mac);return;}
+    if(t.dataset.mac){if(t.closest('#lpDevices'))fiche(t.dataset.mac);else $('lpMac').value=fmac(t.dataset.mac);return;}
     if(t.id==='lpFind')trouver();
     else if(t.id==='lpTest')alarm({label:'Test'},'Test de l\'alarme du radar de téléphone.');
     else if(t.id==='lpNotif'){
