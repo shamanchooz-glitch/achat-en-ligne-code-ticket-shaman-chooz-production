@@ -1596,6 +1596,7 @@ html[data-kind="frame"] .theme-ground::before{
           <a href="#admin-qrgen" class="menu-pill">🔲 Générateur de QR code universel</a>
           <a href="#admin-telephone" class="menu-pill">📍 Retrouver mon téléphone (propriétaire)</a>
           <a href="#admin-telechargement" class="menu-pill">⬇️ Téléchargement audio / vidéo</a>
+          <a href="#admin-anniversaire" class="menu-pill"><span>🎂 Fêter mon anniversaire <b class="ag-badge" id="anBadge" hidden></b></span></a>
           <a href="#admin-design" class="menu-pill">🎨 Style et design</a>
           <a href="#admin-forfaits" class="menu-pill">Stock par forfait</a>
           <a href="#admin-attente" class="menu-pill">Paiements en attente de validation</a>
@@ -1719,6 +1720,12 @@ html[data-kind="frame"] .theme-ground::before{
 
           <button class="btn-primary" id="exportCsvBtn">📥 Exporter tous les tickets (CSV)</button>
         </div>
+      </div>
+
+      <div id="page-anniversaire" class="admin-page" style="display:none;">
+        <a href="#admin" class="page-back">← Retour</a>
+        <h2>🎂 Fêter mon anniversaire</h2>
+        <div id="anAdmin"></div>
       </div>
 
       <div id="page-lien" class="admin-page" style="display:none;">
@@ -3458,6 +3465,7 @@ html[data-kind="frame"] .theme-ground::before{
     '#admin-telephone': 'page-telephone',
     '#admin-telechargement': 'page-telechargement',
     '#admin-design': 'page-design',
+    '#admin-anniversaire': 'page-anniversaire',
     '#admin-forfaits': 'page-forfaits',
     '#admin-attente': 'page-attente',
     '#admin-import': 'page-import',

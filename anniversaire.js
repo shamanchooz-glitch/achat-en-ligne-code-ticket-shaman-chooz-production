@@ -41,8 +41,8 @@ function fete(list){
  };show();
 }
 async function today(){
- const d=new Date(),md=[String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')];
- if(md[0]==='02-28'&&new Date(d.getFullYear(),1,29).getMonth()!==1)md.push('02-29');
+ const d=new Date(),md=[mdU(d)];
+ if(md[0]==='02-28'&&new Date(d.getUTCFullYear(),1,29).getMonth()!==1)md.push('02-29');
  const r=await api(':runQuery','POST',{structuredQuery:{from:[{collectionId:'anniversaires'}],where:{fieldFilter:{field:{fieldPath:'md'},op:'IN',value:{arrayValue:{values:md.map(S)}}}}}});
  const l=r.filter(x=>x.document).map(x=>obj(x.document));if(!l.length)return;
  if(PORTAIL){try{if(sessionStorage.anVu===md[0])return;sessionStorage.anVu=md[0];}catch(e){}}
@@ -56,7 +56,7 @@ function onglet(){
  <input class="an-i" data-nom maxlength="60" placeholder="Nom de la personne"><label>Date de naissance<input class="an-i" type="date" data-date></label>
  <label>Photos (1 à 3)<input class="an-i" type="file" accept="image/*" multiple data-ph></label><textarea class="an-i" rows="4" maxlength="500" data-msg placeholder="Message d'anniversaire"></textarea>
  <label><input type="checkbox" data-ok> La personne (ou son parent) accepte l'affichage de son nom et de ses photos sur le réseau SHAMAN</label><br>
- <button class="an-b" data-save>Enregistrer</button><p data-info></p><div data-adm></div></div>`);
+ <button class="an-b" data-save>Enregistrer</button><p data-info></p></div>`);
  const q=s=>o.querySelector('[data-'+s+']'),info=t=>q('info').textContent=t;
  q('x').onclick=()=>o.remove();
  q('save').onclick=async()=>{
@@ -68,25 +68,56 @@ function onglet(){
    info('✅ Enregistré. La fête sera publiée après validation par l\'administrateur.');
   }catch(e){info('Envoi impossible. Vérifiez la connexion au Wi-Fi SHAMAN et réessayez.');q('save').disabled=false;}
  };
- if(admin())liste(q('adm'));
+}
+const mdU=(d=new Date())=>d.toISOString().slice(5,10);
+async function tout(col){let out=[],t='';do{const r=await api('/'+col+'?pageSize=50'+(t?'&pageToken='+encodeURIComponent(t):''));out=out.concat((r.documents||[]).map(obj));t=r.nextPageToken;}while(t);return out;}
+function calendrier(pub){
+ const T=window.SHAMAN_THEME,n=new Date();if(!T)return '<p>Calendrier indisponible.</p>';
+ let h='';
+ for(let i=0;i<366;i++){
+  const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+i,12),md=mdU(d),bis=new Date(d.getFullYear(),1,29).getMonth()===1;
+  const f=pub.filter(p=>p.md===md||(!bis&&md==='02-28'&&p.md==='02-29')).map(p=>'🎂 <b>'+E(p.nom)+'</b>').concat(T.eventsOn(d).filter(x=>x.pr>=50).map(x=>E(x.lbl)));
+  if(f.length)h+=`<p><b>${d.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}</b><br>${[...new Set(f)].join('<br>')}</p>`;
+ }
+ return h;
+}
+function badge(n){const b=document.getElementById('anBadge');if(b){b.textContent=n;b.hidden=!n;}}
+function carte(p,box){
+ const c=document.createElement('div');c.className='card';
+ c.innerHTML=`<b>${E(p.nom)}</b> · ${E(p.date||p.md)}<br>${imgs(p.photos).map(u=>`<img src="${u}" width="80" alt="">`).join(' ')}<p>${E(p.message)}</p>${p.valide?'':'<button class="an-b" data-v>✅ Valider</button>'}<button class="an-b" data-d>🗑️ Supprimer</button>`;
+ const fail=()=>alert('Action impossible : vérifiez la connexion et les règles Firebase.'),v=c.querySelector('[data-v]');
+ c.querySelector('[data-d]').onclick=()=>{if(confirm('Supprimer '+p.nom+' ?'))Promise.all([api('/anniversaires/'+p.id,'DELETE'),api('/anniv_demandes/'+p.id,'DELETE')]).then(()=>liste(box)).catch(fail);};
+ if(v)v.onclick=()=>{v.disabled=true;api('/anniversaires/'+p.id,'PATCH',{fields:{nom:p.fields.nom,message:p.fields.message||S(''),photos:p.fields.photos,md:S(p.date.slice(5))}}).then(()=>api('/anniv_demandes/'+p.id+'?updateMask.fieldPaths=valide','PATCH',{fields:{valide:{booleanValue:true}}})).then(()=>liste(box)).catch(e=>{v.disabled=false;fail();});};
+ return c;
 }
 async function liste(box){
- box.innerHTML='<h3>Administration</h3>';
- try{for(const col of ['anniv_demandes','anniversaires']){
-  const r=await api('/'+col+'?pageSize=100'),wait=col==='anniv_demandes';
-  for(const p of (r.documents||[]).map(obj)){
-   const c=document.createElement('div');c.style.cssText='border:1px solid #fff6;border-radius:12px;padding:10px;margin:8px 0';
-   c.innerHTML=`<b>${E(p.nom)}</b> · ${E(wait?p.date:p.md)} · ${wait?'à valider':'publié'}<br>${imgs(p.photos).map(u=>`<img src="${u}" width="70">`).join(' ')}<p>${E(p.message)}</p>${wait?'<button class="an-b" data-v>✅ Valider</button>':''}<button class="an-b" data-d>🗑️ Supprimer</button>`;
-   const fail=()=>alert('Action impossible : publiez les nouvelles règles Firebase.'),del=()=>api('/'+col+'/'+p.id,'DELETE').then(()=>c.remove());
-   c.querySelector('[data-d]').onclick=()=>{if(confirm('Supprimer '+p.nom+' ?'))del().catch(fail);};
-   if(wait)c.querySelector('[data-v]').onclick=()=>api('/anniversaires/'+p.id,'PATCH',{fields:{nom:p.fields.nom,message:p.fields.message,photos:p.fields.photos,md:S(p.date.slice(5))}}).then(del).then(()=>liste(box)).catch(fail);
-   box.appendChild(c);
+ box.textContent='Chargement…';
+ try{
+  const [dem,pub]=await Promise.all([tout('anniv_demandes'),tout('anniversaires')]);
+  if(!admin()){box.textContent='';return;}
+  const ids=new Set(dem.map(p=>p.id)),all=dem.concat(pub.filter(p=>!ids.has(p.id)).map(p=>({...p,valide:true})));
+  box.textContent='';
+  for(const [titre,l] of [['À valider',all.filter(p=>!p.valide)],['Enregistrés et validés',all.filter(p=>p.valide)]]){
+   box.insertAdjacentHTML('beforeend',`<h3>${titre} (${l.length})</h3>`);l.forEach(p=>box.appendChild(carte(p,box)));
   }
- }}catch(e){box.append('Liste inaccessible : publiez les nouvelles règles Firebase.');}
+  box.insertAdjacentHTML('beforeend','<h3>Fêtes du monde, indépendances et anniversaires (12 mois)</h3><div class="card">'+calendrier(pub)+'</div>');
+  badge(all.filter(p=>!p.valide).length);
+ }catch(e){box.textContent='Liste inaccessible : publiez le fichier firestore.rules dans Firebase.';}
+}
+async function compte(){
+ if(!admin())return badge(0);
+ try{const r=await api(':runQuery','POST',{structuredQuery:{from:[{collectionId:'anniv_demandes'}],select:{fields:[{fieldPath:'valide'}]}}});badge(r.filter(x=>x.document&&!x.document.fields?.valide).length);}catch(e){}
+}
+function page(){
+ const box=document.getElementById('anAdmin');if(!box)return;
+ if(!admin()){box.textContent='';return badge(0);}
+ if(location.hash==='#admin-anniversaire')liste(box);
 }
 const S14='font-size:14px;padding:9px 14px;box-shadow:0 3px 12px #0006';
 const b=el('position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:99970;display:flex;flex-direction:column;align-items:flex-end',
  (PORTAIL?'':`<a class="an-b" href="http://10.10.10.1/login" style="${S14};text-decoration:none">↩️ Portail Wi-Fi</a>`)+`<button class="an-b" style="${S14}">🎂 Fêter mon anniversaire</button>`);
 b.querySelector('button').onclick=onglet;
-today().catch(e=>console.warn('anniversaire',e));
+const feter=()=>today().catch(e=>console.warn('anniversaire',e));
+feter();let jour=mdU();setInterval(()=>{if(mdU()!==jour){jour=mdU();feter();}},300000);
+if(!PORTAIL){addEventListener('hashchange',page);addEventListener('auth-changed',()=>{page();compte();});page();compte();setInterval(compte,60000);}
 })();

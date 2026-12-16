@@ -200,6 +200,29 @@ service cloud.firestore {
         && (fdOwner(parentDev()) || (isAdmin() && parentDev().adminConsent == true));
     }
 
+    // ---------- Anniversaires ----------
+    // Demandes : tout le monde peut enregistrer ; SEUL l'administrateur les lit et les valide
+    match /anniv_demandes/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['nom','date','message','photos','accord'])
+        && request.resource.data.nom is string && request.resource.data.nom.size() <= 60
+        && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && request.resource.data.message is string && request.resource.data.message.size() <= 500
+        && request.resource.data.photos is list && request.resource.data.photos.size() <= 3
+        && request.resource.data.accord == true;
+      allow read, update, delete: if isAdmin();
+    }
+    // Fêtes validées : le public ne voit que celles du jour (heure d'Abidjan)
+    match /anniversaires/{id} {
+      function jour() {
+        return (request.time.month() < 10 ? '0' : '') + string(request.time.month())
+          + '-' + (request.time.day() < 10 ? '0' : '') + string(request.time.day());
+      }
+      allow read: if isAdmin() || (signedIn()
+        && (resource.data.md == jour() || (jour() == '02-28' && resource.data.md == '02-29')));
+      allow write: if isAdmin();
+    }
+
     // ---------- Réglages ----------
     match /meta/{docId} {
       // annuaire des agents (empreintes + codes désactivés) et design de l'application (meta/theme) : lisibles par les téléphones ;
