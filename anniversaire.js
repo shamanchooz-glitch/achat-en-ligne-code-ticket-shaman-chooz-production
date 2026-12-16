@@ -4,8 +4,9 @@ const KEY='AIzaSyDvVEN68EduHLRZ_LVUfQCYjXTGs-A9ygQ',DB='https://firestore.google
 const admin=()=>!!(window.__isAdminUser&&window.__isAdminUser());
 let tok;
 const PORTAIL=!!window.__portail;
-async function token(){
- if(window.__authReady){await window.__authReady;if(window.__auth.currentUser)return window.__auth.currentUser.getIdToken();}
+async function token(force){
+ if(force)tok=null;
+ if(window.__authReady){await window.__authReady;if(window.__auth.currentUser)return window.__auth.currentUser.getIdToken(!!force);}
  if(tok)return tok;
  let s={};try{s=JSON.parse(localStorage.anTok)||{}}catch(e){}
  const r=await fetch(s.r?'https://securetoken.googleapis.com/v1/token?key='+KEY:'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+KEY,{method:'POST',headers:{'Content-Type':s.r?'application/x-www-form-urlencoded':'application/json'},body:s.r?'grant_type=refresh_token&refresh_token='+encodeURIComponent(s.r):'{"returnSecureToken":true}'});
@@ -14,9 +15,14 @@ async function token(){
  try{localStorage.anTok=JSON.stringify({r:j.refreshToken||j.refresh_token})}catch(e){}
  return tok;
 }
-async function api(path,method='GET',body){
- const r=await fetch(DB+path,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+await token()},body:body&&JSON.stringify(body)});
- if(!r.ok)throw Error(r.status);return r.json();
+async function api(path,method='GET',body,again){
+ const r=await fetch(DB+path,{method,cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await token(again)},body:body&&JSON.stringify(body)});
+ if(!r.ok){
+  if(!again&&(r.status===401||r.status===403))return api(path,method,body,true);
+  let m='';try{const j=await r.json();m=(j.error||(j[0]||{}).error||{}).message||'';}catch(e){}
+  throw Error(r.status+' '+m+' ('+method+' '+path.split('?')[0]+')');
+ }
+ return r.json();
 }
 const S=v=>({stringValue:v});
 const val=f=>f?(f.stringValue??(f.arrayValue?(f.arrayValue.values||[]).map(val):f.booleanValue)):'';
@@ -65,8 +71,11 @@ function onglet(){
   q('save').disabled=true;info('Envoi…');
   try{const photos=await Promise.all(files.map(small));
    await api('/anniv_demandes','POST',{fields:{nom:S(nom),date:S(date),message:S(q('msg').value.trim()),photos:{arrayValue:{values:photos.map(S)}},accord:{booleanValue:true}}});
-   info('✅ Enregistré. La fête sera publiée après validation par l\'administrateur.');
-  }catch(e){info('Envoi impossible. Vérifiez la connexion au Wi-Fi SHAMAN et réessayez.');q('save').disabled=false;}
+   info('✅ '+nom+' : enregistrement réussi. La fête sera publiée après validation par l\'administrateur.');
+   ['nom','date','ph','msg'].forEach(k=>q(k).value='');q('ok').checked=false;q('save').disabled=false;
+   page();compte();
+   if(admin()){const v=document.createElement('button');v.className='an-b';v.textContent='👉 Voir et valider';v.onclick=()=>{o.remove();if(location.hash==='#admin-anniversaire')page();else location.hash='admin-anniversaire';};q('info').appendChild(v);}
+  }catch(e){info('Envoi impossible : '+(e&&e.message||'photo illisible, utilisez une image JPG ou PNG'));q('save').disabled=false;}
  };
 }
 const mdU=(d=new Date())=>d.toISOString().slice(5,10);
@@ -85,24 +94,29 @@ function badge(n){const b=document.getElementById('anBadge');if(b){b.textContent
 function carte(p,box){
  const c=document.createElement('div');c.className='card';
  c.innerHTML=`<b>${E(p.nom)}</b> · ${E(p.date||p.md)}<br>${imgs(p.photos).map(u=>`<img src="${u}" width="80" alt="">`).join(' ')}<p>${E(p.message)}</p>${p.valide?'':'<button class="an-b" data-v>✅ Valider</button>'}<button class="an-b" data-d>🗑️ Supprimer</button>`;
- const fail=()=>alert('Action impossible : vérifiez la connexion et les règles Firebase.'),v=c.querySelector('[data-v]');
+ const fail=e=>alert('Action impossible : '+(e&&e.message||'vérifiez la connexion')),v=c.querySelector('[data-v]');
  c.querySelector('[data-d]').onclick=()=>{if(confirm('Supprimer '+p.nom+' ?'))Promise.all([api('/anniversaires/'+p.id,'DELETE'),api('/anniv_demandes/'+p.id,'DELETE')]).then(()=>liste(box)).catch(fail);};
- if(v)v.onclick=()=>{v.disabled=true;api('/anniversaires/'+p.id,'PATCH',{fields:{nom:p.fields.nom,message:p.fields.message||S(''),photos:p.fields.photos,md:S(p.date.slice(5))}}).then(()=>api('/anniv_demandes/'+p.id+'?updateMask.fieldPaths=valide','PATCH',{fields:{valide:{booleanValue:true}}})).then(()=>liste(box)).catch(e=>{v.disabled=false;fail();});};
+ if(v)v.onclick=()=>{v.disabled=true;api('/anniversaires/'+p.id,'PATCH',{fields:{nom:p.fields.nom,message:p.fields.message||S(''),photos:p.fields.photos,md:S(p.date.slice(5))}}).then(()=>api('/anniv_demandes/'+p.id+'?updateMask.fieldPaths=valide','PATCH',{fields:{valide:{booleanValue:true}}})).then(()=>{liste(box);feter();}).catch(e=>{v.disabled=false;fail(e);});};
  return c;
 }
+let seq=0;
 async function liste(box){
+ const num=++seq;
  box.textContent='Chargement…';
+ const res=await Promise.allSettled([tout('anniv_demandes'),tout('anniversaires')]);
+ if(num!==seq)return;
+ if(!admin()){box.textContent='';return;}
+ const [dem,pub]=res.map(r=>r.value||[]);
  try{
-  const [dem,pub]=await Promise.all([tout('anniv_demandes'),tout('anniversaires')]);
-  if(!admin()){box.textContent='';return;}
   const ids=new Set(dem.map(p=>p.id)),all=dem.concat(pub.filter(p=>!ids.has(p.id)).map(p=>({...p,valide:true})));
-  box.textContent='';
+  box.innerHTML='<button class="an-b">🔄 Actualiser</button>';box.firstChild.onclick=()=>liste(box);
+  res.filter(r=>r.status==='rejected').forEach(r=>box.insertAdjacentHTML('beforeend','<p>⚠️ Erreur Firebase : '+E(r.reason.message)+'</p>'));
   for(const [titre,l] of [['À valider',all.filter(p=>!p.valide)],['Enregistrés et validés',all.filter(p=>p.valide)]]){
    box.insertAdjacentHTML('beforeend',`<h3>${titre} (${l.length})</h3>`);l.forEach(p=>box.appendChild(carte(p,box)));
   }
-  box.insertAdjacentHTML('beforeend','<h3>Fêtes du monde, indépendances et anniversaires (12 mois)</h3><div class="card">'+calendrier(pub)+'</div>');
   badge(all.filter(p=>!p.valide).length);
- }catch(e){box.textContent='Liste inaccessible : publiez le fichier firestore.rules dans Firebase.';}
+  box.insertAdjacentHTML('beforeend','<h3>Fêtes du monde, indépendances et anniversaires (12 mois)</h3><div class="card">'+calendrier(pub)+'</div>');
+ }catch(e){box.insertAdjacentHTML('beforeend','<p>⚠️ Erreur d\'affichage : '+E(e.message)+'</p>');}
 }
 async function compte(){
  if(!admin())return badge(0);
