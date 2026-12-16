@@ -2,7 +2,7 @@ name: APK Retrouver
 on:
   workflow_dispatch:
   push:
-    paths: ['android/**','.github/workflows/apk.yml']
+    paths: ['**/*.zip','**/*.gradle*','**/*.java','**/*.kt','**/*.xml','.github/workflows/apk.yml']
 permissions:
   contents: write
 jobs:
@@ -11,11 +11,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-        with: {gradle-version: '8.7'}
-      - run: gradle -p android assembleDebug
-      - run: cp android/build/outputs/apk/debug/*.apk shaman-retrouver.apk
-      - run: gh release create apk-${{ github.run_number }} shaman-retrouver.apk --latest --title "APK Retrouver ${{ github.run_number }}" --notes "Application Android"
+        with:
+          gradle-version: '8.7'
+      - name: Dezipper si besoin
+        run: |
+          for z in *android*.zip; do
+            if [ -f "$z" ]; then unzip -n "$z"; fi
+          done
+      - name: Compiler
+        run: |
+          F=$(find . -name 'settings.gradle*' | head -n 1)
+          if [ -z "$F" ]; then echo "Aucun projet Android"; exit 1; fi
+          cd "$(dirname "$F")"
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            bash gradlew assembleDebug
+          else
+            gradle assembleDebug
+          fi
+      - name: Publier APK
+        run: |
+          cp "$(find . -name '*-debug.apk' | head -n 1)" shaman-retrouver.apk
+          gh release create apk-${{ github.run_number }} shaman-retrouver.apk --latest --title "APK Retrouver ${{ github.run_number }}" --notes "Application Android"
         env:
           GH_TOKEN: ${{ github.token }}
