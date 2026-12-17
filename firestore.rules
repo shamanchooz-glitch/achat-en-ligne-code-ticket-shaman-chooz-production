@@ -201,18 +201,19 @@ service cloud.firestore {
     }
 
     // ---------- Anniversaires ----------
-    // Demandes : tout le monde peut enregistrer ; SEUL l'administrateur les lit et les valide
+    // Demandes : chacun gère la sienne (téléphone + code), l'administrateur gère tout
     match /anniv_demandes/{id} {
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['nom','date','message','photos','accord'])
+      allow read, delete: if isAdmin() || (signedIn() && request.auth.uid == id);
+      allow create, update: if isAdmin() || (signedIn() && request.auth.uid == id
+        && request.resource.data.keys().hasOnly(['nom','date','tel','message','photos','accord','valide'])
         && request.resource.data.nom is string && request.resource.data.nom.size() <= 60
         && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && request.resource.data.tel is string && request.resource.data.tel.size() <= 20
         && request.resource.data.message is string && request.resource.data.message.size() <= 500
-        && request.resource.data.photos is list && request.resource.data.photos.size() <= 3
-        && request.resource.data.accord == true;
-      allow read, update, delete: if isAdmin();
+        && request.resource.data.photos is list && request.resource.data.photos.size() <= 5
+        && request.resource.data.accord == true);
     }
-    // Fêtes validées : le public ne voit que celles du jour (heure d'Abidjan)
+    // Fêtes validées : le public ne voit que celles du jour ; le titulaire peut modifier la sienne
     match /anniversaires/{id} {
       function jour() {
         return (request.time.month() < 10 ? '0' : '') + string(request.time.month())
@@ -220,6 +221,12 @@ service cloud.firestore {
       }
       allow read: if isAdmin() || (signedIn()
         && (resource.data.md == jour() || (jour() == '02-28' && resource.data.md == '02-29')));
+      allow get, delete: if signedIn() && request.auth.uid == id;
+      allow update: if signedIn() && request.auth.uid == id
+        && request.resource.data.keys().hasOnly(['nom','message','photos','md'])
+        && request.resource.data.nom is string && request.resource.data.nom.size() <= 60
+        && request.resource.data.message is string && request.resource.data.message.size() <= 500
+        && request.resource.data.photos is list && request.resource.data.photos.size() <= 5;
       allow write: if isAdmin();
     }
 
