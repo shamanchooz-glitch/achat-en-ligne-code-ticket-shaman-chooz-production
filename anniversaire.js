@@ -67,12 +67,20 @@ async function today(force){
  scene=fete(l);
 }
 /* Compte personnel : numéro de téléphone + code secret, valable sur le portail et dans l'application */
-async function espace(tel,code){
- const appel=async a=>{const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+a+'?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'t'+tel+'@fete.shamanpro.ci',password:code,returnSecureToken:true})});return r.json();};
- let j=await appel('signInWithPassword');
- if(!j.idToken)j=await appel('signUp');
- if(!j.idToken)throw Error(j.error&&j.error.message==='EMAIL_EXISTS'?'code secret incorrect pour ce numéro':(j.error||{}).message||'connexion impossible');
+async function compteAuth(action,body){const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+action+'?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,returnSecureToken:true})});return r.json();}
+async function espace(tel,code,creer){
+ const b={email:'t'+tel+'@fete.shamanpro.ci',password:code};
+ let j=await compteAuth('signInWithPassword',b);
+ if(!j.idToken&&creer)j=await compteAuth('signUp',b);
+ if(!j.idToken){const m=(j.error||{}).message||'';throw Error(/TOO_MANY/.test(m)?'trop d\'essais, réessayez plus tard':m==='EMAIL_EXISTS'||!creer?'numéro ou code incorrect':m||'connexion impossible');}
  return j;
+}
+/* efface le compte d'une fête supprimée, pour que le numéro puisse se réinscrire */
+const oublier=(tel,code)=>code?espace(tel,code).then(j=>compteAuth('delete',{idToken:j.idToken})).catch(()=>{}):0;
+function oeil(i){
+ const w=document.createElement('div'),b=document.createElement('button');w.style.position='relative';i.replaceWith(w);i.style.paddingRight='52px';
+ b.type='button';b.textContent='👁️';b.setAttribute('aria-label','Afficher ou masquer le code');b.style.cssText='position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:22px;cursor:pointer';
+ b.onclick=()=>{const v=i.type==='password';i.type=v?'text':'password';b.textContent=v?'🔒':'👁️';};w.append(i,b);return w;
 }
 
 /* Photos : tout format lisible par le téléphone (+ HEIC), réduites en JPEG 600 px */
@@ -99,6 +107,8 @@ function onglet(fiche){
  `<div style="max-width:430px;margin:auto"><button class="an-b" data-x>${PORTAIL?'↩️ Retour au portail':'✖ Fermer'}</button><h2>🎂 Fêter mon anniversaire</h2>
  <input class="an-i" data-tel type="tel" maxlength="20" placeholder="Numéro de téléphone">
  <input class="an-i" data-code type="password" maxlength="30" placeholder="Code secret (6 chiffres au moins)">
+ <input class="an-i" data-neuf type="password" maxlength="30" placeholder="Nouveau code (seulement pour le changer)">
+ <small style="display:block">N'utilisez pas votre code Mobile Money : l'administrateur peut voir ce code.</small>
  <button type="button" class="an-b" data-voir>✏️ Modifier ma fête déjà enregistrée</button>
  <input class="an-i" data-nom maxlength="60" placeholder="Nom de la personne"><label>Date de naissance<input class="an-i" type="date" data-date></label>
  <p style="margin:10px 0 2px">Photos (1 à 5)</p>
@@ -125,26 +135,35 @@ function onglet(fiche){
  for(const [bt,inp] of [['cam','fcam'],['gal','fgal']]){q(bt).onclick=()=>q(inp).click();q(inp).onchange=()=>ajouter(q(inp));}
  const tel=()=>q('tel').value.replace(/\D/g,'');
  /* identité : la fiche ouverte par l'administrateur, sinon le compte téléphone + code */
- async function moi(){
+ const wc=oeil(q('code')),wn=oeil(q('neuf'));wn.hidden=true;
+ const verrou=v=>{q('tel').readOnly=q('code').readOnly=v;wn.hidden=!v;};
+ async function moi(creer){
   if(fiche)return {id:fiche.id};
   if(tel().length<8||q('code').value.length<6)throw Error('entrez votre numéro et un code secret d\'au moins 6 chiffres');
-  const j=await espace(tel(),q('code').value);return {id:j.localId,jwt:j.idToken};
+  const j=await espace(tel(),q('code').value,creer);return {id:j.localId,jwt:j.idToken};
  }
  const lireDoc=async(chemin,jwt)=>{try{return obj(await api(chemin,'GET',undefined,false,jwt));}catch(e){if(/^404/.test(e.message))return null;throw e;}};
  function remplir(p){q('nom').value=p.nom||'';q('date').value=p.date||'';q('msg').value=p.message||'';if(p.tel)q('tel').value=p.tel;photos=imgs(p.photos);apercu();q('ok').checked=true;q('sup').hidden=false;}
- if(fiche){q('code').hidden=q('voir').hidden=true;remplir(fiche);}
+ if(fiche){q('voir').hidden=true;remplir(fiche);q('code').value=fiche.code||'';verrou(true);wc.hidden=wn.hidden=!fiche.code;}
  const lancer=async(btn,f)=>{q(btn).disabled=true;info('Patientez…');try{await f();}catch(e){info('Impossible : '+(e&&e.message||'erreur inconnue'));}q(btn).disabled=false;};
- q('voir').onclick=()=>lancer('voir',async()=>{const m=await moi(),p=await lireDoc('/anniv_demandes/'+m.id,m.jwt);if(!p)return info('Aucune fête enregistrée avec ce numéro.');remplir(p);info('Modifiez puis touchez « Enregistrer ».');});
- q('sup').onclick=()=>{if(confirm('Supprimer cette fête ?'))lancer('sup',async()=>{const m=await moi();for(const c of ['/anniversaires/','/anniv_demandes/'])await api(c+m.id,'DELETE',undefined,false,m.jwt);['nom','date','msg'].forEach(k=>q(k).value='');photos=[];apercu();q('sup').hidden=true;info('Fête supprimée.');await today();page();compte();});};
+ q('voir').onclick=()=>lancer('voir',async()=>{const m=await moi(),p=await lireDoc('/anniv_demandes/'+m.id,m.jwt);if(!p)return info('Aucune fête enregistrée avec ce numéro.');remplir(p);verrou(true);info('Modifiez puis touchez « Enregistrer ».');});
+ q('sup').onclick=()=>{if(confirm('Supprimer cette fête ?'))lancer('sup',async()=>{const m=await moi();for(const c of ['/anniversaires/','/anniv_demandes/'])await api(c+m.id,'DELETE',undefined,false,m.jwt);if(fiche)await oublier(fiche.tel,fiche.code);else{await compteAuth('delete',{idToken:m.jwt});verrou(false);q('code').value=q('neuf').value='';}['nom','date','msg'].forEach(k=>q(k).value='');photos=[];apercu();q('sup').hidden=true;info('Fête supprimée.');await today();page();compte();});};
  q('save').onclick=()=>{
   const nom=q('nom').value.trim(),date=q('date').value;
   if(!nom||!date||tel().length<8||!photos.length||!q('ok').checked)return info('Remplissez le numéro, le nom, la date, au moins une photo, et cochez l\'accord.');
   lancer('save',async()=>{
-   const m=await moi(),c={nom:S(nom),message:S(q('msg').value.trim()),photos:{arrayValue:{values:photos.map(S)}}};
+   const neuf=q('neuf').value;if(neuf&&neuf.length<6)throw Error('le nouveau code doit avoir au moins 6 caractères');
+   const m=await moi(true),c={nom:S(nom),message:S(q('msg').value.trim()),photos:{arrayValue:{values:photos.map(S)}}};
+   let code=fiche?fiche.code||'':q('code').value;
+   if(neuf){
+    const u=await compteAuth('update',{idToken:fiche?(await espace(fiche.tel,code)).idToken:m.jwt,password:neuf});
+    if(!u.idToken)throw Error('changement de code refusé');
+    code=q('code').value=neuf;q('neuf').value='';if(fiche)fiche.code=neuf;else m.jwt=u.idToken;
+   }
    const publie=!!(await lireDoc('/anniversaires/'+m.id,m.jwt));
    if(publie)await api('/anniversaires/'+m.id,'PATCH',{fields:{...c,md:S(date.slice(5))}},false,m.jwt);
-   await api('/anniv_demandes/'+m.id,'PATCH',{fields:{...c,date:S(date),tel:S(tel()),accord:{booleanValue:true},...(publie?{valide:{booleanValue:true}}:{})}},false,m.jwt);
-   q('sup').hidden=false;
+   await api('/anniv_demandes/'+m.id,'PATCH',{fields:{...c,date:S(date),tel:S(tel()),accord:{booleanValue:true},...(code?{code:S(code)}:{}),...(publie?{valide:{booleanValue:true}}:{})}},false,m.jwt);
+   q('sup').hidden=false;if(!fiche)verrou(true);
    info(publie?'✅ Modifications enregistrées et visibles.':'✅ Enregistré. La fête sera publiée après validation par l\'administrateur.');
    await today(true).catch(()=>{});page();compte();
   });
@@ -165,10 +184,10 @@ function calendrier(pub){
 function badge(n){const b=document.getElementById('anBadge');if(b){b.textContent=n;b.hidden=!n;}}
 function carte(p,box){
  const c=document.createElement('div');c.className='card';
- c.innerHTML=`<b>${E(p.nom)}</b> · ${E(p.date||p.md)}${p.tel?' · 📞 '+E(p.tel):''}<br>${imgs(p.photos).map(u=>`<img src="${u}" width="80" alt="">`).join(' ')}<p>${E(p.message)}</p>${p.valide?'':'<button class="an-b" data-v>✅ Valider</button>'}<button class="an-b" data-m>✏️ Modifier</button><button class="an-b" data-d>🗑️ Supprimer</button>`;
+ c.innerHTML=`<b>${E(p.nom)}</b> · ${E(p.date||p.md)}${p.tel?' · 📞 '+E(p.tel):''}${p.code?'<br>🔑 Code : <b>'+E(p.code)+'</b>':''}<br>${imgs(p.photos).map(u=>`<img src="${u}" width="80" alt="">`).join(' ')}<p>${E(p.message)}</p>${p.valide?'':'<button class="an-b" data-v>✅ Valider</button>'}<button class="an-b" data-m>✏️ Modifier</button><button class="an-b" data-d>🗑️ Supprimer</button>`;
  c.querySelector('[data-m]').onclick=()=>onglet(p);
  const fail=e=>alert('Action impossible : '+(e&&e.message||'vérifiez la connexion')),v=c.querySelector('[data-v]');
- c.querySelector('[data-d]').onclick=()=>{if(confirm('Supprimer '+p.nom+' ?'))Promise.all([api('/anniversaires/'+p.id,'DELETE'),api('/anniv_demandes/'+p.id,'DELETE')]).then(()=>liste(box)).catch(fail);};
+ c.querySelector('[data-d]').onclick=()=>{if(confirm('Supprimer '+p.nom+' ?'))Promise.all([api('/anniversaires/'+p.id,'DELETE'),api('/anniv_demandes/'+p.id,'DELETE')]).then(()=>oublier(p.tel,p.code)).then(()=>liste(box)).catch(fail);};
  if(v)v.onclick=()=>{v.disabled=true;api('/anniversaires/'+p.id,'PATCH',{fields:{nom:p.fields.nom,message:p.fields.message||S(''),photos:p.fields.photos,md:S(p.date.slice(5))}}).then(()=>api('/anniv_demandes/'+p.id+'?updateMask.fieldPaths=valide','PATCH',{fields:{valide:{booleanValue:true}}})).then(()=>{liste(box);feter();}).catch(e=>{v.disabled=false;fail(e);});};
  return c;
 }

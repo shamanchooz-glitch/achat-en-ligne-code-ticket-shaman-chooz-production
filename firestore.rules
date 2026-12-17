@@ -205,7 +205,7 @@ service cloud.firestore {
     match /anniv_demandes/{id} {
       allow read, delete: if isAdmin() || (signedIn() && request.auth.uid == id);
       allow create, update: if isAdmin() || (signedIn() && request.auth.uid == id
-        && request.resource.data.keys().hasOnly(['nom','date','tel','message','photos','accord','valide'])
+        && request.resource.data.keys().hasOnly(['nom','date','tel','message','photos','accord','valide','code'])
         && request.resource.data.nom is string && request.resource.data.nom.size() <= 60
         && request.resource.data.date is string && request.resource.data.date.size() == 10
         && request.resource.data.tel is string && request.resource.data.tel.size() <= 20
