@@ -3,7 +3,7 @@ import android.app.*; import android.content.*; import android.location.*; impor
 import android.net.*; import android.telephony.*; import java.util.List; import java.util.ArrayList;
 import org.json.*;
 public class Svc extends Service implements LocationListener{
- volatile boolean run; volatile Location loc; MediaPlayer mp; ToneGenerator tg; PowerManager.WakeLock wl;
+ volatile boolean run; volatile Location loc; Location sent; MediaPlayer mp; ToneGenerator tg; PowerManager.WakeLock wl;
  Handler ui=new Handler(Looper.getMainLooper()); Runnable quiet=this::silence;
  public IBinder onBind(Intent i){return null;}
  public void onLocationChanged(Location l){if(loc==null||l.getTime()-loc.getTime()>60000||l.getAccuracy()<=loc.getAccuracy())loc=l;}
@@ -24,15 +24,17 @@ public class Svc extends Service implements LocationListener{
    LocationManager lm=getSystemService(LocationManager.class);
    for(String s:new String[]{"gps","network"})try{lm.requestLocationUpdates(s,30000,0,this,Looper.getMainLooper());}catch(Exception e){}
    wl=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"shaman:suivi");wl.acquire();
-   new Thread(()->{for(int n=0;run;n++){try{alerteSms(n);}catch(Exception e){say("SMS : "+e.getMessage());}try{tick(n);}catch(Exception e){say("Erreur : "+e.getMessage());}SystemClock.sleep(20000);}}).start();
+   new Thread(()->{for(int n=0;run;n++){try{alerteSms(n);}catch(Exception e){say("SMS : "+e.getMessage());}try{tick(n);}catch(Exception e){say("Erreur : "+e.getMessage());}SystemClock.sleep(60000);}}).start();
   }
   return START_STICKY;
  }
  void tick(int n)throws Exception{
   SharedPreferences p=Api.p(this);String dev=p.getString("dev",null);if(dev==null){stopSelf();return;}
+  boolean ok=p.getBoolean("ok",false);if(!ok&&n%10!=0)return;
   String t=Api.token(this),path="/find_devices/"+dev;
-  try{Api.http(Api.URLB+Api.ROOT+path,null,null,t,false);}
+  if(n%10==0)try{JSONObject f,d=Api.http(Api.URLB+Api.ROOT+path,null,null,t,false);f=d.getJSONObject("fields");ok=f.has("valide")&&f.getJSONObject("valide").optBoolean("booleanValue");p.edit().putBoolean("ok",ok).apply();}
   catch(Api.Err e){say("Serveur : "+e.getMessage());if(e.code==403||e.code==404){p.edit().remove("dev").apply();stopSelf();}return;}
+  if(!ok){say("En attente de validation par l'administrateur");getSystemService(NotificationManager.class).notify(1,note("En attente de validation"));return;}
   boolean lost=false,asked=false;
   try{JSONObject s=Api.http(Api.URLB+Api.ROOT+path+"/private/state",null,null,t,false).getJSONObject("fields");
    lost=s.has("lost")&&s.getJSONObject("lost").optBoolean("booleanValue");
@@ -40,17 +42,20 @@ public class Svc extends Service implements LocationListener{
    if(r!=0&&r!=p.getLong("ring",0)){p.edit().putLong("ring",r).apply();if(Math.abs(System.currentTimeMillis()-r)<3600000)ui.post(this::ring);}
    JSONObject q=s.optJSONObject("askAt");long a=q==null?0:q.has("integerValue")?q.optLong("integerValue"):(long)q.optDouble("doubleValue",0);
    boolean recent=Math.abs(System.currentTimeMillis()-a)<600000;
-   if(recent&&a!=p.getLong("ask",0)){p.edit().putLong("ask",a).apply();asked=true;}
+   asked=recent;
    String msg=lost&&s.has("lostMsg")?s.getJSONObject("lostMsg").optString("stringValue"):"";
    getSystemService(NotificationManager.class).notify(1,note(lost?"Téléphone déclaré perdu. "+msg:recent?"Recherche de ce téléphone en cours":"Position envoyée à votre compte"));
   }catch(Api.Err e){if(e.code!=404)throw e;}
   long last=p.getLong("ring",0);say("Connexion OK. Dernier ordre de sonnerie : "+(last==0?"aucun":hour(last)));
   Location l=loc;
-  if(l!=null&&(lost||asked||n%3==0)){
+  String num=numero();
+  /* Économie du quota : toutes les 15 min, ou tout de suite si perdu, recherché, déplacé ou puce changée. */
+  if(l!=null&&(lost||asked||sent==null||l.distanceTo(sent)>Math.max(150,l.getAccuracy()*2)||n%15==0||!num.equals(p.getString("envoye","")))){
    int bat=getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
    Api.patch(path+"/private/state",t,"lat",l.getLatitude(),"lng",l.getLongitude(),"acc",(double)l.getAccuracy(),"bat",bat,"ts",l.getTime());
    Api.patch(path,t,"lastSeen",System.currentTimeMillis());
    extras(path,t,l);
+   sent=l;p.edit().putString("envoye",num).apply();
   }
  }
  /* Envoyé à part : si les règles Firestore ne sont pas à jour, la position passe quand même. */
@@ -99,7 +104,7 @@ public class Svc extends Service implements LocationListener{
   if(dest.isEmpty()||checkSelfPermission("android.permission.SEND_SMS")!=0)return;
   SubscriptionInfo s=nouvelle(p,cartes(this));if(s==null)return;
   String cle=dest+":"+s.getSubscriptionId();
-  if(cle.equals(p.getString("sms",""))||(loc==null&&n<6))return;
+  if(cle.equals(p.getString("sms",""))||(loc==null&&n<2))return;
   String m="SHAMAN : puce changee sur votre telephone. Ce SMS vient du nouveau numero."+(loc==null?"":String.format(java.util.Locale.US," https://maps.google.com/?q=%.6f,%.6f",loc.getLatitude(),loc.getLongitude()));
   SmsManager.getSmsManagerForSubscriptionId(s.getSubscriptionId()).sendTextMessage(dest,null,m,null,null);
   p.edit().putString("sms",cle).apply();

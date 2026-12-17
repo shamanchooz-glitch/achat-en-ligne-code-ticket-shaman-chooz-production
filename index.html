@@ -1813,6 +1813,7 @@ html[data-kind="frame"] .theme-ground::before{
           <div id="geoGuide" class="geo-guide"></div>
         </div>
         <div class="card"><details><summary><b>📶 Appareils vus sur le Wi-Fi</b></summary><div id="lpDevices" style="margin-top:8px"></div></details></div>
+        <div class="card"><h3>✅ Demandes à valider</h3><div id="fvSum" class="lp-note"></div><div id="fvList" class="lp-note">Chargement…</div></div>
         <div class="card"><h3>📱 Téléphones visibles (<span id="fdCount">0</span>)</h3><div id="fdList" class="lp-note">Chargement…</div></div>
       </div>
 
@@ -8662,5 +8663,35 @@ document.querySelectorAll('input[type=password]').forEach(function(i){
 });
 </script>
 <script src="anniversaire.js"></script>
+<script>
+/* Validation des téléphones « Retrouver » : bloc indépendant de la boutique */
+(()=>{
+  const MAX=10,$=i=>document.getElementById(i);let un=null,devs=[];
+  function draw(){
+    const box=$('fvList');if(!box)return;
+    const ok=devs.filter(d=>d.valide),jour=new Date().setHours(0,0,0,0),actifs=ok.filter(d=>d.lastSeen>=jour).length;
+    $('fvSum').textContent='Validés : '+ok.length+' / '+MAX+' · actifs aujourd’hui : '+actifs+' · lectures estimées : '+(actifs*3500).toLocaleString('fr-FR')+' sur 50 000';
+    box.textContent=devs.length?'':'Aucune demande.';
+    devs.forEach(d=>{
+      const p=document.createElement('div'),b=document.createElement('button');p.style.margin='10px 0';
+      p.textContent=(d.valide?'✅ ':'⏳ ')+(d.label||'Téléphone')+' · '+(d.ownerEmail||'—')+' · dernière activité : '+(d.lastSeen?new Date(d.lastSeen).toLocaleString('fr-FR'):'jamais')+' ';
+      b.type='button';b.className='lp-btn';b.textContent=d.valide?'Suspendre':'Valider';
+      b.onclick=()=>{
+        if(!d.valide&&ok.length>=MAX)return alert('Limite atteinte : suspendez un téléphone pour protéger le quota de la boutique.');
+        const{doc,updateDoc}=window.__fb;
+        updateDoc(doc(window.__db,'find_devices',d.id),{valide:!d.valide,valideAt:Date.now()}).catch(e=>alert('Action impossible : '+(e.code||e.message)));
+      };
+      p.appendChild(b);box.appendChild(p);
+    });
+  }
+  function go(){
+    if(un){un();un=null}
+    if(location.hash!=='#admin-telephone'||!(window.__fb&&window.__db&&window.__isAdminUser&&window.__isAdminUser()))return;
+    const{collection,onSnapshot,query,where}=window.__fb;
+    un=onSnapshot(query(collection(window.__db,'find_devices'),where('demande','==',true)),sn=>{devs=sn.docs.map(d=>({id:d.id,...d.data()}));draw()},()=>{$('fvList').textContent='Accès refusé : publiez les nouvelles règles Firestore.'});
+  }
+  ['hashchange','firebase-ready','auth-changed'].forEach(e=>window.addEventListener(e,go));go();
+})();
+</script>
 </body>
 </html>

@@ -61,7 +61,7 @@ a.btn{display:inline-block;padding:11px 14px;border-radius:10px;font-weight:600;
     <p class="mu">Faites cette étape <b>sur le téléphone à retrouver</b>.</p>
     <input id="lab" type="text" maxlength="60" placeholder="Nom de l'appareil (ex. Mon Samsung)">
     <label class="chk"><input type="checkbox" id="cg">
-      <span><span class="tag req">Obligatoire</span><br>Je consens à ce que la position de ce téléphone (GPS, précision, altitude, vitesse, batterie, heure) et, avec l’application Android, son numéro, son modèle, sa version, son opérateur et son réseau soient enregistrés sur mon compte, afin de pouvoir le localiser, le faire sonner ou le déclarer perdu. Je peux retirer l'appareil à tout moment.</span></label>
+      <span><span class="tag req">Obligatoire</span><br>Je consens à ce que la position de ce téléphone (GPS, précision, altitude, vitesse, batterie, heure) et, avec l’application Android, son numéro, son modèle, sa version, son opérateur et son réseau soient enregistrés sur mon compte, et que ma demande (e-mail, nom du téléphone) soit envoyée à l’administrateur pour validation, afin de pouvoir le localiser, le faire sonner ou le déclarer perdu. Je peux retirer l'appareil à tout moment.</span></label>
     <label class="chk"><input type="checkbox" id="ca">
       <span><span class="tag opt">Facultatif</span><br>J'autorise <b>aussi l'administrateur de SHAMAN CHOOZ</b> à voir la position et les informations de ce téléphone (avec le nom de l'appareil, mon e-mail et l'état « perdu »). Il peut seulement la consulter : il ne peut ni faire sonner, ni modifier. Je peux retirer cette autorisation à tout moment.</span></label>
     <button class="p" id="reg">Activer « Retrouver mon téléphone »</button>
@@ -157,6 +157,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)report()})
 /* ---------- envoi de la position (depuis le téléphone enregistré) ---------- */
 function report(){
   if(!uid||!myId||!navigator.geolocation)return;
+  const me=devs.find(x=>x.id===myId);if(me&&!me.valide){$('geoerr').textContent='En attente de validation par l’administrateur.';return}
   navigator.geolocation.getCurrentPosition(async p=>{
     let bat=null;try{bat=Math.round((await navigator.getBattery()).level*100)}catch(e){}
     const o={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy),bat,ts:Date.now()};
@@ -167,7 +168,7 @@ function report(){
   },{enableHighAccuracy:true,timeout:20000,maximumAge:30000});
 }
 function setTimer(){
-  const lost=!!(st[myId]&&st[myId].lost),ms=lost?20000:60000;
+  const lost=!!(st[myId]&&st[myId].lost),ms=lost?60000:300000;
   if(tm&&tmMs===ms)return;
   clearInterval(tm);tmMs=ms;tm=setInterval(report,ms);
 }
@@ -200,7 +201,7 @@ async function announce(id,fresh){
   else{
     f.pos=[la,ln];
     T.push('Position relevée '+since(s.ts)+'.');
-    if(Date.now()-s.ts>180000)T.push('Le téléphone est peut-être éteint ou sans internet. Je vous préviendrai dès sa prochaine position.');
+    if(Date.now()-s.ts>1200000)T.push('Le téléphone est peut-être éteint ou sans internet. Je vous préviendrai dès sa prochaine position.');
     const [adr,me]=await Promise.all([
       fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=fr&lat='+la+'&lon='+ln).then(r=>r.json()).then(j=>j.display_name).catch(()=>null),
       id===myId||!navigator.geolocation?null:new Promise(ok=>navigator.geolocation.getCurrentPosition(p=>ok([p.coords.latitude,p.coords.longitude]),()=>ok(null),{timeout:8000,maximumAge:30000}))
@@ -271,7 +272,7 @@ $('reg').onclick=async()=>{
       ownerUid:uid,ownerEmail:String(user.email||'').slice(0,120),
       label:$('lab').value.trim().slice(0,60)||'Mon téléphone',
       consent:true,consentAt:now,
-      adminConsent:adm,adminConsentAt:adm?now:null,
+      adminConsent:adm,adminConsentAt:adm?now:null,demande:true,
       createdAt:serverTimestamp()});
     myId=r.id;localStorage.setItem('fd_id',myId);reported=true;
     $('regBox').hidden=true;report();
@@ -287,6 +288,7 @@ function mk(id){
     +'<div><button type="button" class="p full">⛶ Plein écran HD</button></div>'
     +'<div class="mu pos"></div>'
     +'<div class="mu selfnote" hidden>Ce téléphone envoie sa position toutes les minutes tant que cette page reste ouverte.</div>'
+    + '<div class="mu val"></div><button data-a="ask">📨 Demander la validation</button>'
     +'<div><button data-a="find" class="p">🔎 Rechercher (voix off)</button><button data-a="hush">⏹ Arrêter la voix</button></div><div class="mu report" style="white-space:pre-line"></div><div class="mu infos"></div>'
     +'<div><button data-a="ring">🔔 Faire sonner</button><button data-a="lost"></button><button data-a="adm"></button><button data-a="audio" hidden>🔊 Activer la sonnerie sur ce téléphone</button><button data-a="del">🗑 Retirer</button></div>';
   el.querySelector('.full').onclick=()=>window.ShamanCarte.open(()=>{
@@ -314,6 +316,7 @@ function paint(el,d,s){
   q('[data-a="lost"]').textContent=s.lost?'✅ Retrouvé':'🔒 Marquer perdu';
   q('[data-a="adm"]').textContent=d.adminConsent?"🚫 Retirer l'accès admin":"👁 Autoriser l'admin";
   const c=puce(s.num);q('.infos').textContent=[c.t==='NP:'?'⚠️ PUCE CHANGÉE · 📞 '+(c.v||'numéro illisible'):c.t==='SR:'?'⚠️ PUCE RETIRÉE':c.v&&'📞 '+c.v,s.modele,s.sys,s.oper,s.net].filter(Boolean).join(' · ');
+  q('.val').textContent=d.valide?'✅ Validé':d.demande?'⏳ En attente de validation':'Non validé';q('[data-a=ask]').hidden=!!(d.valide||d.demande);
   q('.selfnote').hidden=!me;
   q('[data-a="audio"]').hidden=!me||!!(ac&&ac.state==='running');
 }
@@ -331,6 +334,7 @@ $('list').onclick=async e=>{
   if(!d)return;
   try{
     if(a==='audio'){unlockAudio();return}
+    if(a==='ask'){if(confirm('Envoyer votre e-mail et le nom du téléphone à l’administrateur pour validation ?'))await updateDoc(doc(db,'find_devices',id),{demande:true});return}
     if(a==='hush'){find=null;speechSynthesis.cancel();return}
     if(a==='find'){
       find={id,n:0,ts:s.ts||0,pos:null};speechSynthesis.cancel();say('Recherche lancée.');announce(id,false);

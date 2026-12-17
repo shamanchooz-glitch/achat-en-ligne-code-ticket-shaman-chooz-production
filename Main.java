@@ -23,7 +23,7 @@ public class Main extends Activity{
   add(new TextView(this),"Numéro de secours d'un proche (facultatif) : si la puce est changée, ce téléphone lui envoie un SMS avec la position. SMS payé par la puce insérée.");
   sec=add(new EditText(this),"Numéro de secours");sec.setInputType(3);
   c1=add(new CheckBox(this),"Je suis le propriétaire de ce téléphone (obligatoire)");
-  c2=add(new CheckBox(this),"J'accepte que sa position, son numéro, son modèle, son opérateur, son réseau et sa batterie soient enregistrés sur mon compte, même application fermée (obligatoire)");
+  c2=add(new CheckBox(this),"J'accepte que sa position, son numéro, son modèle, son opérateur, son réseau et sa batterie soient enregistrés sur mon compte, même application fermée, et que ma demande (e-mail, nom et numéro du téléphone) soit envoyée à l'administrateur pour validation (obligatoire)");
   c3=add(new CheckBox(this),"J'autorise l'administrateur à voir la position et ces informations (facultatif)");
   add(new Button(this),"Activer le suivi").setOnClickListener(v->{
    if(!c1.isChecked()||!c2.isChecked()){info.setText("Cochez les deux cases obligatoires.");return;}
@@ -56,13 +56,13 @@ public class Main extends Activity{
     String suffix=(num.isEmpty()?"":" · "+num)+(mc.isEmpty()?"":" · "+mc);
     String label=l.isEmpty()?Build.MODEL:l;int max=60-suffix.length();if(label.length()>max)label=label.substring(0,max);label+=suffix;
     if(dev==null){dev="a"+java.util.UUID.randomUUID().toString().replace("-","").substring(0,19);
-     JSONObject doc=new JSONObject().put("name",Api.ROOT+"/find_devices/"+dev).put("fields",Api.fields("ownerUid",uid,"ownerEmail",m,"label",label,"consent",true,"consentAt",now,"adminConsent",admin,"adminConsentAt",admin?(Long)now:null));
+     JSONObject doc=new JSONObject().put("name",Api.ROOT+"/find_devices/"+dev).put("fields",Api.fields("ownerUid",uid,"ownerEmail",m,"label",label,"consent",true,"demande",true,"consentAt",now,"adminConsent",admin,"adminConsentAt",admin?(Long)now:null));
      JSONObject wr=new JSONObject().put("update",doc).put("updateTransforms",new JSONArray().put(new JSONObject().put("fieldPath","createdAt").put("setToServerValue","REQUEST_TIME")));
      Api.http(Api.URLB+Api.ROOT+":commit",new JSONObject().put("writes",new JSONArray().put(wr)).toString(),"application/json",t,false);
-    }else{Api.patch("/find_devices/"+dev,t,"adminConsent",admin,"adminConsentAt",admin?(Long)now:null);
+    }else{Api.patch("/find_devices/"+dev,t,"adminConsent",admin,"adminConsentAt",admin?(Long)now:null,"demande",true);
      if(!(l+num+mc).isEmpty())Api.patch("/find_devices/"+dev,t,"label",label);}
-    p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).putString("num",num).putBoolean("infos",true).putString("secours",secours).putString("sim0",Svc.ids(Svc.cartes(this))).remove("sms").apply();
-    res="✅ Suivi actif. Choisissez « Toujours autoriser » pour la position.";
+    p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).putString("num",num).putBoolean("infos",true).putString("secours",secours).putString("sim0",Svc.ids(Svc.cartes(this))).remove("sms").remove("ok").remove("envoye").apply();
+    res="✅ Demande envoyée : le suivi démarre après validation (jusqu'à 10 min). Choisissez « Toujours autoriser » pour la position.";
    }catch(Exception e){res="Échec : vérifiez e-mail, mot de passe et Internet ("+e.getMessage()+")";}
    String out=res;runOnUiThread(()->{info.setText(out);if(out.startsWith("✅")){pw.setText("");startForegroundService(new Intent(this,Svc.class));
      if(Build.VERSION.SDK_INT>=29)requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},2);
