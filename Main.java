@@ -2,7 +2,7 @@ package ci.shaman.retrouver;
 import android.Manifest; import android.app.Activity; import android.content.*; import android.net.Uri; import android.os.*; import android.provider.Settings; import android.widget.*;
 import org.json.*;
 public class Main extends Activity{
- EditText mail,pw,name,tel,adr; CheckBox c1,c2,c3; TextView info,diag; LinearLayout box;
+ EditText mail,pw,name,tel,adr,sec; CheckBox c1,c2,c3; TextView info,diag; LinearLayout box;
  final Handler h=new Handler(Looper.getMainLooper());
  final Runnable refresh=new Runnable(){public void run(){diag.setText(Api.p(Main.this).getString("diag","Aucune vérification pour le moment"));h.postDelayed(this,3000);}};
  public void onResume(){super.onResume();h.post(refresh);}
@@ -20,12 +20,14 @@ public class Main extends Activity{
   name=add(new EditText(this),"Nom du téléphone");
   tel=add(new EditText(this),"Numéro de téléphone (facultatif)");tel.setInputType(3);
   adr=add(new EditText(this),"Adresse MAC sur le Wi-Fi SHAMAN (facultatif)");adr.setInputType(4097);
+  add(new TextView(this),"Numéro de secours d'un proche (facultatif) : si la puce est changée, ce téléphone lui envoie un SMS avec la position. SMS payé par la puce insérée.");
+  sec=add(new EditText(this),"Numéro de secours");sec.setInputType(3);
   c1=add(new CheckBox(this),"Je suis le propriétaire de ce téléphone (obligatoire)");
   c2=add(new CheckBox(this),"J'accepte que sa position, son numéro, son modèle, son opérateur, son réseau et sa batterie soient enregistrés sur mon compte, même application fermée (obligatoire)");
   c3=add(new CheckBox(this),"J'autorise l'administrateur à voir la position et ces informations (facultatif)");
   add(new Button(this),"Activer le suivi").setOnClickListener(v->{
    if(!c1.isChecked()||!c2.isChecked()){info.setText("Cochez les deux cases obligatoires.");return;}
-   requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION,"android.permission.POST_NOTIFICATIONS","android.permission.READ_PHONE_NUMBERS","android.permission.READ_PHONE_STATE"},1);});
+   requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION,"android.permission.POST_NOTIFICATIONS","android.permission.READ_PHONE_NUMBERS","android.permission.READ_PHONE_STATE",sec.length()>0?"android.permission.SEND_SMS":Manifest.permission.ACCESS_COARSE_LOCATION},1);});
   add(new Button(this),"Arrêter le suivi").setOnClickListener(v->{stopService(new Intent(this,Svc.class));Api.p(this).edit().clear().apply();info.setText("Suivi arrêté.");});
   info=add(new TextView(this),Api.p(this).contains("dev")?"✅ Suivi actif":"Suivi inactif");
   add(new Button(this),"🔊 Tester la sonnerie").setOnClickListener(v->{
@@ -42,6 +44,7 @@ public class Main extends Activity{
   if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=0){info.setText("Autorisez la position précise.");return;}
   String m=mail.getText().toString().trim(),w=pw.getText().toString(),l=name.getText().toString().trim();
   boolean admin=c3.isChecked();
+  String secours=sec.getText().toString().replaceAll("[^0-9+]","");
   String raw=tel.getText().toString().replaceAll("[^0-9+]",""),num=raw.length()>16?raw.substring(0,16):raw;
   String hx=adr.getText().toString().toUpperCase().replaceAll("[^0-9A-F]","");
   if(!adr.getText().toString().trim().isEmpty()&&hx.length()!=12){info.setText("Adresse MAC invalide (12 caractères).");return;}
@@ -58,7 +61,7 @@ public class Main extends Activity{
      Api.http(Api.URLB+Api.ROOT+":commit",new JSONObject().put("writes",new JSONArray().put(wr)).toString(),"application/json",t,false);
     }else{Api.patch("/find_devices/"+dev,t,"adminConsent",admin,"adminConsentAt",admin?(Long)now:null);
      if(!(l+num+mc).isEmpty())Api.patch("/find_devices/"+dev,t,"label",label);}
-    p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).putString("num",num).putBoolean("infos",true).apply();
+    p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).putString("num",num).putBoolean("infos",true).putString("secours",secours).putString("sim0",Svc.ids(Svc.cartes(this))).remove("sms").apply();
     res="✅ Suivi actif. Choisissez « Toujours autoriser » pour la position.";
    }catch(Exception e){res="Échec : vérifiez e-mail, mot de passe et Internet ("+e.getMessage()+")";}
    String out=res;runOnUiThread(()->{info.setText(out);if(out.startsWith("✅")){pw.setText("");startForegroundService(new Intent(this,Svc.class));

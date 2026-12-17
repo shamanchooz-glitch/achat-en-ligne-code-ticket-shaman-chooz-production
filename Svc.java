@@ -1,6 +1,6 @@
 package ci.shaman.retrouver;
 import android.app.*; import android.content.*; import android.location.*; import android.media.*; import android.os.*;
-import android.net.*; import android.telephony.TelephonyManager;
+import android.net.*; import android.telephony.*; import java.util.List; import java.util.ArrayList;
 import org.json.*;
 public class Svc extends Service implements LocationListener{
  volatile boolean run; volatile Location loc; MediaPlayer mp; ToneGenerator tg; PowerManager.WakeLock wl;
@@ -24,7 +24,7 @@ public class Svc extends Service implements LocationListener{
    LocationManager lm=getSystemService(LocationManager.class);
    for(String s:new String[]{"gps","network"})try{lm.requestLocationUpdates(s,30000,0,this,Looper.getMainLooper());}catch(Exception e){}
    wl=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"shaman:suivi");wl.acquire();
-   new Thread(()->{for(int n=0;run;n++){try{tick(n);}catch(Exception e){say("Erreur : "+e.getMessage());}SystemClock.sleep(20000);}}).start();
+   new Thread(()->{for(int n=0;run;n++){try{alerteSms(n);}catch(Exception e){say("SMS : "+e.getMessage());}try{tick(n);}catch(Exception e){say("Erreur : "+e.getMessage());}SystemClock.sleep(20000);}}).start();
   }
   return START_STICKY;
  }
@@ -56,7 +56,7 @@ public class Svc extends Service implements LocationListener{
  /* Envoyé à part : si les règles Firestore ne sont pas à jour, la position passe quand même. */
  void extras(String path,String t,Location l){try{
   SharedPreferences p=Api.p(this);if(!p.getBoolean("infos",false))return;
-  String num="",net="aucun";TelephonyManager tel=getSystemService(TelephonyManager.class);
+  String num=numero(),net="aucun";TelephonyManager tel=getSystemService(TelephonyManager.class);
   try{num=tel.getLine1Number();}catch(SecurityException e){}
   if(num==null||num.isEmpty())num=p.getString("num","");
   ConnectivityManager cm=getSystemService(ConnectivityManager.class);
@@ -66,6 +66,44 @@ public class Svc extends Service implements LocationListener{
    "oper",tel.getNetworkOperatorName(),"net",net,"alt",l.hasAltitude()?Double.valueOf(l.getAltitude()):null,
    "spd",l.hasSpeed()?Double.valueOf(l.getSpeed()):null,"cap",l.hasBearing()?Double.valueOf(l.getBearing()):null);
  }catch(Exception e){say("Infos non envoyées : "+e.getMessage());}}
+ /* Cartes SIM actives ; null si l'autorisation « Téléphone » manque. */
+ static List<SubscriptionInfo> cartes(Context c){
+  try{List<SubscriptionInfo> l=c.getSystemService(SubscriptionManager.class).getActiveSubscriptionInfoList();return l==null?new ArrayList<>():l;}
+  catch(SecurityException e){return null;}
+ }
+ static String ids(List<SubscriptionInfo> l){String s=",";if(l!=null)for(SubscriptionInfo i:l)s+=i.getSubscriptionId()+",";return s;}
+ /* Puce différente de celles présentes à l'activation. */
+ SubscriptionInfo nouvelle(SharedPreferences p,List<SubscriptionInfo> l){
+  if(l==null||l.isEmpty())return null;
+  String base=p.getString("sim0",",");
+  if(base.equals(",")){p.edit().putString("sim0",ids(l)).apply();return null;}
+  for(SubscriptionInfo i:l)if(!base.contains(","+i.getSubscriptionId()+","))return i;
+  return null;
+ }
+ String numeroDe(SubscriptionInfo i){
+  try{String n=Build.VERSION.SDK_INT>=33?getSystemService(SubscriptionManager.class).getPhoneNumber(i.getSubscriptionId()):i.getNumber();
+   return n==null?"":n.replaceAll("[^0-9+]","");}catch(Exception e){return "";}
+ }
+ /* NP: = nouvelle puce, SR: = puce retirée. */
+ String numero(){
+  SharedPreferences p=Api.p(this);List<SubscriptionInfo> l=cartes(this);SubscriptionInfo s=nouvelle(p,l);
+  if(s!=null)return "NP:"+numeroDe(s);
+  if(l!=null&&l.isEmpty()&&!p.getString("sim0",",").equals(",")&&getSystemService(TelephonyManager.class).getSimState()==TelephonyManager.SIM_STATE_ABSENT)return "SR:";
+  String v=l==null||l.isEmpty()?"":numeroDe(l.get(0));
+  if(!v.isEmpty())return v;
+  String saisi=p.getString("num","");return saisi.isEmpty()?"":saisi+" (saisi)";
+ }
+ /* Fonctionne sans Internet. Le destinataire voit le nouveau numéro comme expéditeur. */
+ void alerteSms(int n){
+  SharedPreferences p=Api.p(this);String dest=p.getString("secours","");
+  if(dest.isEmpty()||checkSelfPermission("android.permission.SEND_SMS")!=0)return;
+  SubscriptionInfo s=nouvelle(p,cartes(this));if(s==null)return;
+  String cle=dest+":"+s.getSubscriptionId();
+  if(cle.equals(p.getString("sms",""))||(loc==null&&n<6))return;
+  String m="SHAMAN : puce changee sur votre telephone. Ce SMS vient du nouveau numero."+(loc==null?"":String.format(java.util.Locale.US," https://maps.google.com/?q=%.6f,%.6f",loc.getLatitude(),loc.getLongitude()));
+  SmsManager.getSmsManagerForSubscriptionId(s.getSubscriptionId()).sendTextMessage(dest,null,m,null,null);
+  p.edit().putString("sms",cle).apply();
+ }
  void ring(){
   silence();
   try{AudioManager am=getSystemService(AudioManager.class);am.setStreamVolume(AudioManager.STREAM_ALARM,am.getStreamMaxVolume(AudioManager.STREAM_ALARM),0);}catch(Exception e){}
