@@ -12,7 +12,11 @@ public class Main extends Activity{
   box=new LinearLayout(this);box.setOrientation(1);box.setPadding(40,60,40,60);
   add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\nUtilisez le même compte que sur le site.");
   mail=add(new EditText(this),"E-mail");mail.setInputType(33);
-  pw=add(new EditText(this),"Mot de passe");pw.setInputType(129);
+  pw=new EditText(this);pw.setHint("Mot de passe");pw.setInputType(129);
+  LinearLayout ligne=new LinearLayout(this);ligne.addView(pw,new LinearLayout.LayoutParams(0,-2,1));
+  TextView oeil=new TextView(this);oeil.setText("👁️");oeil.setTextSize(24);oeil.setPadding(24,12,24,12);oeil.setContentDescription("Afficher ou masquer le mot de passe");
+  oeil.setOnClickListener(v->{boolean voir=pw.getInputType()==129;pw.setInputType(voir?145:129);pw.setSelection(pw.length());oeil.setText(voir?"🔒":"👁️");});
+  ligne.addView(oeil);box.addView(ligne);
   name=add(new EditText(this),"Nom du téléphone");
   tel=add(new EditText(this),"Numéro de téléphone (facultatif)");tel.setInputType(3);
   adr=add(new EditText(this),"Adresse MAC sur le Wi-Fi SHAMAN (facultatif)");adr.setInputType(4097);
