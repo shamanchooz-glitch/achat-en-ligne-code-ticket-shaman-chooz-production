@@ -61,9 +61,9 @@ a.btn{display:inline-block;padding:11px 14px;border-radius:10px;font-weight:600;
     <p class="mu">Faites cette étape <b>sur le téléphone à retrouver</b>.</p>
     <input id="lab" type="text" maxlength="60" placeholder="Nom de l'appareil (ex. Mon Samsung)">
     <label class="chk"><input type="checkbox" id="cg">
-      <span><span class="tag req">Obligatoire</span><br>Je consens à ce que la position de ce téléphone (GPS, précision, batterie, heure de la dernière position) soit enregistrée sur mon compte, afin de pouvoir le localiser, le faire sonner ou le déclarer perdu. Je peux retirer l'appareil à tout moment.</span></label>
+      <span><span class="tag req">Obligatoire</span><br>Je consens à ce que la position de ce téléphone (GPS, précision, altitude, vitesse, batterie, heure) et, avec l’application Android, son numéro, son modèle, sa version, son opérateur et son réseau soient enregistrés sur mon compte, afin de pouvoir le localiser, le faire sonner ou le déclarer perdu. Je peux retirer l'appareil à tout moment.</span></label>
     <label class="chk"><input type="checkbox" id="ca">
-      <span><span class="tag opt">Facultatif</span><br>J'autorise <b>aussi l'administrateur de SHAMAN CHOOZ</b> à voir la position de ce téléphone (avec le nom de l'appareil, mon e-mail et l'état « perdu »). Il peut seulement la consulter : il ne peut ni faire sonner, ni modifier. Je peux retirer cette autorisation à tout moment.</span></label>
+      <span><span class="tag opt">Facultatif</span><br>J'autorise <b>aussi l'administrateur de SHAMAN CHOOZ</b> à voir la position et les informations de ce téléphone (avec le nom de l'appareil, mon e-mail et l'état « perdu »). Il peut seulement la consulter : il ne peut ni faire sonner, ni modifier. Je peux retirer cette autorisation à tout moment.</span></label>
     <button class="p" id="reg">Activer « Retrouver mon téléphone »</button>
     <div id="geoerr" class="err"></div>
   </div>
@@ -181,8 +181,51 @@ function unlockAudio(){
 }
 document.addEventListener('pointerdown',unlockAudio,{passive:true});
 
+/* ---------- recherche avec voix off ---------- */
+let find=null,lastAsk=0;
+const say=t=>{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=.95;speechSynthesis.speak(u)};
+const rad=x=>x*Math.PI/180;
+const dist=(a,b)=>12742000*Math.asin(Math.sqrt(Math.sin(rad(b[0]-a[0])/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(rad(b[1]-a[1])/2)**2));
+const dir=(a,b)=>{const y=Math.sin(rad(b[1]-a[1]))*Math.cos(rad(b[0])),x=Math.cos(rad(a[0]))*Math.sin(rad(b[0]))-Math.sin(rad(a[0]))*Math.cos(rad(b[0]))*Math.cos(rad(b[1]-a[1]));return['nord','nord-est','est','sud-est','sud','sud-ouest','ouest','nord-ouest'][Math.round((Math.atan2(y,x)*180/Math.PI+360)/45)%8]};
+const since=t=>ago(t).replace(' min',' minutes').replace(/ h$/,' heures').replace(/ j$/,' jours');
+const spell=n=>n.replace(/^(\+225)?(\d+)/,(m,c,r)=>(c?c+', ':'')+r.replace(/\d{2}(?!$)/g,'$& '));
+async function announce(id,fresh){
+  const f=find,n=++f.n,s=st[id]||{},d=devs.find(x=>x.id===id)||{},la=num(s.lat),ln=num(s.lng);
+  const T=[(fresh?'Nouvelle position reçue pour ':'Dernière position connue de ')+(d.label||'ce téléphone')+'.'];
+  if(la===null)T.push("Aucune position pour le moment. Gardez cette page ouverte : je l'annoncerai dès que le téléphone sera allumé et connecté.");
+  else{
+    f.pos=[la,ln];
+    T.push('Position relevée '+since(s.ts)+'.');
+    if(Date.now()-s.ts>180000)T.push('Le téléphone est peut-être éteint ou sans internet. Je vous préviendrai dès sa prochaine position.');
+    const [adr,me]=await Promise.all([
+      fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=fr&lat='+la+'&lon='+ln).then(r=>r.json()).then(j=>j.display_name).catch(()=>null),
+      id===myId||!navigator.geolocation?null:new Promise(ok=>navigator.geolocation.getCurrentPosition(p=>ok([p.coords.latitude,p.coords.longitude]),()=>ok(null),{timeout:8000,maximumAge:30000}))
+    ]);
+    if(find!==f||f.n!==n)return;
+    if(adr)T.push('Adresse approximative : '+adr+'.');
+    if(me){const m=dist(me,f.pos);T.push('Il se trouve à '+(m<1000?Math.round(m)+' mètres':(m/1000).toFixed(1)+' kilomètres')+' de vous à vol d’oiseau, direction '+dir(me,f.pos)+'.')}
+    T.push('Latitude '+la.toFixed(6)+', longitude '+ln.toFixed(6)+', précision '+(num(s.acc)===null?'inconnue':Math.round(s.acc)+' mètres')+'.');
+    if(num(s.alt)!==null)T.push('Altitude '+Math.round(s.alt)+' mètres.');
+    if(num(s.spd)!==null&&s.spd>1)T.push('En mouvement à '+Math.round(s.spd*3.6)+' kilomètres par heure'+(num(s.cap)!==null?', cap '+Math.round(s.cap)+' degrés':'')+'.');
+    if(num(s.bat)!==null)T.push('Batterie '+s.bat+' pour cent.');
+  }
+  if(s.num)T.push('Numéro du téléphone : '+spell(s.num)+'.');
+  if(s.modele)T.push('Modèle : '+s.modele+', '+(s.sys||'')+'.');
+  if(s.oper||s.net)T.push('Opérateur : '+(s.oper||'inconnu')+', réseau : '+(s.net||'inconnu')+'.');
+  const el=cards.get(id);if(el)el.querySelector('.report').textContent=T.join('\n');
+  speechSynthesis.cancel();T.forEach(say);
+}
+function watch(id){
+  const s=st[id]||{};
+  if(!find||find.id!==id||!(s.ts>find.ts))return;
+  find.ts=s.ts;
+  if(!find.got||!find.pos||dist(find.pos,[s.lat,s.lng])>30){find.got=true;announce(id,true)}
+}
+
 function onState(id){
+  watch(id);
   if(id!==myId)return;const s=st[id]||{};
+  if(s.askAt&&s.askAt!==lastAsk&&Date.now()-s.askAt<3600000){lastAsk=s.askAt;report()}
   const bar=$('lostBar');
   if(s.lost){bar.textContent='📵 Ce téléphone est déclaré perdu.'+(s.lostMsg?' '+s.lostMsg:'');bar.style.display='block'}else bar.style.display='none';
   if(s.ringAt&&s.ringAt!==lastRing){lastRing=s.ringAt;localStorage.setItem('fd_ring',String(lastRing));ring(s.msg||s.lostMsg)}
@@ -236,6 +279,7 @@ function mk(id){
     +'<div><button type="button" class="p full">⛶ Plein écran HD</button></div>'
     +'<div class="mu pos"></div>'
     +'<div class="mu selfnote" hidden>Ce téléphone envoie sa position toutes les minutes tant que cette page reste ouverte.</div>'
+    +'<div><button data-a="find" class="p">🔎 Rechercher (voix off)</button><button data-a="hush">⏹ Arrêter la voix</button></div><div class="mu report" style="white-space:pre-line"></div><div class="mu infos"></div>'
     +'<div><button data-a="ring">🔔 Faire sonner</button><button data-a="lost"></button><button data-a="adm"></button><button data-a="audio" hidden>🔊 Activer la sonnerie sur ce téléphone</button><button data-a="del">🗑 Retirer</button></div>';
   el.querySelector('.full').onclick=()=>window.ShamanCarte.open(()=>{
     const s=st[id]||{},la=num(s.lat),ln=num(s.lng),d=devs.find(x=>x.id===id)||{};
@@ -257,9 +301,11 @@ function paint(el,d,s){
   if(has){
     p.textContent='Précision ±'+(num(s.acc)??'?')+' m'+(num(s.bat)!==null?' · 🔋 '+s.bat+'%':'')+' · position '+ago(s.ts)+' · ';
     const l=document.createElement('a');l.href='https://www.google.com/maps?q='+la+','+ln;l.target='_blank';l.rel='noopener';l.textContent='Ouvrir dans Maps';p.appendChild(l);
+    const g=l.cloneNode();g.href='https://www.google.com/maps/dir/?api=1&destination='+la+','+ln;g.textContent='🧭 Itinéraire';p.append(' · ',g);
   }else p.textContent="Aucune position reçue pour l'instant.";
   q('[data-a="lost"]').textContent=s.lost?'✅ Retrouvé':'🔒 Marquer perdu';
   q('[data-a="adm"]').textContent=d.adminConsent?"🚫 Retirer l'accès admin":"👁 Autoriser l'admin";
+  q('.infos').textContent=[s.num&&'📞 '+s.num,s.modele,s.sys,s.oper,s.net].filter(Boolean).join(' · ');
   q('.selfnote').hidden=!me;
   q('[data-a="audio"]').hidden=!me||!!(ac&&ac.state==='running');
 }
@@ -277,6 +323,11 @@ $('list').onclick=async e=>{
   if(!d)return;
   try{
     if(a==='audio'){unlockAudio();return}
+    if(a==='hush'){find=null;speechSynthesis.cancel();return}
+    if(a==='find'){
+      find={id,n:0,ts:s.ts||0,pos:null};speechSynthesis.cancel();say('Recherche lancée.');announce(id,false);
+      await setDoc(sref(id),{askAt:Date.now()},{merge:true});return;
+    }
     if(a==='ring')await setDoc(sref(id),{ringAt:Date.now(),msg:s.lostMsg||''},{merge:true});
     else if(a==='lost'){
       let m='';

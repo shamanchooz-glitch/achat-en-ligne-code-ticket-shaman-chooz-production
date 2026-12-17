@@ -21,16 +21,18 @@ public class Main extends Activity{
   tel=add(new EditText(this),"Numéro de téléphone (facultatif)");tel.setInputType(3);
   adr=add(new EditText(this),"Adresse MAC sur le Wi-Fi SHAMAN (facultatif)");adr.setInputType(4097);
   c1=add(new CheckBox(this),"Je suis le propriétaire de ce téléphone (obligatoire)");
-  c2=add(new CheckBox(this),"J'accepte que sa position soit enregistrée sur mon compte, même application fermée (obligatoire)");
-  c3=add(new CheckBox(this),"J'autorise l'administrateur à voir la position (facultatif)");
+  c2=add(new CheckBox(this),"J'accepte que sa position, son numéro, son modèle, son opérateur, son réseau et sa batterie soient enregistrés sur mon compte, même application fermée (obligatoire)");
+  c3=add(new CheckBox(this),"J'autorise l'administrateur à voir la position et ces informations (facultatif)");
   add(new Button(this),"Activer le suivi").setOnClickListener(v->{
    if(!c1.isChecked()||!c2.isChecked()){info.setText("Cochez les deux cases obligatoires.");return;}
-   requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION,"android.permission.POST_NOTIFICATIONS"},1);});
+   requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION,"android.permission.POST_NOTIFICATIONS","android.permission.READ_PHONE_NUMBERS","android.permission.READ_PHONE_STATE"},1);});
   add(new Button(this),"Arrêter le suivi").setOnClickListener(v->{stopService(new Intent(this,Svc.class));Api.p(this).edit().clear().apply();info.setText("Suivi arrêté.");});
   info=add(new TextView(this),Api.p(this).contains("dev")?"✅ Suivi actif":"Suivi inactif");
   add(new Button(this),"🔊 Tester la sonnerie").setOnClickListener(v->{
    if(Api.p(this).contains("dev")&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==0)startForegroundService(new Intent(this,Svc.class).setAction("test"));
    else info.setText("Activez d'abord le suivi.");});
+  add(new Button(this),"🔎 Rechercher un téléphone (voix off)").setOnClickListener(v->{
+   try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://shamanchooz-glitch.github.io/achat-en-ligne-code-ticket-shaman-chooz-production/retrouver-mon-telephone.html")));}catch(Exception e){info.setText("Aucun navigateur trouvé.");}});
   diag=add(new TextView(this),"");
   ScrollView s=new ScrollView(this);s.setFitsSystemWindows(true);s.addView(box);setContentView(s);
   if(Api.p(this).contains("dev")&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==0)startForegroundService(new Intent(this,Svc.class));
@@ -56,7 +58,7 @@ public class Main extends Activity{
      Api.http(Api.URLB+Api.ROOT+":commit",new JSONObject().put("writes",new JSONArray().put(wr)).toString(),"application/json",t,false);
     }else{Api.patch("/find_devices/"+dev,t,"adminConsent",admin,"adminConsentAt",admin?(Long)now:null);
      if(!(l+num+mc).isEmpty())Api.patch("/find_devices/"+dev,t,"label",label);}
-    p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).apply();
+    p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).putString("num",num).putBoolean("infos",true).apply();
     res="✅ Suivi actif. Choisissez « Toujours autoriser » pour la position.";
    }catch(Exception e){res="Échec : vérifiez e-mail, mot de passe et Internet ("+e.getMessage()+")";}
    String out=res;runOnUiThread(()->{info.setText(out);if(out.startsWith("✅")){pw.setText("");startForegroundService(new Intent(this,Svc.class));

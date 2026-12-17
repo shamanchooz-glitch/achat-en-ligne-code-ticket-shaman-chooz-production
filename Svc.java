@@ -1,5 +1,6 @@
 package ci.shaman.retrouver;
 import android.app.*; import android.content.*; import android.location.*; import android.media.*; import android.os.*;
+import android.net.*; import android.telephony.TelephonyManager;
 import org.json.*;
 public class Svc extends Service implements LocationListener{
  volatile boolean run; volatile Location loc; MediaPlayer mp; ToneGenerator tg; PowerManager.WakeLock wl;
@@ -32,22 +33,39 @@ public class Svc extends Service implements LocationListener{
   String t=Api.token(this),path="/find_devices/"+dev;
   try{Api.http(Api.URLB+Api.ROOT+path,null,null,t,false);}
   catch(Api.Err e){say("Serveur : "+e.getMessage());if(e.code==403||e.code==404){p.edit().remove("dev").apply();stopSelf();}return;}
-  boolean lost=false;
+  boolean lost=false,asked=false;
   try{JSONObject s=Api.http(Api.URLB+Api.ROOT+path+"/private/state",null,null,t,false).getJSONObject("fields");
    lost=s.has("lost")&&s.getJSONObject("lost").optBoolean("booleanValue");
    JSONObject o=s.optJSONObject("ringAt");long r=o==null?0:o.has("integerValue")?o.optLong("integerValue"):(long)o.optDouble("doubleValue",0);
    if(r!=0&&r!=p.getLong("ring",0)){p.edit().putLong("ring",r).apply();if(Math.abs(System.currentTimeMillis()-r)<3600000)ui.post(this::ring);}
+   JSONObject q=s.optJSONObject("askAt");long a=q==null?0:q.has("integerValue")?q.optLong("integerValue"):(long)q.optDouble("doubleValue",0);
+   boolean recent=Math.abs(System.currentTimeMillis()-a)<600000;
+   if(recent&&a!=p.getLong("ask",0)){p.edit().putLong("ask",a).apply();asked=true;}
    String msg=lost&&s.has("lostMsg")?s.getJSONObject("lostMsg").optString("stringValue"):"";
-   getSystemService(NotificationManager.class).notify(1,note(lost?"Téléphone déclaré perdu. "+msg:"Position envoyée à votre compte"));
+   getSystemService(NotificationManager.class).notify(1,note(lost?"Téléphone déclaré perdu. "+msg:recent?"Recherche de ce téléphone en cours":"Position envoyée à votre compte"));
   }catch(Api.Err e){if(e.code!=404)throw e;}
   long last=p.getLong("ring",0);say("Connexion OK. Dernier ordre de sonnerie : "+(last==0?"aucun":hour(last)));
   Location l=loc;
-  if(l!=null&&(lost||n%3==0)){
+  if(l!=null&&(lost||asked||n%3==0)){
    int bat=getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
    Api.patch(path+"/private/state",t,"lat",l.getLatitude(),"lng",l.getLongitude(),"acc",(double)l.getAccuracy(),"bat",bat,"ts",l.getTime());
    Api.patch(path,t,"lastSeen",System.currentTimeMillis());
+   extras(path,t,l);
   }
  }
+ /* Envoyé à part : si les règles Firestore ne sont pas à jour, la position passe quand même. */
+ void extras(String path,String t,Location l){try{
+  SharedPreferences p=Api.p(this);if(!p.getBoolean("infos",false))return;
+  String num="",net="aucun";TelephonyManager tel=getSystemService(TelephonyManager.class);
+  try{num=tel.getLine1Number();}catch(SecurityException e){}
+  if(num==null||num.isEmpty())num=p.getString("num","");
+  ConnectivityManager cm=getSystemService(ConnectivityManager.class);
+  NetworkCapabilities c=cm.getNetworkCapabilities(cm.getActiveNetwork());
+  if(c!=null)net=c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)?"Wi-Fi":"données mobiles";
+  Api.patch(path+"/private/state",t,"num",num,"modele",Build.MANUFACTURER+" "+Build.MODEL,"sys","Android "+Build.VERSION.RELEASE,
+   "oper",tel.getNetworkOperatorName(),"net",net,"alt",l.hasAltitude()?Double.valueOf(l.getAltitude()):null,
+   "spd",l.hasSpeed()?Double.valueOf(l.getSpeed()):null,"cap",l.hasBearing()?Double.valueOf(l.getBearing()):null);
+ }catch(Exception e){say("Infos non envoyées : "+e.getMessage());}}
  void ring(){
   silence();
   try{AudioManager am=getSystemService(AudioManager.class);am.setStreamVolume(AudioManager.STREAM_ALARM,am.getStreamMaxVolume(AudioManager.STREAM_ALARM),0);}catch(Exception e){}
