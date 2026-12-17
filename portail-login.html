@@ -878,6 +878,20 @@ function doLogin(f){
 }
 </script>
 <script>window.__portail=1</script>
+<script>
+/* Œil / cadenas : afficher ou masquer chaque mot de passe */
+document.querySelectorAll('input[type=password]').forEach(function(i){
+  var s=getComputedStyle(i),w=document.createElement('div'),b=document.createElement('button');
+  w.style.cssText='position:relative;width:100%;margin:'+s.marginTop+' 0 '+s.marginBottom+' 0';
+  i.parentNode.insertBefore(w,i);w.appendChild(i);w.appendChild(b);
+  i.style.setProperty('margin','0','important');
+  i.style.setProperty('padding-right','52px','important');
+  if(s.textAlign==='center')i.style.setProperty('padding-left','52px','important');
+  b.type='button';b.textContent='👁️';b.setAttribute('aria-label','Afficher ou masquer le mot de passe');
+  b.style.cssText=['position:absolute','right:4px','top:50%','transform:translateY(-50%)','width:44px','height:36px','margin:0','padding:0','border:0','background:transparent','box-shadow:none','animation:none','font-size:22px','line-height:36px','cursor:pointer'].join(' !important;')+' !important';
+  b.onclick=function(){var voir=i.type==='password';i.type=voir?'text':'password';b.textContent=voir?'🔒':'👁️';};
+});
+</script>
 <script src="https://shamanchooz-glitch.github.io/achat-en-ligne-code-ticket-shaman-chooz-production/anniversaire.js" defer></script>
 </body>
 </html>

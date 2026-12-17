@@ -1557,7 +1557,6 @@ html[data-kind="frame"] .theme-ground::before{
       <h1>Admin — Tickets Wi-Fi</h1>
       <p>SHAMAN CHOOZ PRODUCTION</p>
       <input id="pwInput" type="password" placeholder="Mot de passe" autocomplete="off">
-      <button type="button" onclick="togglePw()" style="background:none;border:none;color:var(--accent2);font-size:12px;margin-top:6px;cursor:pointer;text-decoration:underline;" id="pwToggleBtn">👁️ Afficher le mot de passe</button>
       <button onclick="checkPassword()">Entrer</button>
       <div class="lock-err" id="pwErr">Mot de passe incorrect.</div>
     </div>
@@ -3896,17 +3895,6 @@ html[data-kind="frame"] .theme-ground::before{
         c === 'app/not-ready' ? 'Connexion indisponible : rechargez la page.' :
         'Mot de passe incorrect.';
       err.style.display = 'block';
-    }
-  };
-  window.togglePw = function(){
-    const input = document.getElementById('pwInput');
-    const btn = document.getElementById('pwToggleBtn');
-    if(input.type === 'password'){
-      input.type = 'text';
-      btn.textContent = '🙈 Masquer le mot de passe';
-    } else {
-      input.type = 'password';
-      btn.textContent = '👁️ Afficher le mot de passe';
     }
   };
   document.getElementById('pwInput').addEventListener('keydown', e=>{ if(e.key==='Enter') window.checkPassword(); });
@@ -8658,6 +8646,20 @@ if(!nom&&!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entre
   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)history.back();});
   window.ShamanCarte={open:open};
 })();
+</script>
+<script>
+/* Œil / cadenas : afficher ou masquer chaque mot de passe */
+document.querySelectorAll('input[type=password]').forEach(function(i){
+  var s=getComputedStyle(i),w=document.createElement('div'),b=document.createElement('button');
+  w.style.cssText='position:relative;width:100%;margin:'+s.marginTop+' 0 '+s.marginBottom+' 0';
+  i.parentNode.insertBefore(w,i);w.appendChild(i);w.appendChild(b);
+  i.style.setProperty('margin','0','important');
+  i.style.setProperty('padding-right','52px','important');
+  if(s.textAlign==='center')i.style.setProperty('padding-left','52px','important');
+  b.type='button';b.textContent='👁️';b.setAttribute('aria-label','Afficher ou masquer le mot de passe');
+  b.style.cssText=['position:absolute','right:4px','top:50%','transform:translateY(-50%)','width:44px','height:36px','margin:0','padding:0','border:0','background:transparent','box-shadow:none','animation:none','font-size:22px','line-height:36px','cursor:pointer'].join(' !important;')+' !important';
+  b.onclick=function(){var voir=i.type==='password';i.type=voir?'text':'password';b.textContent=voir?'🔒':'👁️';};
+});
 </script>
 <script src="anniversaire.js"></script>
 </body>
