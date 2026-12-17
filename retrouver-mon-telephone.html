@@ -232,9 +232,15 @@ const mapUrl=(la,ln)=>'https://www.openstreetmap.org/export/embed.html?bbox='+[l
 function mk(id){
   const el=document.createElement('div');el.className='card';el.dataset.id=id;
   el.innerHTML='<div><b class="ti"></b> <span class="me mu"></span> <b class="lostb"></b></div>'
-    +'<div class="adm"></div><div class="mapbox"></div><div class="mu pos"></div>'
+    +'<div class="adm"></div><div class="mapbox"></div>'
+    +'<div><button type="button" class="p full">⛶ Plein écran HD</button></div>'
+    +'<div class="mu pos"></div>'
     +'<div class="mu selfnote" hidden>Ce téléphone envoie sa position toutes les minutes tant que cette page reste ouverte.</div>'
     +'<div><button data-a="ring">🔔 Faire sonner</button><button data-a="lost"></button><button data-a="adm"></button><button data-a="audio" hidden>🔊 Activer la sonnerie sur ce téléphone</button><button data-a="del">🗑 Retirer</button></div>';
+  el.querySelector('.full').onclick=()=>window.ShamanCarte.open(()=>{
+    const s=st[id]||{},la=num(s.lat),ln=num(s.lng),d=devs.find(x=>x.id===id)||{};
+    return la===null||ln===null?[]:[{lat:la,lng:ln,r:num(s.acc)||0,color:'#2563eb',icon:'📱',label:d.label||'Téléphone'}];
+  });
   return el;
 }
 function paint(el,d,s){
@@ -288,7 +294,173 @@ $('list').onclick=async e=>{
     }
   }catch(x){alert('Action impossible : '+msg(x))}
 };
-</script><script>
+</script>
+<script>
+/* Charge Leaflet (bibliothèque de carte) à la demande, une seule fois */
+(function(){
+  let lmLoading=null;
+  function loadLeaflet(){
+    if(window.L&&L.map) return Promise.resolve();
+    if(lmLoading) return lmLoading;
+    lmLoading=new Promise((ok,ko)=>{
+      const l=document.createElement('link');l.rel='stylesheet';l.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(l);
+      const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+      s.onload=ok;s.onerror=()=>{lmLoading=null;ko(new Error('leaflet'));};document.head.appendChild(s);
+    });
+    return lmLoading;
+  }
+  window.__loadLeaflet=loadLeaflet;
+})();
+</script>
+<!-- ===== Carte GPS plein écran HD ===== -->
+<style>
+#chd{position:fixed;inset:0;z-index:2147483000;background:#0f172a;color:#fff;font:14px system-ui,sans-serif}
+#chd .m{position:absolute;inset:0;background:#1e293b}
+#chd button{width:auto;margin:0;min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:rgba(15,23,42,.88);color:#fff;font:600 14px system-ui;box-shadow:0 2px 8px #0006;cursor:pointer;white-space:nowrap}
+#chd button.on{background:#16a34a}
+#chd .t,#chd .s,#chd .b,#chd .p{position:absolute;z-index:1000}
+#chd .t{top:calc(8px + env(safe-area-inset-top,0px));left:8px;right:8px;display:flex;gap:8px;align-items:center}
+#chd .i{flex:1;background:rgba(15,23,42,.88);border-radius:12px;padding:6px 10px;font-size:12px;min-height:32px}
+#chd .s{right:8px;top:calc(64px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:6px}
+#chd .b{left:8px;right:8px;bottom:calc(24px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+#chd .p{left:8px;right:60px;bottom:calc(80px + env(safe-area-inset-bottom,0px));max-width:340px;max-height:55%;overflow:auto;background:rgba(15,23,42,.95);border-radius:16px;padding:12px}
+#chd .p[hidden]{display:none}
+#chd label{display:block;margin:6px 0;color:#fff}
+#chd input[type=range]{width:100%;margin:2px 0}
+#chd input[type=checkbox]{width:auto;margin:0 6px 0 0}
+#chd select{width:auto;margin-left:6px;padding:4px}
+</style>
+<script>
+(function(){
+  const KEY='shamanCarteHD',DEF={vue:'sat',lum:100,con:100,sat:100,hd:true,zones:true,veille:true,nat:18};
+  let cfg=Object.assign({},DEF);
+  try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
+  const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}};
+  const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
+  const OSM='https://tile.openstreetmap.org/{z}/{x}/{y}.png',IMG=ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}';
+  const VUES={
+    plan:['🗺️ Plan',[[OSM,19]],'© OpenStreetMap'],
+    sat:['🛰️ Satellite',[[IMG]],'Imagerie © Esri'],
+    hyb:['🧭 Hybride',[[IMG],[ESRI+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'],[ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}']],'© Esri'],
+    rel:['⛰️ Relief',[['https://a.tile.opentopomap.org/{z}/{x}/{y}.png',17]],'© OpenTopoMap, OpenStreetMap'],
+    nuit:['🌙 Nuit',[[OSM,19]],'© OpenStreetMap']
+  };
+  let cur=null;
+
+  function open(getPts){
+    if(cur)return;
+    const el=document.createElement('div');el.id='chd';
+    el.innerHTML='<div class="m"></div><div class="t"><div class="i">Chargement de la carte…</div><button data-a="close" aria-label="Fermer">✕</button></div>'
+      +'<div class="s"><button data-a="in" aria-label="Agrandir">＋</button><button data-a="out" aria-label="Réduire">－</button><button data-a="fit" aria-label="Recentrer">🎯</button><button data-a="me" aria-label="Ma position">🔵</button><button data-a="mes" aria-label="Mesurer une distance">📏</button><button data-a="set" aria-label="Réglages">⚙️</button></div>'
+      +'<div class="p" hidden><b>Image</b>'
+      +[['lum','☀️ Lumière',60,200],['con','◐ Contraste',60,200],['sat','🎨 Couleurs',0,220]].map(r=>'<label>'+r[1]+' <span data-v="'+r[0]+'"></span><input type="range" data-k="'+r[0]+'" min="'+r[2]+'" max="'+r[3]+'" step="5"></label>').join('')
+      +'<button data-a="net">✨ Image nette</button> <button data-a="raz">↺ Origine</button>'
+      +'<label><input type="checkbox" data-k="hd">Netteté HD</label><label><input type="checkbox" data-k="zones">Cercles de zone</label><label><input type="checkbox" data-k="veille">Écran toujours allumé</label>'
+      +'<label>Détail satellite (baissez si l’image manque)<select data-k="nat"><option value="17">Normal</option><option value="18">Fin</option><option value="19">Maximum</option></select></label></div>'
+      +'<div class="b">'+Object.keys(VUES).map(k=>'<button data-vue="'+k+'">'+VUES[k][0]+'</button>').join('')+'<button data-a="3d">🌍 3D</button><button data-a="rue">🚶 Vue de rue</button></div>';
+    document.body.appendChild(el);
+    const $=s=>el.querySelector(s),info=t=>{$('.i').textContent=t;};
+    const C=cur={el:el,over:document.body.style.overflow};
+    document.body.style.overflow='hidden';
+    history.pushState({ecran:'carte'},'',location.href);
+
+    window.__loadLeaflet().then(()=>{
+      if(cur!==C)return;
+      const map=C.map=L.map($('.m'),{zoomControl:false,maxZoom:22,zoomSnap:.5});
+      L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
+      let tiles=[],me=null,meL=L.layerGroup(),mes=null,mesL=L.layerGroup().addTo(map);
+      const pts=L.layerGroup().addTo(map);meL.addTo(map);
+      const filtre=()=>{map.getPane('tilePane').style.filter=(cfg.vue==='nuit'?'invert(1) hue-rotate(180deg) ':'')+'brightness('+cfg.lum+'%) contrast('+cfg.con+'%) saturate('+cfg.sat+'%)';};
+      const vue=()=>{
+        const v=VUES[cfg.vue]||VUES.sat,hd=!!(cfg.hd&&L.Browser.retina);
+        tiles.forEach(t=>t.remove());
+        tiles=v[1].map(s=>{const n=s[1]||+cfg.nat;return L.tileLayer(s[0],{detectRetina:hd,maxNativeZoom:hd?n-1:n,maxZoom:hd?23:22,attribution:v[2]}).addTo(map);});
+        el.querySelectorAll('[data-vue]').forEach(b=>b.classList.toggle('on',b.dataset.vue===cfg.vue));
+        filtre();
+      };
+      const draw=()=>{
+        pts.clearLayers();
+        getPts().forEach(p=>{
+          if(cfg.zones&&p.r)L.circle([p.lat,p.lng],{radius:p.r,color:p.color,weight:3,fillOpacity:.15,interactive:false}).addTo(pts);
+          const d=document.createElement('div');d.textContent=p.label+' · '+p.lat.toFixed(6)+', '+p.lng.toFixed(6);
+          L.marker([p.lat,p.lng],{icon:L.divIcon({className:'geo-ico',html:'<span>'+p.icon+'</span>',iconSize:[30,30]}),autoPan:false}).bindPopup(d,{autoPan:false}).addTo(pts);
+        });
+      };
+      /* ne pas effacer une bulle ouverte pendant la mise à jour */
+      let bulle=false;map.on('popupopen',()=>{bulle=true;}).on('popupclose',()=>{bulle=false;});
+      const fit=()=>{
+        const a=getPts().map(p=>[p.lat,p.lng]);
+        if(a.length)map.fitBounds(a,{padding:[60,60],maxZoom:18});else map.setView([5.33,-4.02],12);
+      };
+      const sync=()=>{
+        el.querySelectorAll('[data-k]').forEach(i=>{if(i.type==='checkbox')i.checked=cfg[i.dataset.k];else i.value=cfg[i.dataset.k];});
+        el.querySelectorAll('[data-v]').forEach(s=>{s.textContent=cfg[s.dataset.v]+' %';});
+      };
+      const veille=()=>{
+        if(C.lock){C.lock.release().catch(()=>{});C.lock=null;}
+        if(cfg.veille&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{if(cur===C)C.lock=l;else l.release();},()=>{});
+      };
+      fit();vue();draw();sync();veille();
+      info(getPts().length?'Touchez la carte pour lire les coordonnées GPS.':'Aucun lieu enregistré : définissez d’abord la position de la borne.');
+      C.timer=setInterval(()=>{if(!bulle)draw();},5000);
+
+      map.on('click',e=>{
+        const q=e.latlng;
+        if(!mes){info('📍 '+q.lat.toFixed(6)+', '+q.lng.toFixed(6)+' · zoom '+map.getZoom());return;}
+        mes.push(q);mesL.clearLayers();
+        L.polyline(mes,{color:'#facc15',weight:4}).addTo(mesL);
+        mes.forEach(x=>L.circleMarker(x,{radius:5,color:'#facc15',fillOpacity:1,interactive:false}).addTo(mesL));
+        const m=mes.reduce((s,x,i)=>i?s+map.distance(mes[i-1],x):0,0);
+        info('📏 Distance : '+(m<1000?m.toFixed(1)+' m':(m/1000).toFixed(2)+' km'));
+      });
+      el.addEventListener('input',e=>{
+        const i=e.target,k=i.dataset.k;if(!k)return;
+        cfg[k]=i.type==='checkbox'?i.checked:+i.value;keep();sync();
+        if(k==='hd'||k==='nat')vue();else if(k==='zones')draw();else if(k==='veille')veille();else filtre();
+      });
+      el.addEventListener('click',e=>{
+        const b=e.target.closest('button');if(!b)return;
+        const a=b.dataset.a,c=map.getCenter(),ll=c.lat.toFixed(6)+','+c.lng.toFixed(6);
+        if(b.dataset.vue){cfg.vue=b.dataset.vue;keep();vue();}
+        else if(a==='in')map.zoomIn(1);
+        else if(a==='out')map.zoomOut(1);
+        else if(a==='fit')fit();
+        else if(a==='set')$('.p').hidden=!$('.p').hidden;
+        else if(a==='net'){Object.assign(cfg,{lum:115,con:125,sat:115,hd:true});keep();sync();vue();}
+        else if(a==='raz'){Object.assign(cfg,DEF);keep();sync();vue();draw();veille();}
+        else if(a==='mes'){mes=mes?null:[];mesL.clearLayers();b.classList.toggle('on',!!mes);info(mes?'📏 Touchez 2 points ou plus pour mesurer.':'Mesure terminée.');}
+        else if(a==='3d')window.open('https://earth.google.com/web/@'+ll+',0a,200d,35y,0h,65t,0r','_blank','noopener');
+        else if(a==='rue')window.open('https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+ll,'_blank','noopener');
+        else if(a==='me'){
+          if(!navigator.geolocation){info('Ce navigateur n’a pas de GPS.');return;}
+          if(me){map.setView(me,Math.max(map.getZoom(),18));return;}
+          info('Recherche de votre position…');let first=true;
+          C.watch=navigator.geolocation.watchPosition(p=>{
+            me=[p.coords.latitude,p.coords.longitude];meL.clearLayers();
+            L.circle(me,{radius:p.coords.accuracy,weight:1,interactive:false}).addTo(meL);
+            L.circleMarker(me,{radius:8,color:'#fff',weight:2,fillColor:'#2563eb',fillOpacity:1,interactive:false}).addTo(meL);
+            if(first){first=false;map.setView(me,18);info('🔵 Vous êtes ici (±'+Math.round(p.coords.accuracy)+' m).');}
+          },()=>info('Position refusée ou indisponible : activez la localisation.'),{enableHighAccuracy:true});
+        }
+      });
+    },()=>info('Carte impossible à charger : vérifiez la connexion internet.'));
+    /* le bouton ✕ marche même si la carte n’a pas chargé */
+    $('[data-a=close]').onclick=()=>history.back();
+  }
+  function close(){
+    const C=cur;if(!C)return;cur=null;
+    clearInterval(C.timer);
+    if(C.watch!=null)navigator.geolocation.clearWatch(C.watch);
+    if(C.lock)C.lock.release().catch(()=>{});
+    if(C.map)C.map.remove();
+    C.el.remove();document.body.style.overflow=C.over;
+  }
+  window.addEventListener('popstate',close);
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)history.back();});
+  window.ShamanCarte={open:open};
+})();
+</script>
+<script>
 /* Œil / cadenas : afficher ou masquer chaque mot de passe */
 document.querySelectorAll('input[type=password]').forEach(function(i){
   var s=getComputedStyle(i),w=document.createElement('div'),b=document.createElement('button');
