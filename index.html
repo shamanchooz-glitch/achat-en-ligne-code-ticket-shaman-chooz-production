@@ -8439,7 +8439,7 @@ if(!nom&&!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entre
   }
   function mk(id){
     const el=document.createElement('div');el.className='fd-card';el.dataset.id=id;
-    el.innerHTML='<div><b class="ti"></b> <span class="fd-lost"></span></div><div class="lp-note ow"></div><div class="fd-map"></div><div class="lp-tools"><button type="button" class="lp-btn lp-main fd-full">⛶ Plein écran HD</button></div><div class="lp-note pos"></div><div class="lp-tools"><button type="button" class="lp-btn" data-fdradar="'+id+'">📡 Surveiller sur le radar Wi-Fi</button> <button type="button" class="lp-btn" data-fd="'+id+'">Révoquer</button></div>';
+    el.innerHTML='<div><b class="ti"></b> <span class="fd-lost"></span></div><div class="lp-note ow"></div><div class="fd-map"></div><div class="lp-tools"><button type="button" class="lp-btn lp-main fd-full">⛶ Plein écran HD</button></div><div class="lp-note pos"></div><div class="lp-note info2"></div><div class="lp-tools"><button type="button" class="lp-btn" data-fdfind="'+id+'">🔎 Rechercher</button> <button type="button" class="lp-btn" data-fdring="'+id+'">🔔 Sonnerie</button> <button type="button" class="lp-btn fd-lostbtn" data-fdlost="'+id+'"></button></div><div class="lp-tools"><button type="button" class="lp-btn" data-fdradar="'+id+'">📡 Surveiller sur le radar Wi-Fi</button> <button type="button" class="lp-btn" data-fd="'+id+'">Révoquer</button></div>';
     el.querySelector('.fd-full').onclick=()=>window.ShamanCarte.open(()=>{
       const s=st[id]||{},la=num(s.lat),ln=num(s.lng),d=devs.find(x=>x.id===id)||{};
       return la===null||ln===null?[]:[{lat:la,lng:ln,r:num(s.acc)||0,color:'#16a34a',icon:'📱',label:d.label||'Téléphone'}];
@@ -8451,6 +8451,12 @@ if(!nom&&!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entre
     q('.ti').textContent='📱 '+(d.label||'Téléphone');
     q('.fd-lost').textContent=s.lost?'· DÉCLARÉ PERDU'+(s.lostMsg?' — '+s.lostMsg:''):'';
     q('.ow').textContent='Propriétaire : '+(d.ownerEmail||'—')+' · accès autorisé le '+(d.adminConsentAt?new Date(d.adminConsentAt).toLocaleDateString('fr-FR'):'—');
+    const lb=q('.fd-lostbtn');if(lb)lb.textContent=s.lost?'✅ Marquer retrouvé':'🚨 Déclarer perdu';
+    const i2=[];if(s.num){const np=/^(NP|SR):/.test(s.num),nv=s.num.replace(/^(NP|SR):/,'');i2.push(np?(s.num.indexOf('NP:')===0?'⚠️ PUCE CHANGÉE'+(nv?' · 📞 '+nv:' (numéro illisible)'):'⚠️ PUCE RETIRÉE'):'📞 '+nv)}
+    if(s.modele)i2.push(s.modele+(s.sys?', '+s.sys:''));
+    if(s.oper||s.net)i2.push((s.oper||'opérateur inconnu')+' · '+(s.net||'réseau inconnu'));
+    if(s.eteint)i2.push('⏻ position juste avant extinction');
+    const i2e=q('.info2');if(i2e)i2e.textContent=i2.join(' · ');
     const la=num(s.lat),ln=num(s.lng),has=la!==null&&ln!==null,key=has?la+','+ln:'';
     const mb=q('.fd-map');
     if(mb.dataset.k!==key){mb.dataset.k=key;mb.innerHTML='';if(has){const f=document.createElement('iframe');f.loading='lazy';f.title='Carte';f.src='https://www.openstreetmap.org/export/embed.html?bbox='+[ln-.004,la-.003,ln+.004,la+.003].join(',')+'&layer=mapnik&marker='+la+','+ln;mb.appendChild(f)}}
@@ -8492,11 +8498,25 @@ if(!nom&&!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entre
   document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('button');if(!t)return;
     if(t.id==='fdCopy'){navigator.clipboard&&navigator.clipboard.writeText(url);t.textContent='✅ Copié';}
     else if(t.id==='fdShare'){navigator.share?navigator.share({title:'Retrouver mon téléphone',url}).catch(()=>{}):prompt('Lien à envoyer :',url);}
+    else if(t.dataset.fdfind){
+      const id=t.dataset.fdfind,d=devs.find(x=>x.id===id);if(!d||!confirm('Lancer la recherche de ce téléphone maintenant ?'))return;
+      window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),askAt:Date.now()})).catch(e=>alert('Action impossible : '+(e.code||e.message)));
+    }
+    else if(t.dataset.fdring){
+      const id=t.dataset.fdring,d=devs.find(x=>x.id===id),s=st[id]||{};if(!d)return;
+      window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),ringAt:Date.now(),msg:s.lostMsg||''})).catch(e=>alert('Action impossible : '+(e.code||e.message)));
+    }
+    else if(t.dataset.fdlost){
+      const id=t.dataset.fdlost,d=devs.find(x=>x.id===id),s=st[id]||{};if(!d)return;
+      if(s.lost){window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),found:Date.now(),lost:false})).catch(e=>alert('Action impossible : '+(e.code||e.message)));}
+      else{const m=prompt('Message affiché sur le téléphone (ex. un numéro pour joindre le propriétaire) :','');if(m===null)return;
+       window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),lost:true,lostMsg:String(m).slice(0,200)})).catch(e=>alert('Action impossible : '+(e.code||e.message)));}
+    }
     else if(t.dataset.fdradar){const c=t.closest('.fd-card'),ti=c&&c.querySelector('.ti'),l=$('lpLabel');
       if(l){l.value=ti?ti.textContent.replace(/^📱\s*/,''):'';const cd=$('lpCard');if(cd)cd.scrollIntoView({behavior:'smooth',block:'start'});const tk=$('lpTicket');if(tk)setTimeout(()=>tk.focus(),400);}}
     else if(t.dataset.fd&&confirm('Retirer ce téléphone de la liste ? Le propriétaire devra le réenregistrer.')){
-      const{doc,deleteDoc}=window.__fb,db=window.__db,id=t.dataset.fd;
-      deleteDoc(doc(db,'find_devices',id,'private','state')).catch(()=>{}).then(()=>deleteDoc(doc(db,'find_devices',id))).catch(x=>alert('Action impossible : '+(x.code||x.message)));
+      const{doc,deleteDoc}=window.__fb,db=window.__db,id=t.dataset.fd,d=devs.find(x=>x.id===id);
+      (d?window.__rtdb().then(([R,x])=>R.remove(R.ref(x,'p/'+d.ownerUid+'/'+id))):Promise.resolve()).catch(()=>{}).then(()=>deleteDoc(doc(db,'find_devices',id))).catch(x=>alert('Action impossible : '+(x.code||x.message)));
     }});
 })();
 </script>
@@ -8670,8 +8690,8 @@ document.querySelectorAll('input[type=password]').forEach(function(i){
   function draw(){
     const box=$('fvList');if(!box)return;
     const ok=devs.filter(d=>d.valide),jour=new Date().setHours(0,0,0,0),actifs=ok.filter(d=>d.lastSeen>=jour).length;
-    $('fvSum').textContent='Validés : '+ok.length+' / '+MAX+' · actifs aujourd’hui : '+actifs+' · téléchargement estimé : '+(actifs*12).toLocaleString('fr-FR')+' Mo par mois sur 10 000';
-    $('fvSum').style.color=actifs*12>8000?'#c0392b':'';
+    $('fvSum').textContent='Validés : '+ok.length+' / '+MAX+' · actifs aujourd’hui : '+actifs+' · téléchargement estimé : '+(actifs*20).toLocaleString('fr-FR')+' Mo par mois sur 10 000';
+    $('fvSum').style.color=actifs*20>8000?'#c0392b':'';
     box.textContent=devs.length?'':'Aucune demande.';
     devs.forEach(d=>{
       const p=document.createElement('div'),b=document.createElement('button');p.style.margin='10px 0';

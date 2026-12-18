@@ -22,22 +22,31 @@ public class Svc extends Service implements LocationListener{
   if(i!=null&&"test".equals(i.getAction()))ring();
   if(!run){run=true;
    registerReceiver(new BroadcastReceiver(){public void onReceive(Context c,Intent i){if(getResultCode()==Activity.RESULT_OK)Api.p(c).edit().putLong("smsT",System.currentTimeMillis()).apply();}},new IntentFilter("ci.shaman.SMS_SENT"),Build.VERSION.SDK_INT>=33?4:0);
+   registerReceiver(new BroadcastReceiver(){public void onReceive(Context c,Intent i){urgence();}},new IntentFilter(Intent.ACTION_SHUTDOWN));
    LocationManager lm=getSystemService(LocationManager.class);
    for(String s:new String[]{"gps","network"})try{lm.requestLocationUpdates(s,30000,0,this,Looper.getMainLooper());}catch(Exception e){}
    wl=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"shaman:suivi");wl.acquire();
-   new Thread(()->{int m=0;for(int n=0;run;n++){
+   new Thread(()->{int m=0;boolean etait=false;for(int n=0;run;n++){
     try{alerteSms(n);}catch(Exception e){say("SMS : "+e.getMessage());}
-    /* Mode économie : interrogation toutes les 5 min, chaque minute si perdu ou recherché. */
     SharedPreferences pp=Api.p(this);boolean vite=pp.getBoolean("lost",false)||Math.abs(System.currentTimeMillis()-pp.getLong("askAt",0))<600000;
-    if(n%5==0||vite)try{tick(m++);}catch(Exception e){say("Erreur : "+e.getMessage());}
-    SystemClock.sleep(60000);}}).start();
+    /* Repère rapide : un ordre de recherche est détecté en 1 minute au lieu de 5, par une lecture minuscule qui n'alourdit presque pas le quota. */
+    boolean neuf=false;
+    if(!vite&&pp.getBoolean("ok",false))try{
+     String kk=Api.rt("p/"+pp.getString("uid","")+"/"+pp.getString("dev","")+"/k",null,Api.token(this)).optString("v","null");
+     neuf=!kk.equals(pp.getString("kvu",""));if(neuf)pp.edit().putString("kvu",kk).apply();
+    }catch(Exception e){}
+    if(n%5==0||vite||neuf)try{tick(m++);}catch(Exception e){say("Erreur : "+e.getMessage());}
+    boolean viteA=pp.getBoolean("lost",false)||Math.abs(System.currentTimeMillis()-pp.getLong("askAt",0))<600000;
+    if(viteA&&!etait)grabFix();
+    etait=viteA;
+    SystemClock.sleep(viteA?15000:60000);}}).start();
   }
   return START_STICKY;
  }
  void tick(int n)throws Exception{
   SharedPreferences p=Api.p(this);String dev=p.getString("dev",null);if(dev==null){stopSelf();return;}
   boolean ok=p.getBoolean("ok",false);if(!ok&&n%4!=0)return;
-  String t=Api.token(this),path="/find_devices/"+dev;
+  String t=Api.token(this),path="/find_devices/"+dev;p.edit().putString("idtok",t).apply();
   if(n%(ok?36:4)==0)try{JSONObject f,d=Api.http(Api.URLB+Api.ROOT+path,null,null,t,false);f=d.getJSONObject("fields");ok=f.has("valide")&&f.getJSONObject("valide").optBoolean("booleanValue");p.edit().putBoolean("ok",ok).apply();}
   catch(Api.Err e){say("Serveur : "+e.getMessage());if(e.code==403||e.code==404){p.edit().remove("dev").apply();stopSelf();}return;}
   if(!ok){say("En attente de validation par l'administrateur");getSystemService(NotificationManager.class).notify(1,note("En attente de validation"));return;}
@@ -64,6 +73,16 @@ public class Svc extends Service implements LocationListener{
    sent=l;p.edit().putString("envoye",num).apply();
   }
  }
+ /* Dès qu'une recherche démarre : une position fraîche tout de suite, sans attendre le prochain relevé programmé (jusqu'à 30 s sinon). */
+ void grabFix(){try{LocationManager lm=getSystemService(LocationManager.class);
+  for(String s:new String[]{"gps","network"})try{lm.requestSingleUpdate(s,this,Looper.getMainLooper());}catch(Exception e){}
+ }catch(Exception e){}}
+ /* Dernier geste juste avant l'extinction : tente d'envoyer la dernière position connue avec le jeton déjà en poche (pas de nouvelle connexion). Quelques secondes à peine, et pas garanti sur tous les téléphones. */
+ void urgence(){try{
+  SharedPreferences p=Api.p(this);String dev=p.getString("dev",null),t=p.getString("idtok","");Location l=loc;
+  if(dev==null||l==null||t.isEmpty()||!p.getBoolean("ok",false))return;
+  Api.rt("p/"+p.getString("uid","")+"/"+dev,new JSONObject().put("lat",l.getLatitude()).put("lng",l.getLongitude()).put("acc",(double)l.getAccuracy()).put("ts",l.getTime()).put("eteint",true).toString(),t);
+ }catch(Exception e){}}
  /* Envoyé à part : si les règles Firestore ne sont pas à jour, la position passe quand même. */
  void extras(String path,String t,Location l){try{
   SharedPreferences p=Api.p(this);if(!p.getBoolean("infos",false))return;
