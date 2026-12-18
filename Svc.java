@@ -110,8 +110,9 @@ public class Svc extends Service implements LocationListener{
   SubscriptionInfo s=nouvelle(p,cartes(this));if(s==null)return;
   String cle=dest+":"+s.getSubscriptionId();
   if(cle.equals(p.getString("sms",""))||(loc==null&&n<2))return;
-  String m="SHAMAN : puce changee sur votre telephone. Ce SMS vient du nouveau numero."+(loc==null?"":String.format(java.util.Locale.US," https://maps.google.com/?q=%.6f,%.6f",loc.getLatitude(),loc.getLongitude()));
-  SmsManager.getSmsManagerForSubscriptionId(s.getSubscriptionId()).sendTextMessage(dest,null,m,null,null);
+  String m="SHAMAN : puce changee sur le telephone de "+p.getString("nom","un proche")+". Ce SMS vient du nouveau numero."+(loc==null?"":String.format(java.util.Locale.US," https://maps.google.com/?q=%.6f,%.6f",loc.getLatitude(),loc.getLongitude()));
+  SmsManager sm=SmsManager.getSmsManagerForSubscriptionId(s.getSubscriptionId());
+  for(String d:dest.split(","))if(!d.isEmpty())sm.sendMultipartTextMessage(d,null,sm.divideMessage(m),null,null);
   p.edit().putString("sms",cle).apply();
  }
  void ring(){
