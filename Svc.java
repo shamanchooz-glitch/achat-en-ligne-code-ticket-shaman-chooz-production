@@ -21,6 +21,7 @@ public class Svc extends Service implements LocationListener{
   if(i!=null&&"quiet".equals(i.getAction()))silence();
   if(i!=null&&"test".equals(i.getAction()))ring();
   if(!run){run=true;
+   registerReceiver(new BroadcastReceiver(){public void onReceive(Context c,Intent i){if(getResultCode()==Activity.RESULT_OK)Api.p(c).edit().putLong("smsT",System.currentTimeMillis()).apply();}},new IntentFilter("ci.shaman.SMS_SENT"),Build.VERSION.SDK_INT>=33?4:0);
    LocationManager lm=getSystemService(LocationManager.class);
    for(String s:new String[]{"gps","network"})try{lm.requestLocationUpdates(s,30000,0,this,Looper.getMainLooper());}catch(Exception e){}
    wl=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"shaman:suivi");wl.acquire();
@@ -47,7 +48,7 @@ public class Svc extends Service implements LocationListener{
   if(!k.equals(p.getString("k",""))){
    JSONObject s=Api.rt(chemin,null,t);long r=s.optLong("ringAt");
    if(r!=0&&r!=p.getLong("ring",0)){p.edit().putLong("ring",r).apply();if(Math.abs(System.currentTimeMillis()-r)<3600000)ui.post(this::ring);}
-   p.edit().putString("k",k).putBoolean("lost",s.optBoolean("lost")).putString("lmsg",s.optString("lostMsg")).putLong("askAt",s.optLong("askAt")).apply();
+   p.edit().putString("k",k).putBoolean("lost",s.optBoolean("lost")).putString("lmsg",s.optString("lostMsg")).putLong("askAt",s.optLong("askAt")).putLong("found",s.optLong("found")).apply();
   }
   lost=p.getBoolean("lost",false);asked=Math.abs(System.currentTimeMillis()-p.getLong("askAt",0))<600000;
   getSystemService(NotificationManager.class).notify(1,note(lost?"Téléphone déclaré perdu. "+p.getString("lmsg",""):asked?"Recherche de ce téléphone en cours":"Position envoyée à votre compte"));
@@ -109,11 +110,19 @@ public class Svc extends Service implements LocationListener{
   if(dest.isEmpty()||checkSelfPermission("android.permission.SEND_SMS")!=0)return;
   SubscriptionInfo s=nouvelle(p,cartes(this));if(s==null)return;
   String cle=dest+":"+s.getSubscriptionId();
-  if(cle.equals(p.getString("sms",""))||(loc==null&&n<2))return;
+  long now=System.currentTimeMillis();
+  if(!cle.equals(p.getString("sms",""))){p.edit().putString("sms",cle).putLong("smsStart",now).putLong("smsT",0).putLong("smsE",0).apply();}
+  /* Arrêt : le propriétaire a touché « Téléphone retrouvé » après le début de l'alerte (ou la puce d'origine est revenue). */
+  if(p.getLong("found",0)>p.getLong("smsStart",0))return;
+  /* SMS réussi : rappel toutes les 2 h. Échec (pas de crédit) : nouvel essai toutes les 10 min, donc dès que du crédit est ajouté. */
+  if(now-p.getLong("smsT",0)<7200000||now-p.getLong("smsE",0)<600000||(loc==null&&n<2))return;
+  p.edit().putLong("smsE",now).apply();
   String m="SHAMAN : puce changee sur le telephone de "+p.getString("nom","un proche")+". Ce SMS vient du nouveau numero."+(loc==null?"":String.format(java.util.Locale.US," https://maps.google.com/?q=%.6f,%.6f",loc.getLatitude(),loc.getLongitude()));
   SmsManager sm=SmsManager.getSmsManagerForSubscriptionId(s.getSubscriptionId());
-  for(String d:dest.split(","))if(!d.isEmpty())sm.sendMultipartTextMessage(d,null,sm.divideMessage(m),null,null);
-  p.edit().putString("sms",cle).apply();
+  PendingIntent pi=PendingIntent.getBroadcast(this,0,new Intent("ci.shaman.SMS_SENT").setPackage(getPackageName()),PendingIntent.FLAG_IMMUTABLE);
+  for(String d:dest.split(",")){if(d.isEmpty())continue;
+   ArrayList<String> parts=sm.divideMessage(m);ArrayList<PendingIntent> ok=new ArrayList<>();for(String x:parts)ok.add(pi);
+   sm.sendMultipartTextMessage(d,null,parts,ok,null);}
  }
  void ring(){
   silence();

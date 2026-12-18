@@ -293,7 +293,7 @@ function mk(id){
     +'<div class="mu pos"></div>'
     +'<div class="mu selfnote" hidden>Ce téléphone envoie sa position toutes les minutes tant que cette page reste ouverte.</div>'
     + '<div class="mu val"></div><button data-a="ask">📨 Demander la validation</button>'
-    +'<div><button data-a="find" class="p">🔎 Rechercher (voix off)</button><button data-a="hush">⏹ Arrêter la voix</button></div><div class="mu report" style="white-space:pre-line"></div><div class="mu infos"></div>'
+    +'<div><button data-a="find" class="p">🔎 Rechercher (voix off)</button><button data-a="hush">⏹ Arrêter la voix</button><button data-a="found">✅ Retrouvé (arrêter les SMS)</button></div><div class="mu report" style="white-space:pre-line"></div><div class="mu infos"></div>'
     +'<div><button data-a="ring">🔔 Faire sonner</button><button data-a="lost"></button><button data-a="adm"></button><button data-a="audio" hidden>🔊 Activer la sonnerie sur ce téléphone</button><button data-a="del">🗑 Retirer</button></div>';
   el.querySelector('.full').onclick=()=>window.ShamanCarte.open(()=>{
     const s=st[id]||{},la=num(s.lat),ln=num(s.lng),d=devs.find(x=>x.id===id)||{};
@@ -339,6 +339,7 @@ $('list').onclick=async e=>{
   try{
     if(a==='audio'){unlockAudio();return}
     if(a==='ask'){if(confirm('Envoyer votre e-mail et le nom du téléphone à l’administrateur pour validation ?'))await updateDoc(doc(db,'find_devices',id),{demande:true});return}
+    if(a==='found'){await rUp(sref(id),{k:Date.now(),found:Date.now(),lost:false});say('Alertes SMS arrêtées.');return}
     if(a==='hush'){find=null;speechSynthesis.cancel();return}
     if(a==='find'){
       find={id,n:0,ts:s.ts||0,pos:null};speechSynthesis.cancel();say('Recherche lancée. Le téléphone peut mettre jusqu’à 5 minutes à répondre.');announce(id,false);
