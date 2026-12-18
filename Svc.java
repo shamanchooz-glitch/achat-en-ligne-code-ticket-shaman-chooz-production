@@ -32,29 +32,25 @@ public class Svc extends Service implements LocationListener{
   SharedPreferences p=Api.p(this);String dev=p.getString("dev",null);if(dev==null){stopSelf();return;}
   boolean ok=p.getBoolean("ok",false);if(!ok&&n%10!=0)return;
   String t=Api.token(this),path="/find_devices/"+dev;
-  if(n%10==0)try{JSONObject f,d=Api.http(Api.URLB+Api.ROOT+path,null,null,t,false);f=d.getJSONObject("fields");ok=f.has("valide")&&f.getJSONObject("valide").optBoolean("booleanValue");p.edit().putBoolean("ok",ok).apply();}
+  if(n%(ok?60:10)==0)try{JSONObject f,d=Api.http(Api.URLB+Api.ROOT+path,null,null,t,false);f=d.getJSONObject("fields");ok=f.has("valide")&&f.getJSONObject("valide").optBoolean("booleanValue");p.edit().putBoolean("ok",ok).apply();}
   catch(Api.Err e){say("Serveur : "+e.getMessage());if(e.code==403||e.code==404){p.edit().remove("dev").apply();stopSelf();}return;}
   if(!ok){say("En attente de validation par l'administrateur");getSystemService(NotificationManager.class).notify(1,note("En attente de validation"));return;}
   boolean lost=false,asked=false;
-  try{JSONObject s=Api.http(Api.URLB+Api.ROOT+path+"/private/state",null,null,t,false).getJSONObject("fields");
-   lost=s.has("lost")&&s.getJSONObject("lost").optBoolean("booleanValue");
-   JSONObject o=s.optJSONObject("ringAt");long r=o==null?0:o.has("integerValue")?o.optLong("integerValue"):(long)o.optDouble("doubleValue",0);
-   if(r!=0&&r!=p.getLong("ring",0)){p.edit().putLong("ring",r).apply();if(Math.abs(System.currentTimeMillis()-r)<3600000)ui.post(this::ring);}
-   JSONObject q=s.optJSONObject("askAt");long a=q==null?0:q.has("integerValue")?q.optLong("integerValue"):(long)q.optDouble("doubleValue",0);
-   boolean recent=Math.abs(System.currentTimeMillis()-a)<600000;
-   asked=recent;
-   String msg=lost&&s.has("lostMsg")?s.getJSONObject("lostMsg").optString("stringValue"):"";
-   getSystemService(NotificationManager.class).notify(1,note(lost?"Téléphone déclaré perdu. "+msg:recent?"Recherche de ce téléphone en cours":"Position envoyée à votre compte"));
-  }catch(Api.Err e){if(e.code!=404)throw e;}
+  String chemin="p/"+p.getString("uid","")+"/"+dev;
+  JSONObject s=Api.rt(chemin,null,t);
+  lost=s.optBoolean("lost");long r=s.optLong("ringAt");
+  if(r!=0&&r!=p.getLong("ring",0)){p.edit().putLong("ring",r).apply();if(Math.abs(System.currentTimeMillis()-r)<3600000)ui.post(this::ring);}
+  asked=Math.abs(System.currentTimeMillis()-s.optLong("askAt"))<600000;
+  getSystemService(NotificationManager.class).notify(1,note(lost?"Téléphone déclaré perdu. "+s.optString("lostMsg"):asked?"Recherche de ce téléphone en cours":"Position envoyée à votre compte"));
   long last=p.getLong("ring",0);say("Connexion OK. Dernier ordre de sonnerie : "+(last==0?"aucun":hour(last)));
   Location l=loc;
   String num=numero();
   /* Économie du quota : toutes les 15 min, ou tout de suite si perdu, recherché, déplacé ou puce changée. */
   if(l!=null&&(lost||asked||sent==null||l.distanceTo(sent)>Math.max(150,l.getAccuracy()*2)||n%15==0||!num.equals(p.getString("envoye","")))){
    int bat=getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-   Api.patch(path+"/private/state",t,"lat",l.getLatitude(),"lng",l.getLongitude(),"acc",(double)l.getAccuracy(),"bat",bat,"ts",l.getTime());
-   Api.patch(path,t,"lastSeen",System.currentTimeMillis());
-   extras(path,t,l);
+   Api.rt(chemin,new JSONObject().put("lat",l.getLatitude()).put("lng",l.getLongitude()).put("acc",(double)l.getAccuracy()).put("bat",bat).put("ts",l.getTime()).toString(),t);
+   if(System.currentTimeMillis()-p.getLong("vu",0)>10800000){Api.patch(path,t,"lastSeen",System.currentTimeMillis());p.edit().putLong("vu",System.currentTimeMillis()).apply();}
+   extras(chemin,t,l);
    sent=l;p.edit().putString("envoye",num).apply();
   }
  }
@@ -67,9 +63,9 @@ public class Svc extends Service implements LocationListener{
   ConnectivityManager cm=getSystemService(ConnectivityManager.class);
   NetworkCapabilities c=cm.getNetworkCapabilities(cm.getActiveNetwork());
   if(c!=null)net=c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)?"Wi-Fi":"données mobiles";
-  Api.patch(path+"/private/state",t,"num",num,"modele",Build.MANUFACTURER+" "+Build.MODEL,"sys","Android "+Build.VERSION.RELEASE,
-   "oper",tel.getNetworkOperatorName(),"net",net,"alt",l.hasAltitude()?Double.valueOf(l.getAltitude()):null,
-   "spd",l.hasSpeed()?Double.valueOf(l.getSpeed()):null,"cap",l.hasBearing()?Double.valueOf(l.getBearing()):null);
+  Api.rt(path,new JSONObject().put("num",num).put("modele",Build.MANUFACTURER+" "+Build.MODEL).put("sys","Android "+Build.VERSION.RELEASE)
+   .put("oper",tel.getNetworkOperatorName()).put("net",net).put("alt",l.hasAltitude()?Double.valueOf(l.getAltitude()):null)
+   .put("spd",l.hasSpeed()?Double.valueOf(l.getSpeed()):null).put("cap",l.hasBearing()?Double.valueOf(l.getBearing()):null).toString(),t);
  }catch(Exception e){say("Infos non envoyées : "+e.getMessage());}}
  /* Cartes SIM actives ; null si l'autorisation « Téléphone » manque. */
  static List<SubscriptionInfo> cartes(Context c){

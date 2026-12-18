@@ -6,6 +6,13 @@ class Api{
  static final String KEY="AIzaSyDvVEN68EduHLRZ_LVUfQCYjXTGs-A9ygQ", ROOT="projects/achat-de-code-ticket-en-ligne/databases/(default)/documents", URLB="https://firestore.googleapis.com/v1/";
  static SharedPreferences p(Context c){return c.getSharedPreferences("p",0);}
  static class Err extends IOException{int code;Err(int c){super("Erreur "+c);code=c;}}
+ /* Realtime Database : adresse US par défaut, sinon région Europe. */
+ static String RT="https://achat-de-code-ticket-en-ligne-default-rtdb.firebaseio.com";
+ static JSONObject rt(String path,String body,String t)throws Exception{
+  try{return http(RT+"/"+path+".json?auth="+t,body,"application/json",null,true);}
+  catch(org.json.JSONException e){return new JSONObject();}
+  catch(Err e){if(e.code!=404||RT.contains("europe"))throw e;RT="https://achat-de-code-ticket-en-ligne-default-rtdb.europe-west1.firebasedatabase.app";return rt(path,body,t);}
+ }
  static JSONObject http(String url,String body,String type,String token,boolean patch)throws Exception{
   HttpURLConnection h=(HttpURLConnection)new URL(url).openConnection();
   h.setConnectTimeout(15000);h.setReadTimeout(15000);
