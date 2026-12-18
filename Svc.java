@@ -30,18 +30,22 @@ public class Svc extends Service implements LocationListener{
  }
  void tick(int n)throws Exception{
   SharedPreferences p=Api.p(this);String dev=p.getString("dev",null);if(dev==null){stopSelf();return;}
-  boolean ok=p.getBoolean("ok",false);if(!ok&&n%10!=0)return;
+  boolean ok=p.getBoolean("ok",false);if(!ok&&n%20!=0)return;
   String t=Api.token(this),path="/find_devices/"+dev;
-  if(n%(ok?60:10)==0)try{JSONObject f,d=Api.http(Api.URLB+Api.ROOT+path,null,null,t,false);f=d.getJSONObject("fields");ok=f.has("valide")&&f.getJSONObject("valide").optBoolean("booleanValue");p.edit().putBoolean("ok",ok).apply();}
+  if(n%(ok?180:20)==0)try{JSONObject f,d=Api.http(Api.URLB+Api.ROOT+path,null,null,t,false);f=d.getJSONObject("fields");ok=f.has("valide")&&f.getJSONObject("valide").optBoolean("booleanValue");p.edit().putBoolean("ok",ok).apply();}
   catch(Api.Err e){say("Serveur : "+e.getMessage());if(e.code==403||e.code==404){p.edit().remove("dev").apply();stopSelf();}return;}
   if(!ok){say("En attente de validation par l'administrateur");getSystemService(NotificationManager.class).notify(1,note("En attente de validation"));return;}
   boolean lost=false,asked=false;
   String chemin="p/"+p.getString("uid","")+"/"+dev;
-  JSONObject s=Api.rt(chemin,null,t);
-  lost=s.optBoolean("lost");long r=s.optLong("ringAt");
-  if(r!=0&&r!=p.getLong("ring",0)){p.edit().putLong("ring",r).apply();if(Math.abs(System.currentTimeMillis()-r)<3600000)ui.post(this::ring);}
-  asked=Math.abs(System.currentTimeMillis()-s.optLong("askAt"))<600000;
-  getSystemService(NotificationManager.class).notify(1,note(lost?"Téléphone déclaré perdu. "+s.optString("lostMsg"):asked?"Recherche de ce téléphone en cours":"Position envoyée à votre compte"));
+  /* Économie : on ne lit que « k » (quelques octets). L'état complet n'est lu que si un ordre a été donné. */
+  String k=Api.rt(chemin+"/k",null,t).optString("v","null");
+  if(!k.equals(p.getString("k",""))){
+   JSONObject s=Api.rt(chemin,null,t);long r=s.optLong("ringAt");
+   if(r!=0&&r!=p.getLong("ring",0)){p.edit().putLong("ring",r).apply();if(Math.abs(System.currentTimeMillis()-r)<3600000)ui.post(this::ring);}
+   p.edit().putString("k",k).putBoolean("lost",s.optBoolean("lost")).putString("lmsg",s.optString("lostMsg")).putLong("askAt",s.optLong("askAt")).apply();
+  }
+  lost=p.getBoolean("lost",false);asked=Math.abs(System.currentTimeMillis()-p.getLong("askAt",0))<600000;
+  getSystemService(NotificationManager.class).notify(1,note(lost?"Téléphone déclaré perdu. "+p.getString("lmsg",""):asked?"Recherche de ce téléphone en cours":"Position envoyée à votre compte"));
   long last=p.getLong("ring",0);say("Connexion OK. Dernier ordre de sonnerie : "+(last==0?"aucun":hour(last)));
   Location l=loc;
   String num=numero();

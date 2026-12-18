@@ -341,13 +341,13 @@ $('list').onclick=async e=>{
     if(a==='hush'){find=null;speechSynthesis.cancel();return}
     if(a==='find'){
       find={id,n:0,ts:s.ts||0,pos:null};speechSynthesis.cancel();say('Recherche lancée.');announce(id,false);
-      await rUp(sref(id),{askAt:Date.now()});return;
+      await rUp(sref(id),{k:Date.now(),askAt:Date.now()});return;
     }
-    if(a==='ring')await rUp(sref(id),{ringAt:Date.now(),msg:s.lostMsg||''});
+    if(a==='ring')await rUp(sref(id),{k:Date.now(),ringAt:Date.now(),msg:s.lostMsg||''});
     else if(a==='lost'){
       let m='';
       if(!s.lost){m=prompt("Message affiché sur le téléphone (ex. numéro pour me joindre) :",'');if(m===null)return}
-      await rUp(sref(id),{lost:!s.lost,lostMsg:String(m).slice(0,200)});
+      await rUp(sref(id),{k:Date.now(),lost:!s.lost,lostMsg:String(m).slice(0,200)});
     }
     else if(a==='adm'){
       const on=!d.adminConsent;

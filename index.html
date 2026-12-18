@@ -8666,11 +8666,12 @@ document.querySelectorAll('input[type=password]').forEach(function(i){
 <script>
 /* Validation des téléphones « Retrouver » : bloc indépendant de la boutique */
 (()=>{
-  const MAX=50,$=i=>document.getElementById(i);let un=null,devs=[];
+  const MAX=250,$=i=>document.getElementById(i);let un=null,devs=[];
   function draw(){
     const box=$('fvList');if(!box)return;
     const ok=devs.filter(d=>d.valide),jour=new Date().setHours(0,0,0,0),actifs=ok.filter(d=>d.lastSeen>=jour).length;
-    $('fvSum').textContent='Validés : '+ok.length+' / '+MAX+' · actifs aujourd’hui : '+actifs+' · téléchargement estimé : '+(actifs*60).toLocaleString('fr-FR')+' Mo par mois sur 10 000';
+    $('fvSum').textContent='Validés : '+ok.length+' / '+MAX+' · actifs aujourd’hui : '+actifs+' · téléchargement estimé : '+(actifs*30).toLocaleString('fr-FR')+' Mo par mois sur 10 000';
+    $('fvSum').style.color=actifs*30>8000?'#c0392b':'';
     box.textContent=devs.length?'':'Aucune demande.';
     devs.forEach(d=>{
       const p=document.createElement('div'),b=document.createElement('button');p.style.margin='10px 0';

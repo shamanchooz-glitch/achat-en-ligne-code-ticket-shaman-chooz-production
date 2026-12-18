@@ -23,7 +23,7 @@ class Api{
   int code=h.getResponseCode(); if(code>=300)throw new Err(code);
   InputStream in=h.getInputStream();ByteArrayOutputStream o=new ByteArrayOutputStream();byte[] b=new byte[4096];
   for(int n;(n=in.read(b))>0;)o.write(b,0,n);
-  return new JSONObject(o.toString("UTF-8"));
+  String x=o.toString("UTF-8").trim();return x.startsWith("{")?new JSONObject(x):new JSONObject().put("v",x);
  }
  static JSONObject login(String mail,String pw)throws Exception{
   return http("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key="+KEY,
