@@ -24,15 +24,20 @@ public class Svc extends Service implements LocationListener{
    LocationManager lm=getSystemService(LocationManager.class);
    for(String s:new String[]{"gps","network"})try{lm.requestLocationUpdates(s,30000,0,this,Looper.getMainLooper());}catch(Exception e){}
    wl=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"shaman:suivi");wl.acquire();
-   new Thread(()->{for(int n=0;run;n++){try{alerteSms(n);}catch(Exception e){say("SMS : "+e.getMessage());}try{tick(n);}catch(Exception e){say("Erreur : "+e.getMessage());}SystemClock.sleep(60000);}}).start();
+   new Thread(()->{int m=0;for(int n=0;run;n++){
+    try{alerteSms(n);}catch(Exception e){say("SMS : "+e.getMessage());}
+    /* Mode économie : interrogation toutes les 5 min, chaque minute si perdu ou recherché. */
+    SharedPreferences pp=Api.p(this);boolean vite=pp.getBoolean("lost",false)||Math.abs(System.currentTimeMillis()-pp.getLong("askAt",0))<600000;
+    if(n%5==0||vite)try{tick(m++);}catch(Exception e){say("Erreur : "+e.getMessage());}
+    SystemClock.sleep(60000);}}).start();
   }
   return START_STICKY;
  }
  void tick(int n)throws Exception{
   SharedPreferences p=Api.p(this);String dev=p.getString("dev",null);if(dev==null){stopSelf();return;}
-  boolean ok=p.getBoolean("ok",false);if(!ok&&n%20!=0)return;
+  boolean ok=p.getBoolean("ok",false);if(!ok&&n%4!=0)return;
   String t=Api.token(this),path="/find_devices/"+dev;
-  if(n%(ok?180:20)==0)try{JSONObject f,d=Api.http(Api.URLB+Api.ROOT+path,null,null,t,false);f=d.getJSONObject("fields");ok=f.has("valide")&&f.getJSONObject("valide").optBoolean("booleanValue");p.edit().putBoolean("ok",ok).apply();}
+  if(n%(ok?36:4)==0)try{JSONObject f,d=Api.http(Api.URLB+Api.ROOT+path,null,null,t,false);f=d.getJSONObject("fields");ok=f.has("valide")&&f.getJSONObject("valide").optBoolean("booleanValue");p.edit().putBoolean("ok",ok).apply();}
   catch(Api.Err e){say("Serveur : "+e.getMessage());if(e.code==403||e.code==404){p.edit().remove("dev").apply();stopSelf();}return;}
   if(!ok){say("En attente de validation par l'administrateur");getSystemService(NotificationManager.class).notify(1,note("En attente de validation"));return;}
   boolean lost=false,asked=false;
@@ -50,7 +55,7 @@ public class Svc extends Service implements LocationListener{
   Location l=loc;
   String num=numero();
   /* Économie du quota : toutes les 15 min, ou tout de suite si perdu, recherché, déplacé ou puce changée. */
-  if(l!=null&&(lost||asked||sent==null||l.distanceTo(sent)>Math.max(150,l.getAccuracy()*2)||n%15==0||!num.equals(p.getString("envoye","")))){
+  if(l!=null&&(lost||asked||sent==null||l.distanceTo(sent)>Math.max(150,l.getAccuracy()*2)||n%3==0||!num.equals(p.getString("envoye","")))){
    int bat=getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
    Api.rt(chemin,new JSONObject().put("lat",l.getLatitude()).put("lng",l.getLongitude()).put("acc",(double)l.getAccuracy()).put("bat",bat).put("ts",l.getTime()).toString(),t);
    if(System.currentTimeMillis()-p.getLong("vu",0)>10800000){Api.patch(path,t,"lastSeen",System.currentTimeMillis());p.edit().putLong("vu",System.currentTimeMillis()).apply();}

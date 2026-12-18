@@ -340,7 +340,7 @@ $('list').onclick=async e=>{
     if(a==='ask'){if(confirm('Envoyer votre e-mail et le nom du téléphone à l’administrateur pour validation ?'))await updateDoc(doc(db,'find_devices',id),{demande:true});return}
     if(a==='hush'){find=null;speechSynthesis.cancel();return}
     if(a==='find'){
-      find={id,n:0,ts:s.ts||0,pos:null};speechSynthesis.cancel();say('Recherche lancée.');announce(id,false);
+      find={id,n:0,ts:s.ts||0,pos:null};speechSynthesis.cancel();say('Recherche lancée. Le téléphone peut mettre jusqu’à 5 minutes à répondre.');announce(id,false);
       await rUp(sref(id),{k:Date.now(),askAt:Date.now()});return;
     }
     if(a==='ring')await rUp(sref(id),{k:Date.now(),ringAt:Date.now(),msg:s.lostMsg||''});
