@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0B3D91">
+<title>Signaler un téléphone perdu ou volé — SHAMAN CHOOZ Wi-Fi</title>
+<style>
+:root{--bg:#f2f5fb;--card:#fff;--fg:#14213d;--mu:#5b667a;--ac:#0B3D91;--bd:#d6dbe6;--ok:#15803d;--ko:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#131d33;--fg:#eef2fb;--mu:#a7b3c9;--bd:#26365a}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header{background:linear-gradient(135deg,#0B3D91,#1653B8);color:#fff;padding:18px 16px;text-align:center}
+header h1{margin:0;font-size:20px}
+header p{margin:4px 0 0;font-size:13px;opacity:.92}
+main{max-width:480px;margin:auto;padding:12px 14px 40px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:12px 0}
+.mu{color:var(--mu);font-size:13.5px;line-height:1.5}
+label{display:block;font-size:13.5px;font-weight:600;margin:10px 0 4px}
+input[type=text],input[type=tel]{width:100%;padding:12px;border:1px solid var(--bd);border-radius:10px;background:transparent;color:var(--fg);font-size:15px}
+.consent{display:flex;gap:10px;align-items:flex-start;margin:14px 0;font-size:13.5px;line-height:1.45}
+.consent input{margin-top:3px}
+button{width:100%;padding:14px;border:0;border-radius:10px;font-weight:700;font-size:16px;background:var(--ac);color:#fff;margin-top:6px}
+button:disabled{opacity:.55}
+.msg{border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px;display:none}
+.msg.ok{display:block;background:rgba(21,128,61,.12);border:1px solid rgba(21,128,61,.3);color:var(--ok)}
+.msg.ko{display:block;background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);color:var(--ko)}
+.msg.wait{display:block;background:rgba(11,61,145,.08);border:1px solid var(--bd);color:var(--fg)}
+footer{text-align:center;font-size:12px;color:var(--mu);padding:10px 14px 30px}
+</style></head><body>
+<header>
+  <h1>📡 Téléphone introuvable ?</h1>
+  <p>SHAMAN CHOOZ Wi-Fi · signalement pendant une connexion</p>
+</header>
+<main>
+
+<div class="card">
+  <p class="mu">Si vous veniez de vous connecter au Wi-Fi <b>SHAMAN CHOOZ</b> et que vous ne retrouvez plus votre téléphone (perdu, oublié, ou volé), remplissez ce formulaire : la surveillance démarre tout de suite sur le radar Wi-Fi, et si ce téléphone a aussi l'application « Retrouver mon téléphone » avec votre accord, sa recherche est lancée en même temps.</p>
+
+  <label for="nom">Votre nom (pour vous identifier)</label>
+  <input id="nom" type="text" autocomplete="off" placeholder="Ex. : Awa">
+
+  <label for="ticket">Code du ticket Wi-Fi utilisé</label>
+  <input id="ticket" type="text" autocomplete="off" autocapitalize="characters" placeholder="Ex. : 5559">
+
+  <label for="phone">Numéro de téléphone utilisé pour l'achat</label>
+  <input id="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="Ex. : 07 00 00 00 00">
+
+  <p class="mu">Renseignez <b>au moins un</b> des deux champs ci-dessus — autant que vous pouvez, pour une recherche plus rapide.</p>
+
+  <label class="consent"><input type="checkbox" id="consent">
+    J'autorise SHAMAN CHOOZ à surveiller ce téléphone sur le radar Wi-Fi et, s'il est enregistré dans l'application « Retrouver mon téléphone » avec mon accord, à lancer sa recherche.
+  </label>
+
+  <button id="go" disabled>📨 Signaler et lancer la recherche</button>
+  <div id="msg" class="msg"></div>
+</div>
+
+</main>
+<footer>SHAMAN CHOOZ · ce signalement est transmis à l'administrateur du Wi-Fi, qui le traite dès que son espace est ouvert.</footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
+import { getFirestore, collection, addDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDvVEN68EduHLRZ_LVUfQCYjXTGs-A9ygQ",
+  authDomain: "achat-de-code-ticket-en-ligne.firebaseapp.com",
+  projectId: "achat-de-code-ticket-en-ligne",
+  storageBucket: "achat-de-code-ticket-en-ligne.firebasestorage.app",
+  messagingSenderId: "414028504193",
+  appId: "1:414028504193:web:f09cdd75e4398c9faf0180"
+};
+const app = initializeApp(firebaseConfig);
+const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] });
+const db = getFirestore(app);
+
+const $ = id => document.getElementById(id);
+const msg = (t, cls) => { const el = $('msg'); el.textContent = t; el.className = 'msg ' + cls; };
+
+function refresh() {
+  const n = $('nom').value.trim(), tk = $('ticket').value.trim(), ph = $('phone').value.replace(/\D/g, '');
+  $('go').disabled = !($('consent').checked && (tk || ph.length >= 8));
+}
+['nom', 'ticket', 'phone'].forEach(id => $(id).addEventListener('input', refresh));
+$('consent').addEventListener('change', refresh);
+
+let uid = null;
+onAuthStateChanged(auth, u => { uid = u ? u.uid : null; refresh(); });
+signInAnonymously(auth).catch(() => msg("Connexion impossible : vérifiez votre accès Internet puis réessayez.", 'ko'));
+
+$('go').addEventListener('click', async () => {
+  if (!uid) { msg("Un instant, la connexion démarre encore…", 'wait'); return; }
+  $('go').disabled = true;
+  const nom = $('nom').value.trim(), ticket = $('ticket').value.trim().toUpperCase(), phone = $('phone').value.replace(/\D/g, '');
+  try {
+    const data = { consent: true, uid, traite: false, createdAt: new Date() };
+    if (nom) data.nom = nom;
+    if (ticket) data.ticket = ticket;
+    if (phone.length >= 8) data.phone = phone;
+    const ref = await addDoc(collection(db, 'radar_signalements'), data);
+    msg("Signalement envoyé : la surveillance démarre. Gardez cette page ouverte pour voir le résultat dès que l'administrateur l'aura traité.", 'wait');
+    onSnapshot(doc(db, 'radar_signalements', ref.id), snap => {
+      const d = snap.data();
+      if (d && d.traite) msg(d.resultat || "Signalement traité.", 'ok');
+    });
+  } catch (e) {
+    $('go').disabled = false;
+    msg("Envoi impossible (" + (e.code || e.message) + "). Réessayez, ou contactez directement l'administrateur du Wi-Fi.", 'ko');
+  }
+});
+</script>
+</body></html>
