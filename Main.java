@@ -1,8 +1,8 @@
 package ci.shaman.retrouver;
-import android.Manifest; import android.app.Activity; import android.content.*; import android.net.Uri; import android.os.*; import android.provider.Settings; import android.widget.*;
+import android.Manifest; import android.app.Activity; import android.app.KeyguardManager; import android.app.admin.*; import android.content.*; import android.net.Uri; import android.os.*; import android.provider.Settings; import android.view.WindowManager; import android.widget.*;
 import org.json.*;
 public class Main extends Activity{
- EditText mail,pw,name,adr; LinearLayout telL,secL; CheckBox c1,c2,c3; TextView info,diag; LinearLayout box;
+ EditText mail,pw,name,adr; LinearLayout telL,secL; CheckBox c1,c2,c3,c4; TextView info,diag; LinearLayout box;
  final Handler h=new Handler(Looper.getMainLooper());
  final Runnable refresh=new Runnable(){public void run(){diag.setText(Api.p(Main.this).getString("diag","Aucune vérification pour le moment"));h.postDelayed(this,3000);}};
  public void onResume(){super.onResume();h.post(refresh);}
@@ -46,6 +46,8 @@ public class Main extends Activity{
   c1=add(new CheckBox(this),"Je suis le propriétaire de ce téléphone (obligatoire)");
   c2=add(new CheckBox(this),"J'accepte que sa position, son numéro, son modèle, son opérateur, son réseau et sa batterie soient enregistrés sur mon compte, même application fermée, et que ma demande (e-mail, nom et numéro du téléphone) soit envoyée à l'administrateur pour validation (obligatoire)");
   c3=add(new CheckBox(this),"J'autorise l'administrateur à voir la position et ces informations (facultatif)");
+  add(new TextView(this),"Verrouillage à distance (facultatif, fonctionnalité avancée) : si ce téléphone est déclaré perdu ou volé, verrouille l'écran et affiche un message pour qui le trouve. Ne fonctionne que si un code, schéma ou empreinte est déjà activé sur ce téléphone. Ne peut ni empêcher de l'éteindre, ni résister à une réinitialisation d'usine.");
+  c4=add(new CheckBox(this),"Autoriser le verrouillage à distance en cas de perte ou de vol (facultatif)");
   add(new Button(this),"Activer le suivi").setOnClickListener(v->{
    if(!c1.isChecked()||!c2.isChecked()){info.setText("Cochez les deux cases obligatoires.");return;}
    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION,"android.permission.POST_NOTIFICATIONS","android.permission.READ_PHONE_NUMBERS","android.permission.READ_PHONE_STATE",nums(secL).length()>0?"android.permission.SEND_SMS":Manifest.permission.ACCESS_COARSE_LOCATION},1);});
@@ -65,6 +67,7 @@ public class Main extends Activity{
   if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=0){info.setText("Autorisez la position précise.");return;}
   String m=mail.getText().toString().trim(),w=pw.getText().toString(),l=name.getText().toString().trim();
   boolean admin=c3.isChecked();
+  boolean verrou=c4.isChecked();
   String secours=nums(secL);
   String num=nums(telL);
   String hx=adr.getText().toString().toUpperCase().replaceAll("[^0-9A-F]","");
@@ -89,7 +92,41 @@ public class Main extends Activity{
    }catch(Exception e){res="Échec : vérifiez e-mail, mot de passe et Internet ("+e.getMessage()+")";}
    String out=res;runOnUiThread(()->{info.setText(out);if(out.startsWith("✅")){pw.setText("");startForegroundService(new Intent(this,Svc.class));
      if(Build.VERSION.SDK_INT>=29)requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},2);
-     try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception e){}}});
+     try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception e){}
+     if(verrou){try{
+       Intent di=new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
+       di.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN,new ComponentName(this,AdminRx.class));
+       di.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,"Permet à SHAMAN CHOOZ de verrouiller l'écran et d'afficher un message si ce téléphone est déclaré perdu ou volé. Nécessite qu'un code de verrouillage soit déjà activé sur ce téléphone.");
+       startActivityForResult(di,3);
+     }catch(Exception e){}}}});
   }).start();
  }
+ public void onActivityResult(int rq,int rc,Intent d){super.onActivityResult(rq,rc,d);
+  if(rq==3)info.setText(rc==RESULT_OK?"✅ Verrouillage à distance activé.":"Verrouillage à distance non activé (vous pouvez l'autoriser plus tard en réactivant le suivi).");
+ }
+}
+/* Reçoit l'activation de l'administration de l'appareil (ne fait rien d'autre : nécessaire pour utiliser DevicePolicyManager). */
+class AdminRx extends DeviceAdminReceiver{}
+/* Plein écran affiché par-dessus l'écran verrouillé quand le téléphone est déclaré perdu ou volé. Se ferme seul dès que « Retrouvé » est signalé. */
+class LockActivity extends Activity{
+ final Handler h=new Handler(Looper.getMainLooper());
+ final Runnable poll=new Runnable(){public void run(){
+   if(!Api.p(LockActivity.this).getBoolean("lost",false)){finish();return;}
+   h.postDelayed(this,3000);
+ }};
+ public void onCreate(Bundle b){super.onCreate(b);
+  getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON|WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON|WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
+  try{getSystemService(KeyguardManager.class).requestDismissKeyguard(this,null);}catch(Exception e){}
+  LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setGravity(1);l.setBackgroundColor(0xFFB00020);l.setPadding(60,160,60,60);
+  TextView t1=new TextView(this);t1.setText("⚠️ TÉLÉPHONE PERDU OU VOLÉ");t1.setTextColor(0xFFFFFFFF);t1.setTextSize(26);t1.setGravity(1);l.addView(t1);
+  String msg=Api.p(this).getString("lmsg","");
+  TextView t2=new TextView(this);t2.setText(msg.isEmpty()?"Merci de contacter le propriétaire de ce téléphone.":msg);t2.setTextColor(0xFFFFFFFF);t2.setTextSize(20);t2.setPadding(0,60,0,0);t2.setGravity(1);l.addView(t2);
+  setContentView(l);
+  h.post(poll);
+ }
+ public void onBackPressed(){}
+ protected void onPause(){super.onPause();
+  if(Api.p(this).getBoolean("lost",false))try{startActivity(new Intent(this,LockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(Exception e){}
+ }
+ protected void onDestroy(){super.onDestroy();h.removeCallbacks(poll);}
 }

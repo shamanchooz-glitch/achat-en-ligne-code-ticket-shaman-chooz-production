@@ -1,5 +1,5 @@
 package ci.shaman.retrouver;
-import android.app.*; import android.content.*; import android.location.*; import android.media.*; import android.os.*;
+import android.app.*; import android.app.admin.DevicePolicyManager; import android.content.*; import android.location.*; import android.media.*; import android.os.*;
 import android.net.*; import android.telephony.*; import java.util.List; import java.util.ArrayList;
 import org.json.*;
 public class Svc extends Service implements LocationListener{
@@ -38,6 +38,7 @@ public class Svc extends Service implements LocationListener{
     if(n%5==0||vite||neuf)try{tick(m++);}catch(Exception e){say("Erreur : "+e.getMessage());}
     boolean viteA=pp.getBoolean("lost",false)||Math.abs(System.currentTimeMillis()-pp.getLong("askAt",0))<600000;
     if(viteA&&!etait)grabFix();
+    if(pp.getBoolean("lost",false))ui.post(this::ecranPerdu);
     etait=viteA;
     SystemClock.sleep(viteA?15000:60000);}}).start();
   }
@@ -56,8 +57,10 @@ public class Svc extends Service implements LocationListener{
   String k=Api.rt(chemin+"/k",null,t).optString("v","null");
   if(!k.equals(p.getString("k",""))){
    JSONObject s=Api.rt(chemin,null,t);long r=s.optLong("ringAt");
+   boolean etaitPerdu=p.getBoolean("lost",false),maintenantPerdu=s.optBoolean("lost");
    if(r!=0&&r!=p.getLong("ring",0)){p.edit().putLong("ring",r).apply();if(Math.abs(System.currentTimeMillis()-r)<3600000)ui.post(this::ring);}
-   p.edit().putString("k",k).putBoolean("lost",s.optBoolean("lost")).putString("lmsg",s.optString("lostMsg")).putLong("askAt",s.optLong("askAt")).putLong("found",s.optLong("found")).apply();
+   p.edit().putString("k",k).putBoolean("lost",maintenantPerdu).putString("lmsg",s.optString("lostMsg")).putLong("askAt",s.optLong("askAt")).putLong("found",s.optLong("found")).apply();
+   if(maintenantPerdu&&!etaitPerdu)ui.post(this::verrouiller);
   }
   lost=p.getBoolean("lost",false);asked=Math.abs(System.currentTimeMillis()-p.getLong("askAt",0))<600000;
   getSystemService(NotificationManager.class).notify(1,note(lost?"Téléphone déclaré perdu. "+p.getString("lmsg",""):asked?"Recherche de ce téléphone en cours":"Position envoyée à votre compte"));
@@ -73,6 +76,14 @@ public class Svc extends Service implements LocationListener{
    sent=l;p.edit().putString("envoye",num).apply();
   }
  }
+ /* Verrouille l'écran (si un code existe déjà et que l'administration de l'appareil a été autorisée) et affiche le message plein écran. Rappelée régulièrement tant que « perdu » reste actif, pour résister à une fermeture du message. */
+ void ecranPerdu(){try{
+  DevicePolicyManager dpm=getSystemService(DevicePolicyManager.class);
+  ComponentName adminC=new ComponentName(this,AdminRx.class);
+  if(dpm!=null&&dpm.isAdminActive(adminC)){dpm.lockNow();startActivity(new Intent(this,LockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}
+ }catch(Exception e){}}
+ /* Déclenchée une seule fois, à l'instant où le téléphone est déclaré perdu : sonnerie + verrouillage. */
+ void verrouiller(){ring();ecranPerdu();}
  /* Dès qu'une recherche démarre : une position fraîche tout de suite, sans attendre le prochain relevé programmé (jusqu'à 30 s sinon). */
  void grabFix(){try{LocationManager lm=getSystemService(LocationManager.class);
   for(String s:new String[]{"gps","network"})try{lm.requestSingleUpdate(s,this,Looper.getMainLooper());}catch(Exception e){}
