@@ -34,6 +34,11 @@ jobs:
           X=${I##*.}; [ $X = jpeg ] && X=jpg
           mkdir -p "$P/src/main/res/drawable"
           cp "$I" "$P/src/main/res/drawable/icone.$X"
+          mkdir -p "$P/src/main/res/xml"
+          printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' \
+            '<device-admin xmlns:android="http://schemas.android.com/apk/res/android">' \
+            '<uses-policies><limit-password/><force-lock/></uses-policies>' \
+            '</device-admin>' > "$P/src/main/res/xml/device_admin.xml"
           M="maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }"
           printf '%s\n' "pluginManagement { repositories { google(); $M } }" \
             "dependencyResolutionManagement { repositories { google(); $M } }" \
