@@ -1784,7 +1784,12 @@ html[data-kind="frame"] .theme-ground::before{
             <button type="button" id="lpAndroid" class="lp-btn">📲 Lancer aussi dans l'application</button>
           </div>
           <div id="lpCands"></div>
-          <div class="card" id="lpSigCard" style="margin-top:10px"><h3 style="margin:0 0 6px;font-size:15px">🧾 Signalements des clients</h3><div id="lpSigLink" class="lp-note"></div><div id="lpSigList" class="lp-note">Aucun signalement pour l'instant.</div></div>
+          <div class="card" id="lpSigCard" style="margin-top:10px"><h3 style="margin:0 0 6px;font-size:15px">🧾 Signalements des clients</h3>
+            <p class="lp-note">Lien à partager avec vos clients (affiche, SMS, statut WhatsApp) :</p>
+            <input id="sigLink" readonly onclick="this.select()">
+            <div class="lp-tools"><button type="button" id="sigCopy" class="lp-btn">📋 Copier le lien</button><button type="button" id="sigShare" class="lp-btn">📤 Partager</button></div>
+            <div id="sigQr" style="margin-top:10px;display:inline-block;padding:8px;background:#fff;border-radius:10px;"></div>
+            <div id="lpSigList" class="lp-note" style="margin-top:10px">Aucun signalement pour l'instant.</div></div>
           <div class="lp-tools">
             <button type="button" id="lpNotif">🔔 Activer les alertes (écran allumé)</button>
             <button type="button" id="lpTest">🔊 Tester l'alarme</button>
@@ -7912,6 +7917,18 @@ window.__notifInit = function(){
 
   function beep(){try{const c=new(window.AudioContext||window.webkitAudioContext)();[0,.3,.6,.9].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=t%.6?660:990;g.gain.value=.25;o.start(c.currentTime+t);o.stop(c.currentTime+t+.2);});}catch(e){}}
   let alTimer=null;
+  /* Alertes radar avec écran maintenu allumé : bouton à bascule, se réactive automatiquement si l'écran se rallume ou l'onglet redevient visible. */
+  let alertsOn=false,alertsWL=null;
+  try{alertsOn=localStorage.getItem('shamanAlertsOn')==='1';}catch(x){}
+  function alertsLabel(btn){if(btn)btn.textContent=alertsOn?'🔕 Désactiver les alertes':'🔔 Activer les alertes (écran allumé)';}
+  async function alertsStart(){
+    try{alertsWL=await navigator.wakeLock.request('screen');alertsWL.addEventListener('release',()=>{alertsWL=null;});}catch(x){}
+    try{await Notification.requestPermission();}catch(x){}
+  }
+  function alertsStop(){try{alertsWL&&alertsWL.release();}catch(x){}alertsWL=null;}
+  document.addEventListener('visibilitychange',()=>{if(alertsOn&&document.visibilityState==='visible'&&!alertsWL)alertsStart();});
+  if(alertsOn)alertsStart();
+  setTimeout(()=>alertsLabel($('lpNotif')),500);
 const epel=v=>String(v||'').split('').join(' ');
 function infos(it,st){
 const l=st.l||[],a=st.a||[],ip=a[1]||(st.h&&st.h[1])||l[2]||(st.hist&&st.hist.ip)||'',code=a[0]||(st.hist&&st.hist.code)||it.ticket||'',d=st.w?sig(st.w):null;
@@ -8063,7 +8080,7 @@ const nm=up(it.name);if(nm)S.leases.forEach(r=>{if(up(r[1])===nm)add(r[0]);});
       if(now&&S.router&&dbLoaded&&(!it.last||Date.now()-(it.last.ts||0)>300000||was===false)&&Date.now()-lastSave>20000){it.last={lat:S.router.lat,lng:S.router.lng,r:zoneR(d),d:d,ts:Date.now()};changed=true;}
       sgTrack(it,now,d,st,()=>{changed=true;});
       if(now){const k=hex(st.k),n=st.l&&st.l[1];if(!(it.macs||[]).includes(k)){it.macs=(it.macs||[]).concat(k).slice(-5);changed=true;}if(n&&!it.name){it.name=n;changed=true;}}
-if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st));fired=true;}
+if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st));fired=true;bridgeSigPosition(it);}
       if(isClose&&!wasClose&&!fired)alarm(it,it.label+' est très proche de la borne Wi-Fi.',infos(it,st));
       S.on[it.id]=now;S.close[it.id]=isClose;
     });
@@ -8378,22 +8395,61 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     setInterval(()=>{render();refreshCodes();},30000);
   }
   /* Téléphone enregistré dans l'application dont un numéro correspond : lance sa recherche (comme le bouton 🔎 Rechercher de l'administrateur). */
-  function androidTrigger(phoneRaw){
+  function findFdByPhone(phoneRaw){
     const n=String(phoneRaw||'').replace(/\D/g,'').replace(/^225/,'');
     const list=window.__fdDevs||[];
-    const d=n.length>=8?list.find(x=>(x.label||'').replace(/\D/g,'').includes(n)):null;
+    return n.length>=8?list.find(x=>(x.label||'').replace(/\D/g,'').includes(n))||null:null;
+  }
+  function androidTrigger(phoneRaw){
+    const d=findFdByPhone(phoneRaw);
     if(!d||!window.__rtdb)return Promise.resolve(false);
     return window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:Date.now(),askAt:Date.now()})).then(()=>true).catch(()=>false);
+  }
+  /* Dès que la position de ce téléphone arrive dans l'application, elle est recopiée dans le signalement du client (que lui seul, et l'administrateur, peuvent lire). */
+  function bridgeAppPosition(sigId,d,afterTs){
+    if(!window.__rtdb||!window.__fb||!window.__db)return;
+    window.__rtdb().then(([R,x])=>{
+      let off=()=>{};
+      off=R.onValue(R.ref(x,'p/'+d.ownerUid+'/'+d.id),async snap=>{
+        const st=snap.val()||{};
+        if(!(st.ts>afterTs)||st.lat==null)return;
+        try{off();}catch(e){}
+        let addr='';
+        try{addr=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=fr&lat='+st.lat+'&lon='+st.lng).then(r=>r.json()).then(j=>j.display_name);}catch(e){}
+        const resultat='Position trouvée grâce à l\'application : '+(addr||('latitude '+st.lat.toFixed(5)+', longitude '+st.lng.toFixed(5)))+'.';
+        try{
+          const{doc,updateDoc}=window.__fb,db=window.__db;
+          await updateDoc(doc(db,'radar_signalements',sigId),{lat:st.lat,lng:st.lng,acc:st.acc==null?null:st.acc,bat:st.bat==null?null:st.bat,addr:addr||'',ts:st.ts,trouve:'app',resultat});
+        }catch(e){}
+      });
+      setTimeout(()=>{try{off();}catch(e){}},900000);
+    });
+  }
+  /* Idem pour une zone détectée seulement par le radar Wi-Fi (position approximative du routeur + rayon estimé du signal). */
+  function bridgeSigPosition(it){
+    if(!it||!it.sigId||!it.last||!window.__fb||!window.__db)return;
+    (async()=>{
+      let addr='';
+      try{addr=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=fr&lat='+it.last.lat+'&lon='+it.last.lng).then(r=>r.json()).then(j=>j.display_name);}catch(e){}
+      const resultat='Zone Wi-Fi retrouvée'+(addr?' : '+addr:'')+' (position approximative, à '+Math.round(it.last.r||50)+' m près).';
+      try{
+        const{doc,updateDoc}=window.__fb,db=window.__db;
+        await updateDoc(doc(db,'radar_signalements',it.sigId),{lat:it.last.lat,lng:it.last.lng,rad:Math.round(it.last.r||50),addr:addr||'',ts:it.last.ts,trouve:'wifi',resultat});
+      }catch(e){}
+    })();
   }
   /* Signalements envoyés par les clients (page signaler-vol-wifi.html) : traités dès que cette page admin est ouverte. */
   let sigUn=null,sigSeen=[];
   function renderSig(){
     const el=$('lpSigList');if(!el)return;
-    el.innerHTML=sigSeen.length?sigSeen.map(s=>'<div style="margin:4px 0">• '+E(s.nom||'Client')+(s.ticket?' — ticket '+E(s.ticket):s.phone?' — n° '+E(s.phone):'')+'<br><span style="opacity:.85">'+E(s.resultat||'en cours de traitement…')+'</span></div>').join(''):"Aucun signalement pour l'instant.";
-    const lk=$('lpSigLink');if(lk&&!lk.dataset.set){lk.dataset.set='1';lk.innerHTML='Lien à partager avec vos clients : <a href="signaler-vol-wifi.html" target="_blank" rel="noopener">signaler-vol-wifi.html</a>';}
+    el.innerHTML=sigSeen.length?sigSeen.map(s=>'<div style="margin:4px 0">• '+E(s.nom||'Client')+(s.ticket?' — ticket '+E(s.ticket):s.phone?' — n° '+E(s.phone):s.mac?' — '+E(fmac(s.mac)):s.deviceName?' — « '+E(s.deviceName)+' »':'')+'<br><span style="opacity:.85">'+E(s.resultat||'en cours de traitement…')+'</span></div>').join(''):"Aucun signalement pour l'instant.";
   }
+  const sigUrl=location.origin+location.pathname.replace(/[^/]*$/,'')+'signaler-vol-wifi.html';
+  let sigQrDone=false;
   function startSignalements(){
     if(sigUn||!(window.__fb&&window.__db&&window.__isAdminUser&&window.__isAdminUser()))return;
+    if($('sigLink'))$('sigLink').value=sigUrl;
+    if(!sigQrDone&&window.QRCode&&$('sigQr')){try{new QRCode($('sigQr'),{text:sigUrl,width:150,height:150});sigQrDone=true}catch(x){}}
     renderSig();
     const{collection,onSnapshot,query,where,doc,updateDoc}=window.__fb,db=window.__db;
     sigUn=onSnapshot(query(collection(db,'radar_signalements'),where('traite','==',false)),sn=>{
@@ -8402,14 +8458,18 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
         try{
           let cands=[];
           if(sig.mac&&hex(sig.mac).length===12)cands=[{mac:sig.mac,t:Date.now(),code:sig.ticket||''}];
-          else cands=await candidatesFor(sig.ticket,sig.phone);
+          else cands=await candidatesFor(sig.ticket,sig.phone,sig.deviceName);
           const mac=cands.length?cands.sort((a,b)=>b.t-a.t)[0].mac:'';
-          let note=mac?'Adresse Wi-Fi retrouvée ('+fmac(mac)+') : surveillance active, alarme dès qu\'il est à portée.':'Aucune adresse Wi-Fi trouvée pour l\'instant ; la surveillance démarre, l\'alarme sonnera dès que ce ticket ou ce numéro apparaîtra.';
-          if(!S.items.some(it=>(mac&&fmac(it.mac)===fmac(mac))||(sig.ticket&&it.ticket===up(sig.ticket))||(sig.phone&&it.phone===sig.phone))){
-            S.items.push({id:'s'+docu.id,label:sig.nom||'Signalé par un client',ticket:up(sig.ticket||''),phone:sig.phone||'',mac:fmac(mac),name:'',codes:[],since:Date.now()});
+          const d=findFdByPhone(sig.phone);
+          let note=mac?'Adresse Wi-Fi retrouvée ('+fmac(mac)+') : surveillance active, position dès qu\'il est à portée.':d?'Recherche lancée dans l\'application « Retrouver mon téléphone » : patientez, la position arrive sous peu.':'Aucune correspondance pour l\'instant ; la surveillance démarre, vous serez averti dès que ce ticket, ce numéro ou cet appareil apparaîtra.';
+          let it=S.items.find(x=>x.sigId===docu.id);
+          if(!it){
+            it=S.items.find(x=>(mac&&fmac(x.mac)===fmac(mac))||(sig.ticket&&x.ticket===up(sig.ticket))||(sig.phone&&x.phone===sig.phone));
+            if(it)it.sigId=docu.id;
+            else{it={id:'s'+docu.id,sigId:docu.id,label:sig.nom||'Signalé par un client',ticket:up(sig.ticket||''),phone:sig.phone||'',mac:fmac(mac),name:sig.deviceName||'',codes:[],since:Date.now()};S.items.push(it);}
             await save();
           }
-          if(await androidTrigger(sig.phone))note+=' Recherche également lancée dans l\'application « Retrouver mon téléphone ».';
+          if(d){bridgeAppPosition(docu.id,d,Date.now());await androidTrigger(sig.phone);note+=' Recherche également lancée dans l\'application « Retrouver mon téléphone ».';}
           await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat:note});
           sigSeen.unshift({...sig,resultat:note});sigSeen=sigSeen.slice(0,15);renderSig();
         }catch(e){
@@ -8427,12 +8487,14 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
 
   /* Recherche : ticket et/ou numéro -> adresse(s) MAC vues par le routeur */
   /* Coeur de la recherche (ticket et/ou téléphone → adresse(s) MAC vues par le routeur), réutilisé par la recherche manuelle, le collage rapide et les signalements des clients. */
-  async function candidatesFor(tkRaw,phoneRaw){
+  async function candidatesFor(tkRaw,phoneRaw,nameRaw){
     const tk=up(tkRaw||''),codes=new Set(tk?[tk]:[]),n=String(phoneRaw||'').replace(/\D/g,'').replace(/^225/,'');
     if(n.length>=8)(await phoneCodes(phoneRaw)).forEach(c=>codes.add(up(c)));
     const out={};
     S.hist.filter(r=>codes.has(up(r[2]))&&hex(r[5]).length===12).forEach(r=>{const k=hex(r[5]),t=hd(r[0],r[1]);if(!out[k]||t>out[k].t)out[k]={mac:r[5],t,code:r[2]};});
     S.act.filter(r=>codes.has(up(r[0]))&&hex(r[2]).length===12).forEach(r=>{out[hex(r[2])]={mac:r[2],t:Date.now(),code:r[0]};});
+    const nm=String(nameRaw||'').trim().toLowerCase();
+    if(nm.length>=2)(S.leases||[]).filter(r=>String(r[1]||'').toLowerCase().includes(nm)).forEach(r=>{const k=hex(r[0]);if(!out[k])out[k]={mac:r[0],t:r[3]||Date.now(),code:''};});
     return Object.values(out);
   }
   async function trouver(){
@@ -8470,9 +8532,12 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     }
     else if(t.id==='lpTest')alarm({label:'Test'},'Test de l\'alarme du radar de téléphone.');
     else if(t.id==='lpNotif'){
-      try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{});}catch(x){}
-      try{Notification.requestPermission().then(p=>{t.textContent=p==='granted'?'🔔 Alertes activées':'🔕 Refusées dans le navigateur';});}catch(x){t.textContent='🔔 Écran maintenu allumé';}
+      alertsOn=!alertsOn;try{localStorage.setItem('shamanAlertsOn',alertsOn?'1':'0');}catch(x){}
+      if(alertsOn)alertsStart();else alertsStop();
+      alertsLabel(t);
     }
+    else if(t.id==='sigCopy'){navigator.clipboard&&navigator.clipboard.writeText(sigUrl);t.textContent='✅ Copié';}
+    else if(t.id==='sigShare'){navigator.share?navigator.share({title:'Signaler un téléphone perdu',url:sigUrl}).catch(()=>{}):prompt('Lien à envoyer :',sigUrl);}
     else if(t.id==='lpAdd'){
       const mac=hex($('lpMac').value),tk=up($('lpTicket').value),ph=$('lpPhone').value.trim();
       if(mac&&mac.length!==12){$('lpErr').textContent='Adresse MAC incomplète (12 caractères).';return;}
