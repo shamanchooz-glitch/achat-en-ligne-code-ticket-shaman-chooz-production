@@ -38,7 +38,7 @@ public class Svc extends Service implements LocationListener{
     if(n%5==0||vite||neuf)try{tick(m++);}catch(Exception e){say("Erreur : "+e.getMessage());}
     boolean viteA=pp.getBoolean("lost",false)||Math.abs(System.currentTimeMillis()-pp.getLong("askAt",0))<600000;
     if(viteA&&!etait)grabFix();
-    if(pp.getBoolean("lost",false))ui.post(this::ecranPerdu);
+    if(pp.getBoolean("locked",false))ui.post(this::ecranPerdu);
     etait=viteA;
     SystemClock.sleep(viteA?15000:60000);}}).start();
   }
@@ -57,10 +57,10 @@ public class Svc extends Service implements LocationListener{
   String k=Api.rt(chemin+"/k",null,t).optString("v","null");
   if(!k.equals(p.getString("k",""))){
    JSONObject s=Api.rt(chemin,null,t);long r=s.optLong("ringAt");
-   boolean etaitPerdu=p.getBoolean("lost",false),maintenantPerdu=s.optBoolean("lost");
+   boolean etaitVerrou=p.getBoolean("locked",false),maintenantVerrou=s.optLong("lockAt")>s.optLong("found");
    if(r!=0&&r!=p.getLong("ring",0)){p.edit().putLong("ring",r).apply();if(Math.abs(System.currentTimeMillis()-r)<3600000)ui.post(this::ring);}
-   p.edit().putString("k",k).putBoolean("lost",maintenantPerdu).putString("lmsg",s.optString("lostMsg")).putLong("askAt",s.optLong("askAt")).putLong("found",s.optLong("found")).apply();
-   if(maintenantPerdu&&!etaitPerdu)ui.post(this::verrouiller);
+   p.edit().putString("k",k).putBoolean("lost",s.optBoolean("lost")).putBoolean("locked",maintenantVerrou).putString("lmsg",s.optString("lostMsg")).putLong("askAt",s.optLong("askAt")).putLong("found",s.optLong("found")).apply();
+   if(maintenantVerrou&&!etaitVerrou)ui.post(this::verrouiller);
   }
   lost=p.getBoolean("lost",false);asked=Math.abs(System.currentTimeMillis()-p.getLong("askAt",0))<600000;
   getSystemService(NotificationManager.class).notify(1,note(lost?"Téléphone déclaré perdu. "+p.getString("lmsg",""):asked?"Recherche de ce téléphone en cours":"Position envoyée à votre compte"));
