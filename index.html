@@ -8431,7 +8431,8 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
         const resultat='Position trouvée grâce à l\'application : '+(addr||('latitude '+st.lat.toFixed(5)+', longitude '+st.lng.toFixed(5)))+'.';
         if(sigId)try{
           const{doc,updateDoc}=window.__fb,db=window.__db;
-          await updateDoc(doc(db,'radar_signalements',sigId),{lat:st.lat,lng:st.lng,acc:st.acc==null?null:st.acc,bat:st.bat==null?null:st.bat,addr:addr||'',ts:st.ts,trouve:'app',resultat});
+          await updateDoc(doc(db,'radar_signalements',sigId),{lat:st.lat,lng:st.lng,acc:st.acc==null?null:st.acc,bat:st.bat==null?null:st.bat,addr:addr||'',ts:st.ts,trouve:'app',resultat,
+            modele:st.modele||'',oper:st.oper||'',net:st.net||'',num:st.num||''});
         }catch(e){}
         const el=$('lpErr');if(el)el.textContent=(label?label+' — ':'')+resultat+(heure?' Relevé le '+heure+'.':'');
         if(window.speechSynthesis){
@@ -8467,6 +8468,37 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
   }
   const sigUrl=location.origin+location.pathname.replace(/[^/]*$/,'')+'signaler-vol-wifi.html';
   let sigQrDone=false;
+  /* Fiche complète d'un appareil vu sur le Wi-Fi : mêmes informations que la fiche détaillée (nom, IP, téléphone d'achat, code, temps de connexion et de validité restants, temps déjà passé en ligne), réutilisées ici pour les signalements. */
+  async function ficheComplete(mac){
+    const k=hex(mac),l=S.leases.find(r=>hex(r[0])===k),h=S.hosts.find(r=>hex(r[0])===k);
+    const a=S.act.find(r=>hex(r[2])===k)||(h&&S.act.find(r=>!r[2]&&r[1]===h[1]));
+    const last=S.hist.filter(r=>hex(r[5])===k).sort((x,y)=>hd(y[0],y[1])-hd(x[0],x[1]))[0];
+    const code=(a&&a[0])||(last&&last[2])||'';
+    let t={},phone='';
+    if(code&&window.__fb&&window.__db)try{
+      const{collection,query,where,getDocs}=window.__fb,get=(col,f)=>getDocs(query(collection(window.__db,col),where(f,'==',code)));
+      const[tt,oo]=await Promise.all([get('tickets','code'),get('orders','ticketCode')]);
+      tt.forEach(d=>t=d.data());oo.forEach(d=>{if(d.data().phone)phone=d.data().phone;});
+    }catch(e){}
+    const f=window.__forfaitParCle&&window.__forfaitParCle(t.forfaitId);
+    const age=S.ts.active?(Date.now()-S.ts.active)/1000:Infinity,fresh=age<180,el=fresh?age:0;
+    const session=a?secs(a[3])+el:0,total=a?secs(a[7])+session:0,left=a&&secs(a[4])?secs(a[4])-el:null;
+    let valid=null,approx=false;
+    const used=t.usedAt&&t.usedAt.toMillis?t.usedAt.toMillis():0;
+    if(typeof t.expireMs==='number')valid=(t.expireMs-Date.now())/1000;
+    else if(used&&f){valid=(used+f.dureeMs-Date.now())/1000;approx=true;}
+    else if(left!==null&&f&&(!f.connexionMs||left>f.connexionMs/1000)){valid=left;approx=true;}
+    let conn=null;
+    if(a&&f&&f.connexionMs){conn=f.connexionMs/1000-total;if(valid!==null)conn=Math.min(conn,valid);}
+    else if(left!==null)conn=left;
+    else if(a&&f)conn=valid;
+    return{mac:fmac(k),nom:(l&&l[1])||'',ip:(a&&a[1])||(h&&h[1])||(l&&l[2])||'',
+      phone:phone||t.vendPhone||'',code,live:!!a,
+      connReste:conn==null?null:Math.max(0,Math.round(conn)),
+      validReste:valid==null?null:Math.round(valid),validApprox:approx,
+      totalLigne:a?Math.round(total):null,sessionLigne:a?Math.round(session):null,
+      forfait:(t&&t.forfait)||''};
+  }
   function startSignalements(){
     if(sigUn||!(window.__fb&&window.__db&&window.__isAdminUser&&window.__isAdminUser()))return;
     if($('sigLink'))$('sigLink').value=sigUrl;
@@ -8490,8 +8522,19 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
             else{it={id:'s'+docu.id,sigId:docu.id,label:sig.nom||'Signalé par un client',ticket:up(sig.ticket||''),phone:sig.phone||'',mac:fmac(mac),name:sig.deviceName||'',codes:[],since:Date.now()};S.items.push(it);}
             await save();
           }
-          if(d){await lancerRechercheComplete(d,docu.id,sig.nom);note+=' Recherche, sonnerie, verrouillage et déclaration « perdu » lancés automatiquement dans l\'application (avec votre numéro affiché pour vous contacter).';}
-          await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat:note});
+          let extra={};
+          if(mac)try{
+            const fi=await ficheComplete(mac);
+            extra={mac:fi.mac,ip:fi.ip,code:fi.code,live:best.live,
+              connReste:fi.connReste,validReste:fi.validReste,validApprox:fi.validApprox,
+              totalLigne:fi.totalLigne,sessionLigne:fi.sessionLigne,
+              nomAppareil:fi.nom,forfait:fi.forfait,telAchat:fi.phone};
+          }catch(e){}
+          if(d){
+            await lancerRechercheComplete(d,docu.id,sig.nom);
+            note+=' Recherche, sonnerie, verrouillage et déclaration « perdu » lancés automatiquement dans l\'application (avec votre numéro affiché pour vous contacter).';
+          }
+          await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat:note,...extra});
           sigSeen.unshift({...sig,resultat:note});sigSeen=sigSeen.slice(0,15);renderSig();
         }catch(e){
           const resultat="Erreur de traitement : ouvrez l'espace administrateur pour réessayer.";

@@ -125,29 +125,49 @@ let uid = null;
 onAuthStateChanged(auth, u => { uid = u ? u.uid : null; refresh(); });
 signInAnonymously(auth).catch(() => msg("Connexion impossible : vérifiez votre accès Internet puis réessayez.", 'ko'));
 
+const clockFr = s => { s = Math.max(0, Math.round(s)); const j = s / 86400 | 0, h = s % 86400 / 3600 | 0, m = s % 3600 / 60 | 0; return (j ? j + ' j ' : '') + (j || h ? h + ' h ' : '') + m + ' min'; };
 function showResult(d) {
   msg(d.resultat || "Signalement traité.", 'ok');
-  if (d.lat == null) return;
-  $('map').src = mapUrl(d.lat, d.lng);
-  $('map').style.display = 'block';
-  $('mapLink').href = 'https://www.google.com/maps/dir/?api=1&destination=' + d.lat + ',' + d.lng;
-  $('mapLink').style.display = 'inline-block';
   const heure = d.ts ? new Date(d.ts).toLocaleString('fr-FR', { timeZone: 'Africa/Abidjan', dateStyle: 'full', timeStyle: 'medium' }) + ' (heure d\u2019Abidjan)' : '';
   const lignes = [];
-  if (d.addr) lignes.push(['Lieu', d.addr]);
-  lignes.push(['Coordonnées GPS', d.lat.toFixed(6) + ', ' + d.lng.toFixed(6)]);
-  if (d.rad) lignes.push(['Précision', 'à ' + d.rad + ' m près']);
-  if (d.acc) lignes.push(['Précision GPS', Math.round(d.acc) + ' m']);
-  if (d.bat != null) lignes.push(['Batterie', d.bat + ' %']);
+  if (d.lat != null) {
+    if (d.addr) lignes.push(['Lieu', d.addr]);
+    lignes.push(['Coordonnées GPS', d.lat.toFixed(6) + ', ' + d.lng.toFixed(6)]);
+    if (d.rad) lignes.push(['Précision', 'à ' + d.rad + ' m près']);
+    if (d.acc) lignes.push(['Précision GPS', Math.round(d.acc) + ' m']);
+    if (d.bat != null) lignes.push(['Batterie', d.bat + ' %']);
+  }
+  if (d.modele) lignes.push(['Modèle du téléphone', d.modele]);
+  if (d.oper || d.net) lignes.push(['Opérateur / réseau', (d.oper || '—') + ' / ' + (d.net || '—')]);
+  if (d.live != null) lignes.push(['Connexion au Wi-Fi', d.live ? 'En ce moment' : 'Pas en ce moment']);
+  if (d.ip) lignes.push(['Adresse IP', d.ip]);
+  if (d.mac) lignes.push(['Adresse MAC', d.mac]);
+  if (d.nomAppareil) lignes.push(['Nom sur le réseau', d.nomAppareil]);
+  if (d.code) lignes.push(['Code de connexion', d.code]);
+  if (d.forfait) lignes.push(['Forfait', d.forfait]);
+  if (d.telAchat) lignes.push(['Téléphone utilisé à l\u2019achat', d.telAchat]);
+  if (d.connReste != null) lignes.push(['Temps de connexion restant', clockFr(d.connReste)]);
+  if (d.validReste != null) lignes.push(['Validité restante', d.validReste <= 0 ? 'Expirée' : (d.validApprox ? '\u2248 ' : '') + clockFr(d.validReste)]);
+  if (d.sessionLigne != null) lignes.push(['Session en cours', clockFr(d.sessionLigne)]);
+  if (d.totalLigne != null) lignes.push(['Temps total en ligne', clockFr(d.totalLigne)]);
   if (heure) lignes.push(['Relevé le', heure]);
   $('resInfos').innerHTML = lignes.map(l => '<div class="resline"><span>' + l[0] + '</span><b>' + String(l[1]).replace(/</g, '') + '</b></div>').join('');
 
+  if (d.lat != null) {
+    $('map').src = mapUrl(d.lat, d.lng);
+    $('map').style.display = 'block';
+    $('mapLink').href = 'https://www.google.com/maps/dir/?api=1&destination=' + d.lat + ',' + d.lng;
+    $('mapLink').style.display = 'inline-block';
+  }
+
   if (!window.speechSynthesis) return;
-  const phrases = [d.trouve === 'app' ? 'Position trouvée grâce à l\u2019application.' : 'Zone retrouvée sur le radar Wi-Fi.'];
+  const phrases = [d.trouve === 'app' ? 'Position trouvée grâce à l\u2019application.' : d.lat != null ? 'Zone retrouvée sur le radar Wi-Fi.' : d.live != null ? (d.live ? 'Ce téléphone est actuellement connecté à votre Wi-Fi.' : 'Ce téléphone s\u2019est connecté à votre Wi-Fi, mais ne l\u2019est plus en ce moment.') : 'Aucune correspondance pour l\u2019instant.'];
   if (d.addr) phrases.push('Lieu : ' + d.addr + '.');
-  phrases.push('Coordonnées : latitude ' + d.lat.toFixed(6) + ', longitude ' + d.lng.toFixed(6) + '.');
+  if (d.lat != null) phrases.push('Coordonnées : latitude ' + d.lat.toFixed(6) + ', longitude ' + d.lng.toFixed(6) + '.');
   if (d.rad) phrases.push('Position approximative, à ' + d.rad + ' mètres près.');
   if (d.bat != null) phrases.push('Batterie à ' + d.bat + ' pour cent.');
+  if (d.ip) phrases.push('Adresse IP : ' + d.ip + '.');
+  if (d.validReste != null) phrases.push(d.validReste <= 0 ? 'Sa validité Wi-Fi est expirée.' : 'Il lui reste ' + clockFr(d.validReste) + ' de validité.');
   if (heure) phrases.push('Relevé le ' + heure + '.');
   speechSynthesis.cancel();
   phrases.forEach(t => { const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = .95; speechSynthesis.speak(u); });
