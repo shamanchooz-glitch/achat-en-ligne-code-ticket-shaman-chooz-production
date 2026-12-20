@@ -8478,11 +8478,11 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
         const sig=docu.data();
         try{
           let cands=[];
-          if(sig.mac&&hex(sig.mac).length===12)cands=[{mac:sig.mac,t:Date.now(),code:sig.ticket||''}];
+          if(sig.mac&&hex(sig.mac).length===12)cands=[{mac:sig.mac,t:Date.now(),code:sig.ticket||'',live:true}];
           else cands=await candidatesFor(sig.ticket,sig.phone,sig.deviceName);
-          const mac=cands.length?cands.sort((a,b)=>b.t-a.t)[0].mac:'';
+          const best=cands.length?cands.sort((a,b)=>b.t-a.t)[0]:null,mac=best?best.mac:'';
           const d=findFdByPhone(sig.phone);
-          let note=mac?'Adresse Wi-Fi retrouvée ('+fmac(mac)+') : surveillance active, position dès qu\'il est à portée.':d?'Recherche lancée dans l\'application « Retrouver mon téléphone » : patientez, la position arrive sous peu.':'Aucune correspondance pour l\'instant ; la surveillance démarre, vous serez averti dès que ce ticket, ce numéro ou cet appareil apparaîtra.';
+          let note=mac?(best.live?'Il est actuellement connecté à votre Wi-Fi : surveillance active, dans la zone.':'Il s\'est connecté à votre Wi-Fi '+ago(best.t)+' ; peut-être plus dans la zone à présent. Surveillance active, vous serez averti s\'il revient.')+' Sans l\'application installée, seule une zone approximative est possible, pas une position GPS exacte.':d?'Recherche lancée dans l\'application « Retrouver mon téléphone » : patientez, la position arrive sous peu.':'Aucune correspondance pour l\'instant ; la surveillance démarre, vous serez averti dès que ce ticket, ce numéro ou cet appareil apparaîtra.';
           let it=S.items.find(x=>x.sigId===docu.id);
           if(!it){
             it=S.items.find(x=>(mac&&fmac(x.mac)===fmac(mac))||(sig.ticket&&x.ticket===up(sig.ticket))||(sig.phone&&x.phone===sig.phone));
@@ -8512,10 +8512,10 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     const tk=up(tkRaw||''),codes=new Set(tk?[tk]:[]),n=String(phoneRaw||'').replace(/\D/g,'').replace(/^225/,'');
     if(n.length>=8)(await phoneCodes(phoneRaw)).forEach(c=>codes.add(up(c)));
     const out={};
-    S.hist.filter(r=>codes.has(up(r[2]))&&hex(r[5]).length===12).forEach(r=>{const k=hex(r[5]),t=hd(r[0],r[1]);if(!out[k]||t>out[k].t)out[k]={mac:r[5],t,code:r[2]};});
-    S.act.filter(r=>codes.has(up(r[0]))&&hex(r[2]).length===12).forEach(r=>{out[hex(r[2])]={mac:r[2],t:Date.now(),code:r[0]};});
+    S.hist.filter(r=>codes.has(up(r[2]))&&hex(r[5]).length===12).forEach(r=>{const k=hex(r[5]),t=hd(r[0],r[1]);if(!out[k]||t>out[k].t)out[k]={mac:r[5],t,code:r[2],live:false};});
+    S.act.filter(r=>codes.has(up(r[0]))&&hex(r[2]).length===12).forEach(r=>{out[hex(r[2])]={mac:r[2],t:Date.now(),code:r[0],live:true};});
     const nm=String(nameRaw||'').trim().toLowerCase();
-    if(nm.length>=2)(S.leases||[]).filter(r=>String(r[1]||'').toLowerCase().includes(nm)).forEach(r=>{const k=hex(r[0]);if(!out[k])out[k]={mac:r[0],t:r[3]||Date.now(),code:''};});
+    if(nm.length>=2)(S.leases||[]).filter(r=>String(r[1]||'').toLowerCase().includes(nm)).forEach(r=>{const k=hex(r[0]);if(!out[k])out[k]={mac:r[0],t:r[3]||Date.now(),code:'',live:(S.act||[]).some(a=>hex(a[2])===k)};});
     return Object.values(out);
   }
   async function trouver(){
