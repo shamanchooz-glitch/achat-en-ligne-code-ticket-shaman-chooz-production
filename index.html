@@ -8469,7 +8469,24 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     })();
   }
   /* Signalements envoyés par les clients (page signaler-vol-wifi.html) : traités dès que cette page admin est ouverte. */
-  let sigUn=null,sigSeen=[];
+  let sigUn=null,sigSeen=[],sigCmdUn=null,sigCmdTm=null,sigCmdDocs=[];
+  const sigBusy=new Set();
+  /* La liste des téléphones enregistrés (autorisés par leur propriétaire) se charge juste après l'ouverture : on l'attend avant de chercher le téléphone d'un signalement. */
+  async function attendreFd(){for(let i=0;i<30&&!window.__fdDevs;i++)await new Promise(r=>setTimeout(r,200));}
+  function relaisAlarme(){
+    sigCmdDocs.forEach(async docu=>{
+      const sig=docu.data(),at=sig.alarmeCmdAt||0,cle='c'+docu.id+'_'+at;
+      if(!(at>(sig.alarmeRelayAt||0))||sigBusy.has(cle))return;
+      sigBusy.add(cle);
+      try{
+        const d=findFdByPhone(sig.phone);
+        if(!d||!window.__rtdb)return;
+        const on=sig.alarmeCmd==='on',n=Date.now(),[R,x]=await window.__rtdb();
+        await R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),on?{k:n,ringAt:n,msg:''}:{k:n,ringAt:0});
+        await window.__fb.updateDoc(window.__fb.doc(window.__db,'radar_signalements',docu.id),{alarmeEtat:on?'on':'off',alarmeRelayAt:Date.now()});
+      }catch(e){}finally{sigBusy.delete(cle);}
+    });
+  }
   function renderSig(){
     const el=$('lpSigList');if(!el)return;
     el.innerHTML=sigSeen.length?sigSeen.map(s=>'<div style="margin:4px 0">• '+E(s.nom||'Client')+(s.ticket?' — ticket '+E(s.ticket):s.phone?' — n° '+E(s.phone):s.mac?' — '+E(fmac(s.mac)):s.deviceName?' — « '+E(s.deviceName)+' »':'')+'<br><span style="opacity:.85">'+E(s.resultat||'en cours de traitement…')+'</span></div>').join(''):"Aucun signalement pour l'instant.";
@@ -8515,8 +8532,10 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     const{collection,onSnapshot,query,where,doc,updateDoc}=window.__fb,db=window.__db;
     sigUn=onSnapshot(query(collection(db,'radar_signalements'),where('traite','==',false)),sn=>{
       sn.docs.forEach(async docu=>{
+        if(sigBusy.has(docu.id))return;sigBusy.add(docu.id);
         const sig=docu.data();
         try{
+          await attendreFd();
           let cands=[];
           if(sig.mac&&hex(sig.mac).length===12)cands=[{mac:sig.mac,t:Date.now(),code:sig.ticket||'',live:true}];
           else cands=await candidatesFor(sig.ticket,sig.phone,sig.deviceName);
@@ -8538,23 +8557,27 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
               totalLigne:fi.totalLigne,sessionLigne:fi.sessionLigne,
               nomAppareil:fi.nom,forfait:fi.forfait,telAchat:fi.phone};
           }catch(e){}
+          let alarmeOk=false;
           if(d){
-            await lancerRechercheComplete(d,docu.id,sig.nom);
-            note+=' Recherche, sonnerie, verrouillage et déclaration « perdu » lancés automatiquement dans l\'application (avec votre numéro affiché pour vous contacter).';
+            alarmeOk=await lancerRechercheComplete(d,docu.id,sig.nom);
+            note+=alarmeOk?' Recherche, alarme sonore avec voix off, verrouillage et déclaration « perdu » lancés automatiquement dans l\'application (avec votre numéro affiché pour vous contacter). L\'alarme ne se coupe que depuis le téléphone qui a lancé la recherche.':' Impossible de lancer la recherche dans l\'application pour l\'instant (vérifiez les règles Realtime Database).';
           }
-          await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat:note,...extra});
+          await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat:note,...extra,...(alarmeOk?{alarmeDispo:true,alarmeEtat:'on'}:{})});
           sigSeen.unshift({...sig,resultat:note});sigSeen=sigSeen.slice(0,15);renderSig();
         }catch(e){
           const resultat="Erreur de traitement : ouvrez l'espace administrateur pour réessayer.";
           try{await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat});}catch(e2){}
           sigSeen.unshift({...sig,resultat});sigSeen=sigSeen.slice(0,15);renderSig();
-        }
+        }finally{sigBusy.delete(docu.id);}
       });
     },()=>{});
+    /* Ordres « activer / désactiver l'alarme » envoyés par le téléphone qui a lancé la recherche : relayés ici vers le téléphone recherché (vérifiés toutes les 10 s). */
+    sigCmdUn=onSnapshot(query(collection(db,'radar_signalements'),where('alarmeCmdAt','>',0)),sn=>{sigCmdDocs=sn.docs;relaisAlarme();},()=>{});
+    if(!sigCmdTm)sigCmdTm=setInterval(relaisAlarme,10000);
   }
   const route=()=>{if(location.hash==='#admin-telephone'){start();startSignalements();if(started)render();}else if(window.__isAdminUser&&window.__isAdminUser()){start();startSignalements();}};
   window.addEventListener('hashchange',route);window.addEventListener('firebase-ready',route);
-  window.addEventListener('auth-changed',()=>{unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];if(sigUn){sigUn();sigUn=null;}started=false;firstLoad=true;route();});
+  window.addEventListener('auth-changed',()=>{unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];if(sigUn){sigUn();sigUn=null;}if(sigCmdUn){sigCmdUn();sigCmdUn=null;}if(sigCmdTm){clearInterval(sigCmdTm);sigCmdTm=null;}started=false;firstLoad=true;route();});
   route();
 
   /* Recherche : ticket et/ou numéro -> adresse(s) MAC vues par le routeur */
@@ -8774,7 +8797,7 @@ if(!nom&&!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entre
   }
   function mk(id){
     const el=document.createElement('div');el.className='fd-card';el.dataset.id=id;
-    el.innerHTML='<div><b class="ti"></b> <span class="fd-lost"></span></div><div class="lp-note ow"></div><div class="fd-map"></div><div class="lp-tools"><button type="button" class="lp-btn lp-main fd-full">⛶ Plein écran HD</button></div><div class="lp-note pos"></div><div class="lp-note info2"></div><div class="lp-tools"><button type="button" class="lp-btn" data-fdfind="'+id+'">🔎 Rechercher</button> <button type="button" class="lp-btn" data-fdring="'+id+'">🔔 Sonnerie</button> <button type="button" class="lp-btn fd-lostbtn" data-fdlost="'+id+'"></button></div><div class="lp-tools"><button type="button" class="lp-btn" data-fdradar="'+id+'">📡 Surveiller sur le radar Wi-Fi</button> <button type="button" class="lp-btn" data-fd="'+id+'">Révoquer</button></div>';
+    el.innerHTML='<div><b class="ti"></b> <span class="fd-lost"></span></div><div class="lp-note ow"></div><div class="fd-map"></div><div class="lp-tools"><button type="button" class="lp-btn lp-main fd-full">⛶ Plein écran HD</button></div><div class="lp-note pos"></div><div class="lp-note info2"></div><div class="lp-tools"><button type="button" class="lp-btn" data-fdfind="'+id+'">🔎 Rechercher</button> <button type="button" class="lp-btn" data-fdring="'+id+'">🔔 Activer l’alarme</button> <button type="button" class="lp-btn fd-lostbtn" data-fdlost="'+id+'"></button></div><div class="lp-tools"><button type="button" class="lp-btn" data-fdradar="'+id+'">📡 Surveiller sur le radar Wi-Fi</button> <button type="button" class="lp-btn" data-fd="'+id+'">Révoquer</button></div>';
     el.querySelector('.fd-full').onclick=()=>window.ShamanCarte.open(()=>{
       const s=st[id]||{},la=num(s.lat),ln=num(s.lng),d=devs.find(x=>x.id===id)||{};
       return la===null||ln===null?[]:[{lat:la,lng:ln,r:num(s.acc)||0,color:'#16a34a',icon:'📱',label:d.label||'Téléphone'}];
@@ -8787,6 +8810,7 @@ if(!nom&&!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entre
     q('.fd-lost').textContent=s.lost?'· DÉCLARÉ PERDU'+(s.lostMsg?' — '+s.lostMsg:''):'';
     q('.ow').textContent='Propriétaire : '+(d.ownerEmail||'—')+' · accès autorisé le '+(d.adminConsentAt?new Date(d.adminConsentAt).toLocaleDateString('fr-FR'):'—');
     const lb=q('.fd-lostbtn');if(lb)lb.textContent=s.lost?'✅ Marquer retrouvé':'🚨 Déclarer perdu';
+    const rb=q('[data-fdring]');if(rb)rb.textContent=(s.ringAt&&!(s.found&&s.found>=s.ringAt))?'🔕 Désactiver l’alarme':'🔔 Activer l’alarme';
     const i2=[];if(s.num){const np=/^(NP|SR):/.test(s.num),nv=s.num.replace(/^(NP|SR):/,'');i2.push(np?(s.num.indexOf('NP:')===0?'⚠️ PUCE CHANGÉE'+(nv?' · 📞 '+nv:' (numéro illisible)'):'⚠️ PUCE RETIRÉE'):'📞 '+nv)}
     if(s.modele)i2.push(s.modele+(s.sys?', '+s.sys:''));
     if(s.oper||s.net)i2.push((s.oper||'opérateur inconnu')+' · '+(s.net||'réseau inconnu'));
@@ -8840,11 +8864,12 @@ if(!nom&&!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entre
     }
     else if(t.dataset.fdring){
       const id=t.dataset.fdring,d=devs.find(x=>x.id===id),s=st[id]||{};if(!d)return;
-      window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),ringAt:Date.now(),msg:s.lostMsg||''})).catch(e=>alert('Action impossible : '+(e.code||e.message)));
+      const on=!!(s.ringAt&&!(s.found&&s.found>=s.ringAt)),n=Date.now();
+      window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),on?{k:n,ringAt:0}:{k:n,ringAt:n,msg:s.lostMsg||''})).catch(e=>alert('Action impossible : '+(e.code||e.message)));
     }
     else if(t.dataset.fdlost){
       const id=t.dataset.fdlost,d=devs.find(x=>x.id===id),s=st[id]||{};if(!d)return;
-      if(s.lost){window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),found:Date.now(),lost:false})).catch(e=>alert('Action impossible : '+(e.code||e.message)));}
+      if(s.lost){const n=Date.now();window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:n,found:n,lost:false,ringAt:0})).catch(e=>alert('Action impossible : '+(e.code||e.message)));}
       else{const m=prompt('Message affiché sur le téléphone (ex. un numéro pour joindre le propriétaire) :','');if(m===null)return;
        window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),lost:true,lostMsg:String(m).slice(0,200)})).catch(e=>alert('Action impossible : '+(e.code||e.message)));}
     }

@@ -33,7 +33,6 @@ button.link{border:0;padding:6px 0;font-weight:500;font-size:14px;text-decoratio
 a.btn{display:inline-block;padding:11px 14px;border-radius:10px;font-weight:600;font-size:15px;text-decoration:none;background:var(--ac);color:#fff;margin:6px 0}
 #lostBar{display:none;background:#b91c1c;color:#fff;padding:12px 14px;text-align:center;font-weight:600}
 #ov{position:fixed;inset:0;background:#b91c1c;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:9;font-size:20px}
-#ov button{margin-top:20px;font-size:18px;background:#fff;color:#b91c1c;border:0}
 </style></head><body>
 <header>
   <h1>📍 Retrouver mon téléphone</h1>
@@ -81,7 +80,7 @@ a.btn{display:inline-block;padding:11px 14px;border-radius:10px;font-weight:600;
 </section>
 </main>
 
-<div id="ov"><div id="ovt"></div><button id="stop">Arrêter la sonnerie</button></div>
+<div id="ov"><div id="ovt"></div></div>
 
 <script type="module">
 import{getDatabase,ref as rref,onValue,update as rUp,remove as rDel}from"https://www.gstatic.com/firebasejs/10.13.0/firebase-database.js";
@@ -177,7 +176,7 @@ function setTimer(){
 }
 
 /* ---------- réaction sur CE téléphone : sonnerie et mode perdu ---------- */
-let ac=null,ringIv=null,ringTo=null;
+let ac=null,ringIv=null,sirTo=null,vibIv=null,ringing=false,ringTxt='';
 function paintAudio(){const b=document.querySelector('[data-a="audio"]');if(b)b.hidden=!!(ac&&ac.state==='running')}
 function unlockAudio(){
   try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().then(paintAudio,()=>{})}catch(e){}
@@ -236,35 +235,72 @@ function watch(id){
   if(dire)announce(id,neuf);
 }
 
+const alarmeActive=s=>!!(s&&s.ringAt&&!(s.found&&s.found>=s.ringAt));
 function onState(id){
   watch(id);
   if(id!==myId)return;const s=st[id]||{};
   if(s.askAt&&s.askAt!==lastAsk&&Date.now()-s.askAt<3600000){lastAsk=s.askAt;report()}
   const bar=$('lostBar');
   if(s.lost){bar.textContent='📵 Ce téléphone est déclaré perdu.'+(s.lostMsg?' '+s.lostMsg:'');bar.style.display='block'}else bar.style.display='none';
-  if(s.ringAt&&s.ringAt!==lastRing){lastRing=s.ringAt;localStorage.setItem('fd_ring',String(lastRing));ring(s.msg||s.lostMsg)}
+  /* Alarme : elle sonne tant que le téléphone qui a lancé la recherche ne l'a pas coupée (ringAt = 0) ; aucun bouton d'arrêt ici. */
+  if(alarmeActive(s)&&Date.now()-s.ringAt<86400000)ring(s.msg||s.lostMsg,!!s.lost);
+  else if(ringing)stopRing();
   setTimer();
+  draw();
 }
-function ring(m){
+/* Numéros de téléphone lus deux chiffres par deux chiffres pour que la voix off soit claire */
+function clair(m){
+  return String(m).replace(/\+?\d[\d .]{6,}\d/g,x=>{
+    let d=x.replace(/\D/g,''),pre=x.charAt(0)==='+'?'plus ':'';
+    if(pre&&d.startsWith('225')&&d.length>3){pre+='225, ';d=d.slice(3)}
+    return pre+(d.match(/\d{1,2}/g)||[]).join(', ');
+  });
+}
+function ring(m,perdu){
+  ringTxt=(perdu?'Attention. Ce téléphone a été déclaré perdu ou volé. ':'Attention. Ce téléphone est recherché par son propriétaire. ')+(m?clair(m):'Merci de contacter le propriétaire de ce téléphone.');
   const t=$('ovt');t.textContent='';
-  const b=document.createElement('b');b.textContent='🔔 Ce téléphone est recherché par son propriétaire';t.appendChild(b);
+  const b=document.createElement('b');b.textContent=perdu?'📵 Téléphone déclaré perdu ou volé':'🔔 Ce téléphone est recherché par son propriétaire';t.appendChild(b);
   if(m){t.appendChild(document.createElement('br'));t.appendChild(document.createElement('br'));t.appendChild(document.createTextNode(m))}
   $('ov').style.display='flex';
-  clearInterval(ringIv);
+  if(ringing)return;
+  ringing=true;
+  try{navigator.vibrate&&navigator.vibrate([500,250,500,250,500])}catch(e){}
+  clearInterval(vibIv);vibIv=setInterval(()=>{try{navigator.vibrate&&navigator.vibrate([500,250,500,250,500])}catch(e){}},3000);
+  phaseSirene();
+}
+/* Phase 1 : sirène forte */
+function phaseSirene(){
+  if(!ringing)return;
+  clearInterval(ringIv);clearTimeout(sirTo);
   try{
     if(ac&&ac.state==='suspended')ac.resume();
     let n=0;
     const beep=()=>{if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.connect(g);g.connect(ac.destination);o.frequency.value=n++%2?660:990;g.gain.value=1;o.start();o.stop(ac.currentTime+.25)};
     beep();ringIv=setInterval(beep,500);
   }catch(e){}
-  try{navigator.vibrate&&navigator.vibrate(Array(30).fill([500,250]).flat())}catch(e){}
-  clearTimeout(ringTo);ringTo=setTimeout(stopRing,60000);
+  sirTo=setTimeout(phaseVoix,6000);
+}
+/* Phase 2 : la voix off dit tout le message exactement, puis la sirène repart */
+function phaseVoix(){
+  if(!ringing)return;
+  clearInterval(ringIv);ringIv=null;clearTimeout(sirTo);
+  if(!window.speechSynthesis){sirTo=setTimeout(phaseSirene,1500);return}
+  let wd=null,fait=false;
+  const suite=()=>{if(fait)return;fait=true;clearTimeout(wd);if(ringing)sirTo=setTimeout(phaseSirene,800)};
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(ringTxt);u.lang='fr-FR';u.rate=.9;u.volume=1;u.onend=suite;u.onerror=suite;
+    wd=setTimeout(suite,60000);
+    speechSynthesis.speak(u);
+  }catch(e){suite()}
 }
 function stopRing(){
-  $('ov').style.display='none';clearInterval(ringIv);ringIv=null;clearTimeout(ringTo);
+  ringing=false;
+  $('ov').style.display='none';
+  clearInterval(ringIv);ringIv=null;clearTimeout(sirTo);clearInterval(vibIv);vibIv=null;
+  try{speechSynthesis.cancel()}catch(e){}
   try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}
 }
-$('stop').onclick=stopRing;
 
 /* ---------- enregistrement de CE téléphone (2 consentements) ---------- */
 $('reg').onclick=async()=>{
@@ -295,7 +331,7 @@ function mk(id){
     +'<div class="mu selfnote" hidden>Ce téléphone envoie sa position toutes les minutes tant que cette page reste ouverte.</div>'
     + '<div class="mu val"></div><button data-a="ask">📨 Demander la validation</button>'
     +'<div><button data-a="find" class="p">🔎 Rechercher (voix off)</button><button data-a="hush">⏹ Arrêter la voix</button><button data-a="found">✅ Retrouvé (arrêter les SMS)</button></div><div class="mu report" style="white-space:pre-line"></div><div class="mu infos"></div>'
-    +'<div><button data-a="ring">🔔 Faire sonner</button><button data-a="lost"></button><button data-a="lock">🔒 Verrouiller le téléphone</button><button data-a="adm"></button><button data-a="audio" hidden>🔊 Activer la sonnerie sur ce téléphone</button><button data-a="del">🗑 Retirer</button></div>';
+    +'<div><button data-a="ring"></button><button data-a="lost"></button><button data-a="lock">🔒 Verrouiller le téléphone</button><button data-a="adm"></button><button data-a="audio" hidden>🔊 Activer la sonnerie sur ce téléphone</button><button data-a="del">🗑 Retirer</button></div>';
   el.querySelector('.full').onclick=()=>window.ShamanCarte.open(()=>{
     const s=st[id]||{},la=num(s.lat),ln=num(s.lng),d=devs.find(x=>x.id===id)||{};
     return la===null||ln===null?[]:[{lat:la,lng:ln,r:num(s.acc)||0,color:'#2563eb',icon:'📱',label:d.label||'Téléphone'}];
@@ -319,6 +355,10 @@ function paint(el,d,s){
     const g=l.cloneNode();g.href='https://www.google.com/maps/dir/?api=1&destination='+la+','+ln;g.textContent='🧭 Itinéraire';p.append(' · ',g);
   }else p.textContent="Aucune position reçue pour l'instant.";
   q('[data-a="lost"]').textContent=s.lost?'✅ Retrouvé':'🔒 Marquer perdu';
+  q('[data-a="ring"]').textContent=alarmeActive(s)?'🔕 Désactiver l’alarme':'🔔 Activer l’alarme';
+  /* Sur le téléphone recherché lui-même (perdu ou en alarme), aucun bouton ne permet de couper l'alarme ni de se déclarer retrouvé. */
+  const verrou=me&&(!!s.lost||alarmeActive(s));
+  ['ring','found','lost','del'].forEach(k=>{q('[data-a="'+k+'"]').hidden=verrou});
   q('[data-a="adm"]').textContent=d.adminConsent?"🚫 Retirer l'accès admin":"👁 Autoriser l'admin";
   const c=puce(s.num);q('.infos').textContent=[c.t==='NP:'?'⚠️ PUCE CHANGÉE · 📞 '+(c.v||'numéro illisible'):c.t==='SR:'?'⚠️ PUCE RETIRÉE':c.v&&'📞 '+c.v,s.modele,s.sys,s.oper,s.net].filter(Boolean).join(' · ');
   q('.val').textContent=d.valide?'✅ Validé':d.demande?'⏳ En attente de validation':'Non validé';q('[data-a=ask]').hidden=!!(d.valide||d.demande);
@@ -339,17 +379,22 @@ async function doAction(id,a){
   try{
     if(a==='audio'){unlockAudio();return}
     if(a==='ask'){if(confirm('Envoyer votre e-mail et le nom du téléphone à l’administrateur pour validation ?'))await updateDoc(doc(db,'find_devices',id),{demande:true});return}
-    if(a==='found'){await rUp(sref(id),{k:Date.now(),found:Date.now(),lost:false});say('Alertes SMS arrêtées. Téléphone déverrouillé.');return}
+    if(a==='found'){const n=Date.now();await rUp(sref(id),{k:n,found:n,lost:false,ringAt:0});say('Téléphone retrouvé. Alarme et alertes SMS arrêtées. Téléphone déverrouillé.');return}
     if(a==='hush'){find=null;speechSynthesis.cancel();return}
     if(a==='find'){
       find={id,n:0,ts:s.ts||0,pos:null};speechSynthesis.cancel();say('Recherche lancée. Le téléphone peut mettre jusqu’à 5 minutes à répondre.');announce(id,false);
       await rUp(sref(id),{k:Date.now(),askAt:Date.now()});return;
     }
-    if(a==='ring')await rUp(sref(id),{k:Date.now(),ringAt:Date.now(),msg:s.lostMsg||''});
+    if(a==='ring'){
+      const on=alarmeActive(s),n=Date.now();
+      await rUp(sref(id),on?{k:n,ringAt:0}:{k:n,ringAt:n,msg:s.lostMsg||''});
+      say(on?'Alarme désactivée sur le téléphone recherché.':'Alarme activée : le téléphone recherché sonne fort et parle.');
+    }
     else if(a==='lost'){
       let m='';
       if(!s.lost){m=prompt("Message affiché sur le téléphone (ex. numéro pour me joindre) :",'');if(m===null)return}
-      await rUp(sref(id),{k:Date.now(),lost:!s.lost,lostMsg:String(m).slice(0,200)});
+      const n=Date.now();
+      await rUp(sref(id),s.lost?{k:n,lost:false,found:n,ringAt:0,lostMsg:''}:{k:n,lost:true,lostMsg:String(m).slice(0,200)});
     }
     else if(a==='lock'){
       if(!confirm("Verrouiller ce téléphone à distance ? Cela ne fonctionne que si vous avez autorisé le verrouillage dans l'application, et seulement si ce téléphone a déjà un code, un schéma ou une empreinte pour le déverrouiller."))return;
@@ -433,7 +478,7 @@ $('list').onclick=e=>{
     const el=document.createElement('div');el.id='chd';
     el.innerHTML='<div class="m"></div><div class="t"><div class="i">Chargement de la carte…</div><button data-a="close" aria-label="Fermer">✕</button></div>'
       +'<div class="s"><button data-a="in" aria-label="Agrandir">＋</button><button data-a="out" aria-label="Réduire">－</button><button data-a="fit" aria-label="Recentrer">🎯</button><button data-a="me" aria-label="Ma position">🔵</button><button data-a="mes" aria-label="Mesurer une distance">📏</button><button data-a="set" aria-label="Réglages">⚙️</button></div>'
-      +(id?'<div class="s s2"><button data-a="lost" aria-label="Marquer perdu ou retrouvé">🔒</button><button data-a="ring" aria-label="Faire sonner très fort">🔔</button><button data-a="voice" aria-label="Rechercher en voix off">🔎</button><button data-a="found" aria-label="Retrouvé, arrêter les SMS">✅</button><button data-a="lock" aria-label="Verrouiller le téléphone">🔐</button></div>':'')
+      +(id?'<div class="s s2"><button data-a="lost" aria-label="Marquer perdu ou retrouvé">🔒</button><button data-a="ring" aria-label="Activer ou désactiver l'alarme">🔔</button><button data-a="voice" aria-label="Rechercher en voix off">🔎</button><button data-a="found" aria-label="Retrouvé, arrêter les SMS">✅</button><button data-a="lock" aria-label="Verrouiller le téléphone">🔐</button></div>':'')
       +'<div class="p" hidden><b>Image</b>'
       +[['lum','☀️ Lumière',60,200],['con','◐ Contraste',60,200],['sat','🎨 Couleurs',0,220]].map(r=>'<label>'+r[1]+' <span data-v="'+r[0]+'"></span><input type="range" data-k="'+r[0]+'" min="'+r[2]+'" max="'+r[3]+'" step="5"></label>').join('')
       +'<button data-a="net">✨ Image nette</button> <button data-a="raz">↺ Origine</button>'
@@ -555,6 +600,19 @@ document.querySelectorAll('input[type=password]').forEach(function(i){
   if(s.textAlign==='center')i.style.setProperty('padding-left','52px','important');
   b.type='button';b.textContent='👁️';b.setAttribute('aria-label','Afficher ou masquer le mot de passe');
   b.style.cssText=['position:absolute','right:4px','top:50%','transform:translateY(-50%)','width:44px','height:36px','margin:0','padding:0','border:0','background:transparent','box-shadow:none','animation:none','font-size:22px','line-height:36px','cursor:pointer'].join(' !important;')+' !important';
+  b.onclick=function(){var voir=i.type==='password';i.type=voir?'text':'password';b.textContent=voir?'🔒':'👁️';};
+});
+</script>
+<script>
+/* Œil / cadenas : afficher ou masquer chaque mot de passe */
+document.querySelectorAll('input[type=password]').forEach(function(i){
+  var s=getComputedStyle(i),w=document.createElement('div'),b=document.createElement('button');
+  w.style.cssText='position:relative;width:100%;margin:'+s.marginTop+' 0 '+s.marginBottom+' 0';
+  i.parentNode.insertBefore(w,i);w.appendChild(i);w.appendChild(b);
+  i.style.setProperty('margin','0','important');
+  i.style.setProperty('padding-right','52px','important');
+  b.type='button';b.textContent='👁️';b.setAttribute('aria-label','Afficher ou masquer le mot de passe');
+  b.style.cssText=['position:absolute','right:4px','top:50%','transform:translateY(-50%)','width:44px','height:36px','margin:0','padding:0','border:0','background:transparent','box-shadow:none','font-size:22px','line-height:36px','cursor:pointer'].join(' !important;')+' !important';
   b.onclick=function(){var voir=i.type==='password';i.type=voir?'text':'password';b.textContent=voir?'🔒':'👁️';};
 });
 </script>

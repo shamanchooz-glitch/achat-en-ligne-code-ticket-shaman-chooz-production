@@ -149,12 +149,14 @@ service cloud.firestore {
         && request.auth.token.firebase.sign_in_provider == 'password'
         && d.ownerUid == request.auth.uid;
     }
+    //   demande = le propriétaire demande la validation ; valide / valideAt = décision de l'administrateur (jamais écrits par le client)
     match /find_devices/{devId} {
       allow read: if fdOwner(resource.data)
-        || (isAdmin() && resource.data.adminConsent == true);
+        || (isAdmin() && (resource.data.adminConsent == true || resource.data.demande == true));
       allow create: if fdOwner(request.resource.data)
-        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerEmail', 'label', 'consent', 'consentAt', 'adminConsent', 'adminConsentAt', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerEmail', 'label', 'consent', 'consentAt', 'adminConsent', 'adminConsentAt', 'createdAt', 'demande'])
         && request.resource.data.keys().hasAll(['ownerUid', 'label', 'consent', 'consentAt', 'adminConsent', 'adminConsentAt', 'createdAt'])
+        && (!('demande' in request.resource.data) || request.resource.data.demande == true)
         && request.resource.data.consent == true
         && request.resource.data.consentAt is number
         && request.resource.data.adminConsent is bool
@@ -162,9 +164,12 @@ service cloud.firestore {
         && strOk(request.resource.data.label, 1, 60)
         && (!('ownerEmail' in request.resource.data) || strOk(request.resource.data.ownerEmail, 0, 120))
         && request.resource.data.createdAt == request.time;
-      // Le propriétaire peut seulement : renommer, activer/retirer l'accès de l'administrateur, mettre à jour « dernière activité »
+      // L'administrateur valide ou suspend un téléphone (valide / valideAt) : rien d'autre
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['valide', 'valideAt']);
+      // Le propriétaire peut seulement : renommer, activer/retirer l'accès de l'administrateur, demander la validation, mettre à jour « dernière activité »
       allow update: if fdOwner(resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen', 'adminConsent', 'adminConsentAt', 'label'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen', 'adminConsent', 'adminConsentAt', 'label', 'demande'])
         && request.resource.data.adminConsent is bool
         && (request.resource.data.adminConsentAt == null || request.resource.data.adminConsentAt is number)
         && strOk(request.resource.data.label, 1, 60)
@@ -198,6 +203,34 @@ service cloud.firestore {
       allow create, update: if docId == 'state' && fdOwner(parentDev()) && stateOk();
       allow delete: if docId == 'state'
         && (fdOwner(parentDev()) || (isAdmin() && parentDev().adminConsent == true));
+    }
+
+    // ---------- Signalements « Téléphone introuvable ? » (page signaler-vol-wifi.html) ----------
+    // Un client (connecté anonymement) crée SON signalement et peut le relire. Il ne peut ensuite modifier que la commande
+    // d'alarme (alarmeCmd = 'on' / 'off') : c'est le téléphone qui a lancé la recherche qui active ou coupe l'alarme du téléphone recherché.
+    // L'administrateur (espace ouvert) traite le signalement, écrit le résultat et relaie la commande d'alarme.
+    match /radar_signalements/{sigId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['consent', 'uid', 'traite', 'createdAt', 'nom', 'ticket', 'phone', 'mac', 'deviceName', 'type'])
+        && request.resource.data.keys().hasAll(['consent', 'uid', 'traite', 'createdAt'])
+        && request.resource.data.consent == true
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.traite == false
+        && request.resource.data.createdAt is timestamp
+        && (!('nom' in request.resource.data) || strOk(request.resource.data.nom, 1, 60))
+        && (!('ticket' in request.resource.data) || strOk(request.resource.data.ticket, 1, 30))
+        && (!('phone' in request.resource.data) || strOk(request.resource.data.phone, 8, 25))
+        && (!('mac' in request.resource.data) || strOk(request.resource.data.mac, 11, 30))
+        && (!('deviceName' in request.resource.data) || strOk(request.resource.data.deviceName, 1, 60))
+        && (!('type' in request.resource.data) || strOk(request.resource.data.type, 1, 20));
+      allow get: if isAdmin() || isOwner();
+      allow list: if isAdmin();
+      allow update: if isAdmin()
+        || (isOwner()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alarmeCmd', 'alarmeCmdAt'])
+            && request.resource.data.alarmeCmd in ['on', 'off']
+            && request.resource.data.alarmeCmdAt is number);
+      allow delete: if isAdmin();
     }
 
     // ---------- Anniversaires ----------

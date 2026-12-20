@@ -43,7 +43,7 @@ footer a{color:var(--ac)}
   <p class="mu">Si vous veniez de vous connecter au Wi-Fi <b>SHAMAN CHOOZ</b> et que vous ne retrouvez plus votre téléphone (perdu, oublié, ou volé), remplissez ce que vous pouvez ci-dessous — <b>un seul renseignement suffit</b> — et la recherche démarre toute seule : sur le radar Wi-Fi, et dans l'application « Retrouver mon téléphone » si ce numéro y est enregistré avec l'accord du propriétaire.</p>
 
   <label for="nom">Votre nom</label>
-  <input id="nom" type="text" autocomplete="off" placeholder="Ex. : Awa">
+  <input id="nom" type="text" maxlength="60" autocomplete="off" placeholder="Ex. : Awa">
 
   <label for="type">Comment étiez-vous connecté ?</label>
   <select id="type">
@@ -54,17 +54,17 @@ footer a{color:var(--ac)}
   </select>
 
   <label for="ticket">Code du ticket Wi-Fi (s'il y en a un)</label>
-  <input id="ticket" type="text" autocomplete="off" autocapitalize="characters" placeholder="Ex. : 5559">
+  <input id="ticket" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" placeholder="Ex. : 5559">
 
   <label for="phone">Numéro de téléphone utilisé pour la connexion</label>
-  <input id="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="Ex. : 07 00 00 00 00">
+  <input id="phone" type="tel" inputmode="tel" maxlength="25" autocomplete="off" placeholder="Ex. : 07 00 00 00 00">
 
   <details>
     <summary>Vous connaissez d'autres détails ? Touchez ici</summary>
     <label for="deviceName">Nom du téléphone affiché sur le Wi-Fi</label>
-    <input id="deviceName" type="text" autocomplete="off" placeholder="Ex. : iPhone de Awa">
+    <input id="deviceName" type="text" maxlength="60" autocomplete="off" placeholder="Ex. : iPhone de Awa">
     <label for="mac">Adresse MAC du téléphone</label>
-    <input id="mac" type="text" autocomplete="off" autocapitalize="characters" placeholder="Ex. : AA:BB:CC:DD:EE:FF">
+    <input id="mac" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" placeholder="Ex. : AA:BB:CC:DD:EE:FF">
     <p class="mu">Elle se trouve dans Réglages → À propos du téléphone → État → Adresse Wi-Fi.</p>
   </details>
 
@@ -81,6 +81,12 @@ footer a{color:var(--ac)}
   <a id="mapLink" class="maplink" target="_blank" rel="noopener" style="display:none">🧭 Ouvrir dans Maps</a>
 </div>
 
+<div class="card" id="alarm" style="display:none">
+  <p class="mu" id="alarmTxt"></p>
+  <button id="alarmBtn" type="button">🔕 Désactiver l'alarme</button>
+  <p class="mu">Le téléphone recherché sonne fort et dit son message à voix haute, sans aucun bouton d'arrêt : <b>seul ce bouton, sur le téléphone qui a lancé la recherche, peut l'activer ou la couper</b>. Si l'alarme ne répond pas, appelez le 07 48 93 56 86.</p>
+</div>
+
 <div class="card">
   <p class="mu">Ce téléphone a l'application installée et vous voulez le rechercher directement ? <a href="retrouver-mon-telephone.html">Ouvrez « Retrouver mon téléphone » →</a></p>
 </div>
@@ -95,7 +101,7 @@ footer a{color:var(--ac)}
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
-import { getFirestore, collection, addDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+import { getFirestore, collection, addDoc, doc, onSnapshot, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
 
 const firebaseConfig = {
@@ -111,6 +117,13 @@ const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, brow
 const db = getFirestore(app);
 
 const $ = id => document.getElementById(id);
+const errTxt = e => {
+  const c = (e && e.code) || '';
+  if (c === 'unavailable' || c === 'auth/network-request-failed' || !navigator.onLine) return "Pas de connexion Internet. Vérifiez votre réseau puis réessayez.";
+  if (c === 'permission-denied') return "Le signalement n'a pas pu être enregistré (accès refusé : permission-denied). Réessayez dans un instant, ou appelez directement l'administrateur du Wi-Fi au 07 48 93 56 86.";
+  return "Envoi impossible (" + (c || (e && e.message) || 'erreur') + "). Réessayez, ou appelez directement l'administrateur du Wi-Fi au 07 48 93 56 86.";
+};
+const sayFr = t => { if (!window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = .95; speechSynthesis.speak(u); };
 const msg = (t, cls) => { const el = $('msg'); el.textContent = t; el.className = 'msg ' + cls; };
 const mapUrl = (la, ln) => 'https://www.openstreetmap.org/export/embed.html?bbox=' + [ln - .004, la - .003, ln + .004, la + .003].join(',') + '&layer=mapnik&marker=' + la + ',' + ln;
 
@@ -123,7 +136,7 @@ $('consent').addEventListener('change', refresh);
 
 let uid = null;
 onAuthStateChanged(auth, u => { uid = u ? u.uid : null; refresh(); });
-signInAnonymously(auth).catch(() => msg("Connexion impossible : vérifiez votre accès Internet puis réessayez.", 'ko'));
+signInAnonymously(auth).catch(e => msg(e && e.code === 'auth/operation-not-allowed' ? "Connexion anonyme non activée dans Firebase (Authentication > Méthode de connexion > Anonyme). Appelez l'administrateur au 07 48 93 56 86." : "Connexion impossible : vérifiez votre accès Internet puis réessayez.", 'ko'));
 
 const clockFr = s => { s = Math.max(0, Math.round(s)); const j = s / 86400 | 0, h = s % 86400 / 3600 | 0, m = s % 3600 / 60 | 0; return (j ? j + ' j ' : '') + (j || h ? h + ' h ' : '') + m + ' min'; };
 function showResult(d) {
@@ -169,17 +182,39 @@ function showResult(d) {
   if (d.ip) phrases.push('Adresse IP : ' + d.ip + '.');
   if (d.validReste != null) phrases.push(d.validReste <= 0 ? 'Sa validité Wi-Fi est expirée.' : 'Il lui reste ' + clockFr(d.validReste) + ' de validité.');
   if (heure) phrases.push('Relevé le ' + heure + '.');
+  if (d.alarmeDispo && (d.alarmeEtat || 'on') === 'on') phrases.push('Une alarme sonne fort sur le téléphone recherché. Quand vous l\u2019avez retrouvé, touchez le bouton Désactiver l\u2019alarme sur cette page.');
   speechSynthesis.cancel();
   phrases.forEach(t => { const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = .95; speechSynthesis.speak(u); });
 }
 
+let sigId = null, lastKey = '', spokenCmd = 0;
+function paintAlarm(d) {
+  const box = $('alarm');
+  if (!d.alarmeDispo) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  const cmdAt = d.alarmeCmdAt || 0, relay = d.alarmeRelayAt || 0, pending = cmdAt > relay;
+  const cible = pending ? d.alarmeCmd : (d.alarmeEtat || 'on');
+  $('alarmTxt').textContent = pending
+    ? (cible === 'off' ? "Ordre « désactiver l'alarme » envoyé… en attente de la confirmation du téléphone." : "Ordre « activer l'alarme » envoyé… en attente de la confirmation du téléphone.")
+    : (cible === 'on' ? "🔔 L'alarme sonne fort sur le téléphone recherché, avec la voix off." : "🔕 L'alarme est désactivée sur le téléphone recherché.");
+  $('alarmBtn').textContent = cible === 'on' ? "🔕 Désactiver l'alarme" : "🔔 Activer l'alarme";
+  if (!pending && cmdAt && cmdAt !== spokenCmd) { spokenCmd = cmdAt; sayFr(cible === 'on' ? "Alarme activée sur le téléphone recherché." : "Alarme désactivée sur le téléphone recherché."); }
+}
+$('alarmBtn').addEventListener('click', async () => {
+  if (!sigId) return;
+  try {
+    const snapEtat = $('alarmBtn').textContent.indexOf('Désactiver') >= 0 ? 'off' : 'on';
+    await updateDoc(doc(db, 'radar_signalements', sigId), { alarmeCmd: snapEtat, alarmeCmdAt: Date.now() });
+  } catch (e) { $('alarmTxt').textContent = errTxt(e); }
+});
+
 $('go').addEventListener('click', async () => {
   if (!uid) { msg("Un instant, la connexion démarre encore…", 'wait'); return; }
   $('go').disabled = true;
-  const nom = $('nom').value.trim(), ticket = $('ticket').value.trim().toUpperCase(), phone = $('phone').value.replace(/\D/g, ''),
-        mac = $('mac').value.trim(), deviceName = $('deviceName').value.trim(), type = $('type').value;
+  const nom = $('nom').value.trim().slice(0, 60), ticket = $('ticket').value.trim().toUpperCase().slice(0, 30), phone = $('phone').value.replace(/\D/g, '').slice(0, 25),
+        mac = $('mac').value.trim().slice(0, 30), deviceName = $('deviceName').value.trim().slice(0, 60), type = $('type').value;
   try {
-    const data = { consent: true, uid, traite: false, createdAt: new Date() };
+    const data = { consent: true, uid, traite: false, createdAt: serverTimestamp() };
     if (nom) data.nom = nom;
     if (ticket) data.ticket = ticket;
     if (phone.length >= 8) data.phone = phone;
@@ -187,14 +222,18 @@ $('go').addEventListener('click', async () => {
     if (deviceName) data.deviceName = deviceName;
     if (type) data.type = type;
     const ref = await addDoc(collection(db, 'radar_signalements'), data);
+    sigId = ref.id;
     msg("Signalement envoyé : la recherche démarre. Gardez cette page ouverte pour voir le résultat, la carte et l'entendre dès qu'il arrive.", 'wait');
     onSnapshot(doc(db, 'radar_signalements', ref.id), snap => {
       const d = snap.data();
-      if (d && d.traite) showResult(d);
-    });
+      if (!d || !d.traite) return;
+      const key = [d.resultat, d.ts, d.lat, d.lng, d.live, d.trouve].join('|');
+      if (key !== lastKey) { lastKey = key; showResult(d); }
+      paintAlarm(d);
+    }, e => msg(errTxt(e), 'ko'));
   } catch (e) {
     $('go').disabled = false;
-    msg("Envoi impossible (" + (e.code || e.message) + "). Réessayez, ou contactez directement l'administrateur du Wi-Fi.", 'ko');
+    msg(errTxt(e), 'ko');
   }
 });
 </script>

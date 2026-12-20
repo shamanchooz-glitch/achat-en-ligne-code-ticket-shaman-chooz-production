@@ -104,3 +104,13 @@ Les offres gratuites changent : vérifiez les conditions actuelles avant de choi
 ## À savoir
 Cet outil est réservé à l'administrateur majeur. Téléchargez uniquement ce dont vous avez le droit de faire une
 copie (vos propres vidéos, contenus libres, licences qui le permettent).
+
+---
+
+## Téléphone introuvable : signalement, alarme et règles Firebase (mise à jour du 20 déc. 2026)
+
+- **Erreur « permission-denied » sur la page de signalement** : la collection `radar_signalements` n'avait aucune règle dans `firestore.rules`. Le bloc est maintenant dans le fichier ; il faut le **publier** (Firebase > Firestore Database > Règles > Publier). `AJOUTER-regles-firestore.txt` contient seulement ce bloc, à coller dans vos règles actuelles juste avant l'avant-dernière accolade.
+- **Alarme du téléphone recherché** : sirène au volume maximum, puis voix off qui lit le message exactement (numéros dits deux chiffres par deux chiffres), en boucle. **Aucun bouton d'arrêt** n'existe sur ce téléphone (ni dans la notification, ni sur l'écran, ni dans la page web).
+- **Activer / désactiver** : seul le téléphone qui a lancé la recherche contrôle l'alarme (bouton sur la page de signalement, sur « Retrouver mon téléphone » et dans l'espace administrateur). L'ordre d'arrêt est `ringAt = 0` dans la Realtime Database : aucune nouvelle règle Realtime Database n'est nécessaire.
+- **Depuis la page de signalement** (client non connecté), l'ordre passe par Firestore puis est relayé par l'espace administrateur : il doit être ouvert pour que l'activation/désactivation soit appliquée.
+- **Application Android** : recompiler l'APK (le workflow GitHub « APK Retrouver » se lance tout seul après le push des fichiers `.java` et `AndroidManifest.xml`).

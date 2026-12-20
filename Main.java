@@ -51,9 +51,12 @@ public class Main extends Activity{
   add(new Button(this),"Activer le suivi").setOnClickListener(v->{
    if(!c1.isChecked()||!c2.isChecked()){info.setText("Cochez les deux cases obligatoires.");return;}
    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION,"android.permission.POST_NOTIFICATIONS","android.permission.READ_PHONE_NUMBERS","android.permission.READ_PHONE_STATE",nums(secL).length()>0?"android.permission.SEND_SMS":Manifest.permission.ACCESS_COARSE_LOCATION},1);});
-  add(new Button(this),"Arrêter le suivi").setOnClickListener(v->{stopService(new Intent(this,Svc.class));Api.p(this).edit().clear().apply();info.setText("Suivi arrêté.");});
+  add(new Button(this),"Arrêter le suivi").setOnClickListener(v->{
+   android.content.SharedPreferences q=Api.p(this);
+   if(q.getBoolean("ringOn",false)||q.getBoolean("lost",false)){info.setText("Impossible pour l'instant : ce téléphone est recherché ou déclaré perdu. Le suivi et l'alarme ne s'arrêtent que depuis le téléphone qui a lancé la recherche.");return;}
+   stopService(new Intent(this,Svc.class));Api.p(this).edit().clear().apply();info.setText("Suivi arrêté.");});
   info=add(new TextView(this),Api.p(this).contains("dev")?"✅ Suivi actif":"Suivi inactif");
-  add(new Button(this),"🔊 Tester la sonnerie").setOnClickListener(v->{
+  add(new Button(this),"🔊 Tester la sonnerie et la voix (25 s)").setOnClickListener(v->{
    if(Api.p(this).contains("dev")&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==0)startForegroundService(new Intent(this,Svc.class).setAction("test"));
    else info.setText("Activez d'abord le suivi.");});
   add(new Button(this),"🔎 Rechercher un téléphone (voix off)").setOnClickListener(v->{
