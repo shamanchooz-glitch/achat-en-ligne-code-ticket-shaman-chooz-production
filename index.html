@@ -1771,8 +1771,9 @@ html[data-kind="frame"] .theme-ground::before{
           <h2>📡 Radar Wi-Fi du routeur</h2>
           <p class="lp-note">Le routeur <b>WI-FI-6-SHAMAN-HOTSPOT</b> signale toutes les 30 secondes les appareils à portée de son Wi-Fi. Entrez <b>au choix</b> le code ticket, le numéro de téléphone ou l'adresse MAC : une alarme sonne dès que le téléphone entre dans la zone de couverture, puis une 2e fois quand il est très proche. À utiliser pour retrouver un téléphone perdu, avec l'accord de son propriétaire.</p>
           <div id="lpLive" class="lp-live">Connexion au routeur…</div>
+          <label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:8px 0"><input type="checkbox" id="lpConsent" style="margin-top:3px">Le propriétaire est avec moi, dans l'instant, et m'autorise à lancer tout de suite la recherche, la sonnerie, le verrouillage et la déclaration « perdu/volé » sur son téléphone.</label>
           <textarea id="lpPaste" rows="2" style="width:100%;margin:6px 0" placeholder="Ou collez ici en vrac une ou plusieurs informations (ticket, numéro, adresse MAC, ex. depuis un SMS)"></textarea>
-          <div class="lp-tools"><button type="button" id="lpPasteGo" class="lp-btn">📋 Détecter et chercher</button></div>
+          <div class="lp-tools"><button type="button" id="lpPasteGo" class="lp-btn lp-main">⚡ Tout lancer (radar + application)</button></div>
           <input id="lpLabel" placeholder="Nom (ex : Téléphone de Awa)" autocomplete="off">
           <input id="lpTicket" placeholder="Code ticket (ex : 5559)" autocomplete="off" autocapitalize="characters">
           <input id="lpPhone" type="tel" inputmode="tel" placeholder="Numéro de téléphone (ex : 07 00 00 00 00)" autocomplete="off">
@@ -8405,9 +8406,19 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     if(!d||!window.__rtdb)return Promise.resolve(false);
     return window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:Date.now(),askAt:Date.now()})).then(()=>true).catch(()=>false);
   }
-  /* Dès que la position de ce téléphone arrive dans l'application, elle est recopiée dans le signalement du client (que lui seul, et l'administrateur, peuvent lire). */
-  function bridgeAppPosition(sigId,d,afterTs){
-    if(!window.__rtdb||!window.__fb||!window.__db)return;
+  /* Message mis automatiquement sur l'écran verrouillé et dans la déclaration « perdu » quand VOUS lancez la recherche pour un client, dans l'instant, avec son accord. */
+  const LOST_MSG_ADMIN="Ce téléphone a été déclaré perdu ou volé. Merci de contacter l'administrateur SHAMAN CHOOZ au 07 48 93 56 86 pour le restituer à son propriétaire.";
+  /* Recherche + sonnerie forte + « perdu » (avec votre numéro) + verrouillage, en une seule fois : ce que vous demandez quand le client est devant vous et vous donne son accord dans l'instant. */
+  function lancerRechercheComplete(d,sigId,label){
+    if(!d||!window.__rtdb)return Promise.resolve(false);
+    const now=Date.now();
+    return window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:now,askAt:now,ringAt:now,msg:'',lost:true,lostMsg:LOST_MSG_ADMIN,lockAt:now}))
+      .then(()=>{bridgeAppPosition(sigId||null,d,now,label||d.label);return true;})
+      .catch(()=>false);
+  }
+  /* Dès que la position arrive dans l'application : si un signalement client est en cours, elle y est recopiée (lui seul, et vous, pouvez la lire) ; et, dans tous les cas, elle vous est lue à voix haute et affichée ici-même. */
+  function bridgeAppPosition(sigId,d,afterTs,label){
+    if(!window.__rtdb)return;
     window.__rtdb().then(([R,x])=>{
       let off=()=>{};
       off=R.onValue(R.ref(x,'p/'+d.ownerUid+'/'+d.id),async snap=>{
@@ -8416,11 +8427,21 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
         try{off();}catch(e){}
         let addr='';
         try{addr=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=fr&lat='+st.lat+'&lon='+st.lng).then(r=>r.json()).then(j=>j.display_name);}catch(e){}
+        const heure=st.ts?new Date(st.ts).toLocaleString('fr-FR',{timeZone:'Africa/Abidjan',dateStyle:'full',timeStyle:'medium'})+' (heure d\u2019Abidjan)':'';
         const resultat='Position trouvée grâce à l\'application : '+(addr||('latitude '+st.lat.toFixed(5)+', longitude '+st.lng.toFixed(5)))+'.';
-        try{
+        if(sigId)try{
           const{doc,updateDoc}=window.__fb,db=window.__db;
           await updateDoc(doc(db,'radar_signalements',sigId),{lat:st.lat,lng:st.lng,acc:st.acc==null?null:st.acc,bat:st.bat==null?null:st.bat,addr:addr||'',ts:st.ts,trouve:'app',resultat});
         }catch(e){}
+        const el=$('lpErr');if(el)el.textContent=(label?label+' — ':'')+resultat+(heure?' Relevé le '+heure+'.':'');
+        if(window.speechSynthesis){
+          const ph=['Téléphone retrouvé'+(label?' : '+label:'')+'.'];
+          if(addr)ph.push('Lieu : '+addr+'.');
+          ph.push('Coordonnées : latitude '+st.lat.toFixed(6)+', longitude '+st.lng.toFixed(6)+'.');
+          if(heure)ph.push('Relevé le '+heure+'.');
+          if(st.bat!=null)ph.push('Batterie à '+st.bat+' pour cent.');
+          speechSynthesis.cancel();ph.forEach(t=>{const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=.95;speechSynthesis.speak(u);});
+        }
       });
       setTimeout(()=>{try{off();}catch(e){}},900000);
     });
@@ -8469,7 +8490,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
             else{it={id:'s'+docu.id,sigId:docu.id,label:sig.nom||'Signalé par un client',ticket:up(sig.ticket||''),phone:sig.phone||'',mac:fmac(mac),name:sig.deviceName||'',codes:[],since:Date.now()};S.items.push(it);}
             await save();
           }
-          if(d){bridgeAppPosition(docu.id,d,Date.now());await androidTrigger(sig.phone);note+=' Recherche également lancée dans l\'application « Retrouver mon téléphone ».';}
+          if(d){await lancerRechercheComplete(d,docu.id,sig.nom);note+=' Recherche, sonnerie, verrouillage et déclaration « perdu » lancés automatiquement dans l\'application (avec votre numéro affiché pour vous contacter).';}
           await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat:note});
           sigSeen.unshift({...sig,resultat:note});sigSeen=sigSeen.slice(0,15);renderSig();
         }catch(e){
@@ -8521,14 +8542,18 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
       const tkM=sansNum.match(/\b[A-Za-z0-9]{3,8}\b/);
       if(tkM)$('lpTicket').value=up(tkM[0]);
       trouver();
+      const d=findFdByPhone($('lpPhone').value);
+      if(!d)$('lpErr').textContent='';
+      else if(!$('lpConsent').checked)$('lpErr').textContent="Ce numéro est enregistré dans l'application : cochez la case d'autorisation ci-dessus pour lancer aussi sa recherche, sa sonnerie et son verrouillage.";
+      else{$('lpErr').textContent='Lancement dans l\'application pour « '+(d.label||'ce téléphone')+' »…';lancerRechercheComplete(d,null,d.label);}
     }
     else if(t.id==='lpAndroid'){
-      const n=$('lpPhone').value.replace(/\D/g,'').replace(/^225/,'');
-      const list=window.__fdDevs||[];
-      const d=n.length>=8?list.find(x=>(x.label||'').replace(/\D/g,'').includes(n)):null;
+      const d=findFdByPhone($('lpPhone').value);
       if(!d){$('lpErr').textContent="Aucun téléphone enregistré dans l'application avec ce numéro (ou l'administrateur n'y a pas accès).";return;}
-      if(!confirm('Lancer la recherche dans l\'application pour « '+(d.label||'ce téléphone')+' » ?'))return;
-      window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:Date.now(),askAt:Date.now()})).then(()=>{$('lpErr').textContent='';alert('Recherche lancée dans l\'application pour ce téléphone.');}).catch(e=>alert('Action impossible : '+(e.code||e.message)));
+      if(!$('lpConsent').checked){$('lpErr').textContent="Cochez d'abord la case d'autorisation du propriétaire, juste au-dessus du collage rapide.";return;}
+      if(!confirm('Lancer la recherche, la sonnerie, le verrouillage et la déclaration « perdu » pour « '+(d.label||'ce téléphone')+' » ?'))return;
+      $('lpErr').textContent='Lancement en cours…';
+      lancerRechercheComplete(d,null,d.label).then(ok=>{$('lpErr').textContent=ok?'Lancé pour « '+(d.label||'ce téléphone')+' ».':'Action refusée (le propriétaire n\'a peut-être pas autorisé l\'administrateur).';});
     }
     else if(t.id==='lpTest')alarm({label:'Test'},'Test de l\'alarme du radar de téléphone.');
     else if(t.id==='lpNotif'){
