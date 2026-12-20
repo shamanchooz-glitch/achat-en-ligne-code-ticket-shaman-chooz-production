@@ -1774,6 +1774,7 @@ html[data-kind="frame"] .theme-ground::before{
           <label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:8px 0"><input type="checkbox" id="lpConsent" style="margin-top:3px">Le propriétaire est avec moi, dans l'instant, et m'autorise à lancer tout de suite la recherche, la sonnerie, le verrouillage et la déclaration « perdu/volé » sur son téléphone.</label>
           <textarea id="lpPaste" rows="2" style="width:100%;margin:6px 0" placeholder="Ou collez ici en vrac une ou plusieurs informations (ticket, numéro, adresse MAC, ex. depuis un SMS)"></textarea>
           <div class="lp-tools"><button type="button" id="lpPasteGo" class="lp-btn lp-main">⚡ Tout lancer (radar + application)</button></div>
+          <div id="lpReport" class="lp-note" aria-live="polite"></div>
           <input id="lpLabel" placeholder="Nom (ex : Téléphone de Awa)" autocomplete="off">
           <input id="lpTicket" placeholder="Code ticket (ex : 5559)" autocomplete="off" autocapitalize="characters">
           <input id="lpPhone" type="tel" inputmode="tel" placeholder="Numéro de téléphone (ex : 07 00 00 00 00)" autocomplete="off">
@@ -1810,6 +1811,7 @@ html[data-kind="frame"] .theme-ground::before{
             <div class="lp-tools"><button type="button" id="geoManualBtn" class="lp-btn">💾 Enregistrer ces coordonnées</button></div>
           </details>
           <div id="geoChips" class="lp-tools"></div>
+          <div id="geoReport"></div>
           <div id="geoMap" style="display:none"></div>
           <div id="geoInfo" class="lp-note"></div>
           <div class="lp-tools">
@@ -7892,6 +7894,12 @@ window.__notifInit = function(){
 #geoMap{height:320px;border-radius:12px;overflow:hidden;margin-top:8px;position:relative;z-index:0;isolation:isolate}
 .geo-ico{background:none;border:0}.geo-ico span{display:block;font-size:24px;line-height:30px;text-align:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 .geo-guide{text-align:center}
+.lp-rep{border:1px solid rgba(127,127,127,.45);border-left:5px solid #16a34a;border-radius:12px;padding:10px 12px;margin:8px 0}
+.lp-rep.off{border-left-color:#dc2626}.lp-rep.none{border-left-color:#f59e0b}
+.lp-rep h3{margin:0 0 6px;font-size:16px}
+.lp-rep dl{margin:6px 0}.lp-rep dl div{padding:5px 0;border-bottom:1px solid rgba(127,127,127,.25)}
+.lp-rep dt{font-size:12px;opacity:.8}.lp-rep dd{margin:1px 0 0;font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.lp-ok{font-size:13.5px;font-weight:700;margin:6px 0}
 #lpFiche{position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center}
 #lpFiche .box{background:#fff;color:#111827;width:100%;max-width:480px;max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
 #lpFiche h3{margin:0 0 4px;font-size:20px}
@@ -8087,7 +8095,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     });
     if(changed)save(); render(); refreshCodes();
   }
-  async function save(){if(!dbLoaded)return;try{lastSave=Date.now();await window.__fb.setDoc(window.__fb.doc(window.__db,'meta','lost_phones'),{items:JSON.stringify(S.items),router:JSON.stringify(S.router||null)});}catch(e){$('lpErr').textContent='Enregistrement impossible : reconnectez-vous à l\'espace admin.';}}
+  async function save(){if(!dbLoaded)return false;try{lastSave=Date.now();await window.__fb.setDoc(window.__fb.doc(window.__db,'meta','lost_phones'),{items:JSON.stringify(S.items),router:JSON.stringify(S.router||null)});return true;}catch(e){$('lpErr').textContent='Enregistrement impossible : reconnectez-vous à l\'espace admin.';return false;}}
 
   /* ================= 📍 CARTE GPS : lieu où le téléphone est trouvé sur le Wi-Fi ================= */
   /* Le routeur mesure la distance téléphone <-> borne (signal en dBm). Le lieu GPS = la borne (position définie une fois)
@@ -8469,11 +8477,11 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
   const sigUrl=location.origin+location.pathname.replace(/[^/]*$/,'')+'signaler-vol-wifi.html';
   let sigQrDone=false;
   /* Fiche complète d'un appareil vu sur le Wi-Fi : mêmes informations que la fiche détaillée (nom, IP, téléphone d'achat, code, temps de connexion et de validité restants, temps déjà passé en ligne), réutilisées ici pour les signalements. */
-  async function ficheComplete(mac){
-    const k=hex(mac),l=S.leases.find(r=>hex(r[0])===k),h=S.hosts.find(r=>hex(r[0])===k);
-    const a=S.act.find(r=>hex(r[2])===k)||(h&&S.act.find(r=>!r[2]&&r[1]===h[1]));
-    const last=S.hist.filter(r=>hex(r[5])===k).sort((x,y)=>hd(y[0],y[1])-hd(x[0],x[1]))[0];
-    const code=(a&&a[0])||(last&&last[2])||'';
+  async function ficheComplete(mac,codeForce){
+    const k=hex(mac),l=k&&S.leases.find(r=>hex(r[0])===k),h=k&&S.hosts.find(r=>hex(r[0])===k);
+    const a=k?(S.act.find(r=>hex(r[2])===k)||(h&&S.act.find(r=>!r[2]&&r[1]===h[1]))):null;
+    const last=k?S.hist.filter(r=>hex(r[5])===k).sort((x,y)=>hd(y[0],y[1])-hd(x[0],x[1]))[0]:null;
+    const code=codeForce||(a&&a[0])||(last&&last[2])||'';
     let t={},phone='';
     if(code&&window.__fb&&window.__db)try{
       const{collection,query,where,getDocs}=window.__fb,get=(col,f)=>getDocs(query(collection(window.__db,col),where(f,'==',code)));
@@ -8571,25 +8579,148 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
         :'<div class="lp-note">'+(tk?'Ticket trouvé, mais aucune connexion récente dans le routeur. ':'Aucun achat en ligne avec ce numéro. ')+'Pas grave : cliquez quand même sur « Surveiller », l\'alarme sonnera dès que ce ticket ou ce numéro apparaîtra. Sinon choisissez l\'appareil dans « Appareils vus sur le Wi-Fi », ou saisissez sa MAC (Réglages du téléphone &gt; À propos &gt; Adresse Wi-Fi).</div>';
     }catch(e){$('lpCands').innerHTML='<div class="lp-err">Recherche impossible (connectez-vous en administrateur).</div>';}
   }
+
+  /* ================= ⚡ TOUT LANCER : radar + surveillance + carte GPS + voix off ================= */
+  const VX={q:[],last:[]},ADDR={};
+  function voixPrime(){try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}}catch(e){}}
+  function voixStop(){try{speechSynthesis.cancel();}catch(e){}}
+  function voixDire(phrases){
+    VX.last=phrases.slice();
+    if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return false;
+    try{
+      speechSynthesis.cancel();
+      const vs=speechSynthesis.getVoices?speechSynthesis.getVoices():[];
+      const fr=vs.find(v=>/^fr[-_]FR/i.test(v.lang))||vs.find(v=>/^fr/i.test(v.lang))||null;
+      VX.q=phrases.map(t=>{const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=.95;if(fr)u.voice=fr;return u;});
+      setTimeout(()=>{VX.q.forEach(u=>{try{speechSynthesis.speak(u);}catch(e){}});},120);
+      return true;
+    }catch(e){return false;}
+  }
+  const voixNum=v=>epel(String(v||'').replace(/\s/g,''));
+  const voixAgo=t=>{const a=ago(t),m=/^il y a (\d+) (j|h|min)$/.exec(a);if(!m)return a;const n=+m[1];return 'il y a '+n+' '+(m[2]==='j'?(n>1?'jours':'jour'):m[2]==='h'?(n>1?'heures':'heure'):(n>1?'minutes':'minute'));};
+  const voixMac=m=>(hex(m).match(/../g)||[]).map(epel).join(', ');
+  const voixDuree=n=>{n=Math.max(0,Math.round(n));const j=n/86400|0,h=n%86400/3600|0,m=n%3600/60|0,sc=n%60,p=[];if(j)p.push(j+(j>1?' jours':' jour'));if(h)p.push(h+(h>1?' heures':' heure'));if(m)p.push(m+(m>1?' minutes':' minute'));if(!p.length)p.push(sc+(sc>1?' secondes':' seconde'));return p.join(' ');};
+  const voixGps=x=>(x<0?'moins ':'')+Math.abs(x).toFixed(6).replace('.',' virgule ');
+  async function adresseDe(lat,lng){
+    const k=lat.toFixed(5)+','+lng.toFixed(5);
+    if(ADDR[k])return ADDR[k];
+    let a='';
+    try{
+      const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),4000);
+      a=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=fr&lat='+lat+'&lon='+lng,{signal:ctl.signal}).then(r=>r.json()).then(j=>j.display_name||'');
+      clearTimeout(tm);
+    }catch(e){}
+    if(a)ADDR[k]=a;
+    return a;
+  }
+  /* Lit les champs ET la zone de collage (ticket, numéro, MAC en vrac). Un nombre de 8 chiffres est pris pour un code ticket (repli : numéro). */
+  function lireSaisie(){
+    const r={label:$('lpLabel').value.trim(),tk:up($('lpTicket').value).replace(/\s/g,''),ph:$('lpPhone').value.trim(),mac:hex($('lpMac').value),name:$('lpName').value.trim()};
+    let rest=String($('lpPaste').value||'');
+    const macM=rest.match(/(?:[0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}|\b(?=[0-9A-F]*[A-F])[0-9A-F]{12}\b/i);
+    if(macM){if(r.mac.length!==12)r.mac=hex(macM[0]);rest=rest.replace(macM[0],' ');}
+    const nums=(rest.match(/\+?\d[\d\s.\-]{6,}\d/g)||[]).map(x=>({raw:x,d:x.replace(/\D/g,'')})).filter(x=>x.d.length>=8&&x.d.length<=13);
+    const long=nums.find(x=>x.d.length>=10),court=nums.find(x=>x.d.length<10);
+    if(long){if(!r.ph)r.ph=long.d;rest=rest.replace(long.raw,' ');}
+    if(court&&!r.tk){r.tk=court.d;rest=rest.replace(court.raw,' ');}
+    if(!r.tk){const tkM=(rest.match(/\b[A-Za-z0-9]{3,12}\b/g)||[]).find(x=>/\d/.test(x));if(tkM)r.tk=up(tkM);}
+    return r;
+  }
+  async function toutLancer(btn){
+    const rep=$('lpReport'),gr=$('geoReport'),show=h=>{rep.innerHTML=h;},bad=m=>{show('<div class="lp-err">'+E(m)+'</div>');};
+    voixPrime();
+    const r=lireSaisie();
+    if(!r.tk&&!r.name&&r.mac.length!==12&&r.ph.replace(/\D/g,'').length<8){
+      bad('Entrez un code ticket, un numéro de téléphone ou une adresse MAC (dans les champs ou dans la zone de collage), puis touchez « Tout lancer ».');
+      voixDire(['Entrez un code ticket, un numéro de téléphone ou une adresse MAC, puis touchez Tout lancer.']);return;
+    }
+    if(btn)btn.disabled=true;
+    show('<div class="lp-note">⏳ Recherche du téléphone dans le radar et dans les achats…</div>');
+    try{
+      for(let i=0;i<40&&!dbLoaded;i++)await new Promise(ok=>setTimeout(ok,200));
+      if(!dbLoaded){bad("Liste des téléphones non chargée : connectez-vous à l'espace administrateur, puis réessayez.");voixDire(["Liste des téléphones non chargée. Connectez-vous à l'espace administrateur, puis réessayez."]);return;}
+      /* 1. adresse(s) MAC liées au ticket / numéro / nom */
+      let cands=r.mac.length===12?[{mac:fmac(r.mac),t:Date.now(),code:r.tk,live:false}]:await candidatesFor(r.tk,r.ph,r.name);
+      if(!cands.length&&r.mac.length!==12&&/^\d{8,}$/.test(r.tk)){const c2=await candidatesFor('',r.tk,'');if(c2.length){cands=c2;r.ph=r.ph||r.tk;r.tk='';}}
+      const best=cands.length?cands.slice().sort((a,b)=>(b.live-a.live)||(b.t-a.t))[0]:null,mac=best?fmac(best.mac):'';
+      /* 2. mise sous surveillance (sans doublon) */
+      const phN=String(r.ph).replace(/\D/g,'').replace(/^225/,''),lease=mac&&S.leases.find(l=>hex(l[0])===hex(mac)),nomRes=r.name||(lease&&lease[1])||'';
+      let it=S.items.find(x=>(r.tk&&x.ticket===r.tk)||(mac&&fmac(x.mac)===mac)||(phN.length>=8&&String(x.phone||'').replace(/\D/g,'').replace(/^225/,'')===phN));
+      if(!it){it={id:'t'+Date.now(),label:r.label||nomRes||('Téléphone du ticket '+(r.tk||phN)),ticket:r.tk,phone:r.ph,mac:mac,name:nomRes,codes:[],since:Date.now()};S.items.push(it);}
+      else{if(r.label)it.label=r.label;if(r.tk&&!it.ticket)it.ticket=r.tk;if(r.ph&&!it.phone)it.phone=r.ph;if(mac&&!it.mac)it.mac=mac;if(nomRes&&!it.name)it.name=nomRes;}
+      const st=status(it),now=!!(st&&st.on),d=st&&st.w?sig(st.w):null;
+      S.on[it.id]=now;S.close[it.id]=!!(now&&d!==null&&d>=-55); /* évite la double alarme plein écran : ici, c'est la voix off qui annonce tout */
+      it.seen=Math.max(it.seen||0,now?Date.now():((st&&st.hist&&st.hist.t)||0));
+      if(S.router){
+        if(now)it.last={lat:S.router.lat,lng:S.router.lng,r:zoneR(d),d:d,ts:Date.now()};
+        else if(st&&st.hist&&st.hist.t&&!it.last)it.last={lat:S.router.lat,lng:S.router.lng,r:zoneR(null),d:null,ts:st.hist.t};
+      }
+      const saved=await save();
+      if(r.ph)phoneCodes(r.ph).then(c=>{it.codes=c;save();render();}).catch(()=>{});
+      /* 3. carte GPS : on sélectionne ce téléphone et on s'y rend */
+      GEO.sel=it.id;GEO.sig='';GEO.focus=true;GEO.fit=false;
+      render();
+      const sb=$('geoSetupBox');if(sb&&!S.router)sb.open=true;
+      /* 4. fiche complète (ticket, forfait, temps restant, numéro d'achat…) + adresse du lieu */
+      const code=(st&&st.a&&st.a[0])||(st&&st.hist&&st.hist.code)||r.tk||(best&&best.code)||'';
+      let fi=null;try{fi=await ficheComplete(mac,code);}catch(e){}
+      const tg=target(it),addr=tg?await adresseDe(tg.lat,tg.lng):'';
+      /* 5. rapport écrit + phrases de la voix off */
+      const L=[],V=[],add=(lib,val,voix)=>{if(val===''||val==null)return;L.push([lib,val]);V.push(lib+' : '+(voix||val)+'.');};
+      let cls='none',titre,voixTitre;
+      if(now){cls='';titre='🟢 Téléphone trouvé : dans la zone du Wi-Fi en ce moment';voixTitre='Téléphone trouvé. Il est dans la zone du Wi-Fi Shaman en ce moment.';}
+      else if(st){cls='off';const vu=Math.max(it.seen||0,(st.hist&&st.hist.t)||0);titre='🔴 Pas à portée du Wi-Fi maintenant'+(vu?' — dernière présence '+ago(vu):'');voixTitre="Le téléphone n'est pas à portée du Wi-Fi en ce moment."+(vu?' Dernière présence : '+voixAgo(vu)+'.':'');}
+      else{titre='⏳ Aucun appareil trouvé pour l\'instant';voixTitre="Aucun appareil trouvé pour l'instant dans le routeur. La surveillance est activée : l'alarme sonnera dès que le téléphone apparaîtra sur le Wi-Fi.";}
+      add('Nom',it.label);
+      add('Code ticket',code,voixNum(code));
+      const phone=(fi&&fi.phone)||r.ph||it.phone||'';
+      add('Numéro de téléphone',phone,voixNum(phone));
+      {const nr=(fi&&fi.nom)||nomRes;if(nr&&nr!==it.label)add('Nom du téléphone sur le réseau',nr);}
+      if(mac)add('Adresse MAC',mac,voixMac(mac));
+      const ip=(fi&&fi.ip)||'';add('Adresse IP',ip,ip.split('.').join(' point '));
+      if(fi&&fi.forfait)add('Forfait',fi.forfait);
+      if(now&&d!==null){const pr=prox(d).replace(/[^A-Za-zÀ-ÿ ()']/g,'').trim();add('Signal',d+' dBm — '+prox(d),'moins '+Math.abs(d)+' décibels, '+pr);}
+      if(tg&&now)add('Distance de la borne','à moins de ~'+tg.r+' m','à moins de '+tg.r+' mètres de la borne Wi-Fi');
+      if(fi&&fi.connReste!=null)add('Temps de connexion restant',clock(fi.connReste),voixDuree(fi.connReste));
+      if(fi&&fi.validReste!=null)add('Validité du ticket',fi.validReste<=0?'Expiré':(fi.validApprox?'≈ ':'')+clock(fi.validReste),fi.validReste<=0?'expiré':voixDuree(fi.validReste));
+      if(fi&&fi.totalLigne!=null)add('Temps déjà passé en ligne',clock(fi.totalLigne),voixDuree(fi.totalLigne));
+      if(tg){
+        if(addr)add('Lieu'+(now?' (zone de la borne Wi-Fi)':' (dernier lieu connu)'),addr);
+        add('Coordonnées GPS',tg.lat.toFixed(6)+', '+tg.lng.toFixed(6),'latitude '+voixGps(tg.lat)+', longitude '+voixGps(tg.lng));
+      }
+      let note='';
+      if(!S.router){note="⚠️ La position GPS de la borne Wi-Fi n'est pas encore définie : ouvrez « ⚙️ Position GPS de la borne Wi-Fi » juste en dessous, placez-vous à côté du routeur et touchez « Définir la borne ». Le pin apparaîtra ensuite sur la carte.";V.push("Attention : la position GPS de la borne Wi-Fi n'est pas encore définie. Définissez-la dans la carte GPS pour voir le pin.");}
+      else if(!tg){note="📍 Pas encore de lieu à épingler : le pin se placera sur la carte dès que le téléphone apparaîtra sur le Wi-Fi.";}
+      else V.push("La carte GPS du lieu est affichée à l'écran.");
+      if(!saved)note+=(note?' ':'')+"⚠️ Enregistrement impossible : reconnectez-vous à l'espace administrateur pour garder cette surveillance.";
+      /* 6. application « Retrouver mon téléphone » (uniquement avec la case d'autorisation du propriétaire) */
+      const dApp=findFdByPhone(phone);let appLine='';
+      if(dApp){
+        if($('lpConsent').checked){
+          appLine="📲 Lancement de la recherche, de la sonnerie, du verrouillage et de la déclaration « perdu » dans l'application pour « "+(dApp.label||'ce téléphone')+" »…";
+          V.push("Lancement de la recherche dans l'application.");
+          lancerRechercheComplete(dApp,null,dApp.label).then(ok=>{const e=$('geoReport');if(e)e.insertAdjacentHTML('beforeend','<div class="lp-note">'+(ok?"✅ Application : recherche lancée. La position sera lue à voix haute dès qu'elle arrivera.":"⚠️ Application : action refusée (le propriétaire n'a peut-être pas autorisé l'administrateur).")+'</div>');});
+        }else appLine="📲 Ce numéro est enregistré dans l'application : cochez la case d'autorisation du propriétaire (plus haut), puis retouchez « Tout lancer » pour lancer aussi sa recherche, sa sonnerie et son verrouillage.";
+      }
+      gr.innerHTML='<div class="lp-rep '+cls+'"><h3>'+E(titre)+'</h3><dl>'+L.map(x=>'<div><dt>'+E(x[0])+'</dt><dd>'+E(x[1])+'</dd></div>').join('')+'</dl>'
+        +(note?'<div class="lp-note">'+E(note)+'</div>':'')+(appLine?'<div class="lp-note">'+E(appLine)+'</div>':'')
+        +'<div class="lp-tools"><button type="button" class="lp-btn lp-main" data-r="say">🔊 Réécouter</button><button type="button" class="lp-btn" data-r="stop">⏹ Arrêter la voix</button></div></div>';
+      show('<div class="lp-ok">'+E(titre)+' — détails et carte GPS juste en dessous.</div>');
+      const gc=$('geoCard');if(gc)gc.scrollIntoView({behavior:'smooth',block:'start'});
+      const okVoix=voixDire(['Recherche terminée.',voixTitre].concat(V));
+      if(!okVoix)gr.insertAdjacentHTML('beforeend','<div class="lp-note">🔇 La voix off n\'est pas disponible sur ce navigateur.</div>');
+    }catch(e){
+      console.error('toutLancer',e);bad('Erreur pendant la recherche : '+((e&&e.message)||e));
+    }finally{if(btn)btn.disabled=false;}
+  }
+
   document.addEventListener('click',e=>{
     const t=e.target.closest&&e.target.closest('button');if(!t||!$('page-telephone').contains(t))return;
     if(t.dataset.mac){if(t.closest('#lpDevices'))fiche(t.dataset.mac);else $('lpMac').value=fmac(t.dataset.mac);return;}
     if(t.id==='lpFind')trouver();
-    else if(t.id==='lpPasteGo'){
-      const txt=$('lpPaste').value;
-      const macM=txt.match(/[0-9A-Fa-f]{2}[:\-]?[0-9A-Fa-f]{2}[:\-]?[0-9A-Fa-f]{2}[:\-]?[0-9A-Fa-f]{2}[:\-]?[0-9A-Fa-f]{2}[:\-]?[0-9A-Fa-f]{2}\b/);
-      if(macM)$('lpMac').value=fmac(macM[0]);
-      const digits=(txt.match(/\d[\d\s.\-]{6,}\d/g)||[]).map(x=>x.replace(/\D/g,'')).filter(x=>x.length>=8&&x.length<=13);
-      if(digits.length)$('lpPhone').value=digits[0];
-      const sansNum=digits.length?txt.replace(digits[0],''):txt;
-      const tkM=sansNum.match(/\b[A-Za-z0-9]{3,8}\b/);
-      if(tkM)$('lpTicket').value=up(tkM[0]);
-      trouver();
-      const d=findFdByPhone($('lpPhone').value);
-      if(!d)$('lpErr').textContent='';
-      else if(!$('lpConsent').checked)$('lpErr').textContent="Ce numéro est enregistré dans l'application : cochez la case d'autorisation ci-dessus pour lancer aussi sa recherche, sa sonnerie et son verrouillage.";
-      else{$('lpErr').textContent='Lancement dans l\'application pour « '+(d.label||'ce téléphone')+' »…';lancerRechercheComplete(d,null,d.label);}
-    }
+    else if(t.id==='lpPasteGo'){toutLancer(t);}
+    else if(t.dataset.r==='say'){voixPrime();voixDire(VX.last.length?VX.last:['Aucun rapport à lire.']);}
+    else if(t.dataset.r==='stop'){voixStop();}
     else if(t.id==='lpAndroid'){
       const d=findFdByPhone($('lpPhone').value);
       if(!d){$('lpErr').textContent="Aucun téléphone enregistré dans l'application avec ce numéro (ou l'administrateur n'y a pas accès).";return;}
