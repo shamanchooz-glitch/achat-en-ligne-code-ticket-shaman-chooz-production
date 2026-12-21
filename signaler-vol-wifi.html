@@ -27,6 +27,9 @@ button:disabled{opacity:.55}
 .map{width:100%;height:220px;border:0;border-radius:10px;margin-top:10px;display:none}
 .resline{display:flex;justify-content:space-between;font-size:13.5px;margin:4px 0;gap:10px}
 .resline b{text-align:right}
+#alarmBtn{background:#b91c1c}
+.row2{display:flex;gap:8px}
+.mini{flex:1;padding:9px;font-size:14px;margin-top:8px;background:transparent;color:var(--ac);border:1px solid var(--ac)}
 a.maplink{display:inline-block;margin-top:8px;color:var(--ac);font-weight:600;font-size:14px;text-decoration:none}
 details{margin:10px 0 0}
 summary{cursor:pointer;font-size:13px;color:var(--mu)}
@@ -76,15 +79,22 @@ footer a{color:var(--ac)}
 
   <button id="go" disabled>📨 Signaler et lancer la recherche</button>
   <div id="msg" class="msg"></div>
-  <iframe id="map" class="map" loading="lazy"></iframe>
+  <iframe id="map" class="map" loading="lazy" allowfullscreen></iframe>
+  <div class="row2" id="mapTypes" style="display:none"><button type="button" class="mini" id="mPlan">🗺️ Plan</button><button type="button" class="mini" id="mSat">🛰️ Satellite</button></div>
+  <p class="mu" id="age"></p>
   <div id="resInfos"></div>
-  <a id="mapLink" class="maplink" target="_blank" rel="noopener" style="display:none">🧭 Ouvrir dans Maps</a>
+  <a id="mapLink" class="maplink" target="_blank" rel="noopener" style="display:none">🧭 Itinéraire dans Google Maps</a>
+</div>
+
+<div class="card" id="relance" style="display:none">
+  <button id="relanceBtn" type="button">🔄 Relancer la recherche</button>
+  <p class="mu" id="relanceTxt"></p>
 </div>
 
 <div class="card" id="alarm" style="display:none">
   <p class="mu" id="alarmTxt"></p>
   <button id="alarmBtn" type="button">🔕 Désactiver l'alarme</button>
-  <p class="mu">Le téléphone recherché sonne fort et dit son message à voix haute, sans aucun bouton d'arrêt : <b>seul ce bouton, sur le téléphone qui a lancé la recherche, peut l'activer ou la couper</b>. Si l'alarme ne répond pas, appelez le 07 48 93 56 86.</p>
+  <p class="mu">Le téléphone recherché sonne très fort et dit son message à voix haute, sans aucun bouton d'arrêt. <b>Vous êtes le téléphone qui a déclenché l'alarme : seuls ce bouton et l'administrateur peuvent la désactiver.</b> Désactiver = téléphone retrouvé (l'écran « perdu » se libère). Si l'alarme ne répond pas, appelez le 07 48 93 56 86.</p>
 </div>
 
 <div class="card">
@@ -97,7 +107,7 @@ footer a{color:var(--ac)}
 </div>
 
 </main>
-<footer>SHAMAN CHOOZ · ce signalement est transmis à l'administrateur du Wi-Fi, qui le traite dès que son espace est ouvert.</footer>
+<footer>SHAMAN CHOOZ · ce signalement est transmis à l'administrateur du Wi-Fi, qui le traite dès que son espace est ouvert. Le premier téléphone qui signale déclenche l'alarme et reçoit toutes les informations ; les suivants relancent la recherche.</footer>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
@@ -125,7 +135,10 @@ const errTxt = e => {
 };
 const sayFr = t => { if (!window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = .95; speechSynthesis.speak(u); };
 const msg = (t, cls) => { const el = $('msg'); el.textContent = t; el.className = 'msg ' + cls; };
-const mapUrl = (la, ln) => 'https://www.openstreetmap.org/export/embed.html?bbox=' + [ln - .004, la - .003, ln + .004, la + .003].join(',') + '&layer=mapnik&marker=' + la + ',' + ln;
+let mapType = 'm';
+const mapUrl = (la, ln) => 'https://maps.google.com/maps?q=' + la + ',' + ln + '&z=18&hl=fr&t=' + mapType + '&output=embed';
+const hms = t => new Date(t).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Abidjan' });
+const dist = (a, b, c, d) => { const r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r * Math.cos(a * r); return Math.sqrt(x * x + y * y) * 6371000; };
 
 function refresh() {
   const tk = $('ticket').value.trim(), ph = $('phone').value.replace(/\D/g, ''), mac = $('mac').value.trim(), dn = $('deviceName').value.trim();
@@ -134,13 +147,19 @@ function refresh() {
 ['ticket', 'phone', 'mac', 'deviceName'].forEach(id => $(id).addEventListener('input', refresh));
 $('consent').addEventListener('change', refresh);
 
-let uid = null;
-onAuthStateChanged(auth, u => { uid = u ? u.uid : null; refresh(); });
+let uid = null, resumed = false;
+onAuthStateChanged(auth, u => {
+  uid = u ? u.uid : null; refresh();
+  if (u && !resumed) { resumed = true; try { const last = localStorage.getItem('sigLast'); if (last) ecouter(last, true); } catch (e) {} }
+});
 signInAnonymously(auth).catch(e => msg(e && e.code === 'auth/operation-not-allowed' ? "Connexion anonyme non activée dans Firebase (Authentication > Méthode de connexion > Anonyme). Appelez l'administrateur au 07 48 93 56 86." : "Connexion impossible : vérifiez votre accès Internet puis réessayez.", 'ko'));
 
 const clockFr = s => { s = Math.max(0, Math.round(s)); const j = s / 86400 | 0, h = s % 86400 / 3600 | 0, m = s % 3600 / 60 | 0; return (j ? j + ' j ' : '') + (j || h ? h + ' h ' : '') + m + ' min'; };
-function showResult(d) {
-  msg(d.resultat || "Signalement traité.", 'ok');
+
+let sigId = null, unsub = null, cur = null, spoken = { res: '', live: null, lat: null, lng: null, cmd: 0 }, lenteTm = null;
+
+/* Informations complètes : lieu, GPS, batterie, Wi-Fi, ticket… (téléphone déclencheur uniquement) */
+function showInfos(d) {
   const heure = d.ts ? new Date(d.ts).toLocaleString('fr-FR', { timeZone: 'Africa/Abidjan', dateStyle: 'full', timeStyle: 'medium' }) + ' (heure d\u2019Abidjan)' : '';
   const lignes = [];
   if (d.lat != null) {
@@ -165,15 +184,33 @@ function showResult(d) {
   if (d.totalLigne != null) lignes.push(['Temps total en ligne', clockFr(d.totalLigne)]);
   if (heure) lignes.push(['Relevé le', heure]);
   $('resInfos').innerHTML = lignes.map(l => '<div class="resline"><span>' + l[0] + '</span><b>' + String(l[1]).replace(/</g, '') + '</b></div>').join('');
-
   if (d.lat != null) {
-    $('map').src = mapUrl(d.lat, d.lng);
-    $('map').style.display = 'block';
-    $('mapLink').href = 'https://www.google.com/maps/dir/?api=1&destination=' + d.lat + ',' + d.lng;
+    const u = mapUrl(d.lat, d.lng);
+    if ($('map').dataset.u !== u) { $('map').dataset.u = u; $('map').src = u; }
+    $('map').style.display = 'block'; $('mapTypes').style.display = 'flex';
+    $('mapLink').href = 'https://www.google.com/maps/dir/?api=1&destination=' + d.lat + ',' + d.lng + '&travelmode=walking';
     $('mapLink').style.display = 'inline-block';
   }
+}
+function hideInfos() {
+  $('resInfos').innerHTML = ''; $('map').style.display = 'none'; $('mapTypes').style.display = 'none'; $('mapLink').style.display = 'none'; $('age').textContent = '';
+}
+$('mPlan').addEventListener('click', () => { mapType = 'm'; if (cur && cur.lat != null) showInfos(cur); });
+$('mSat').addEventListener('click', () => { mapType = 'k'; if (cur && cur.lat != null) showInfos(cur); });
+setInterval(() => {
+  if (cur && cur.role !== 'participant' && cur.ts && cur.lat != null) {
+    const s = Math.max(0, Math.round((Date.now() - cur.ts) / 1000));
+    $('age').textContent = 'Dernière position reçue il y a ' + (s < 90 ? s + ' s' : clockFr(s)) + ' — la carte se met à jour toute seule.';
+  }
+}, 1000);
 
+/* Voix off : lue au premier résultat, puis seulement quand le téléphone a bougé de plus de 50 m (pas à chaque relevé) */
+function parler(d) {
   if (!window.speechSynthesis) return;
+  const moved = d.lat != null && (spoken.lat == null || dist(spoken.lat, spoken.lng, d.lat, d.lng) > 50);
+  if (d.lat != null ? !moved : (spoken.res === d.resultat && spoken.live === d.live)) return;
+  spoken.res = d.resultat; spoken.live = d.live; if (d.lat != null) { spoken.lat = d.lat; spoken.lng = d.lng; }
+  const heure = d.ts ? new Date(d.ts).toLocaleString('fr-FR', { timeZone: 'Africa/Abidjan', dateStyle: 'full', timeStyle: 'medium' }) + ' (heure d\u2019Abidjan)' : '';
   const phrases = [d.trouve === 'app' ? 'Position trouvée grâce à l\u2019application.' : d.lat != null ? 'Zone retrouvée sur le radar Wi-Fi.' : d.live != null ? (d.live ? 'Ce téléphone est actuellement connecté à votre Wi-Fi.' : 'Ce téléphone s\u2019est connecté à votre Wi-Fi, mais ne l\u2019est plus en ce moment.') : 'Aucune correspondance pour l\u2019instant.'];
   if (d.addr) phrases.push('Lieu : ' + d.addr + '.');
   if (d.lat != null) phrases.push('Coordonnées : latitude ' + d.lat.toFixed(6) + ', longitude ' + d.lng.toFixed(6) + '.');
@@ -182,12 +219,11 @@ function showResult(d) {
   if (d.ip) phrases.push('Adresse IP : ' + d.ip + '.');
   if (d.validReste != null) phrases.push(d.validReste <= 0 ? 'Sa validité Wi-Fi est expirée.' : 'Il lui reste ' + clockFr(d.validReste) + ' de validité.');
   if (heure) phrases.push('Relevé le ' + heure + '.');
-  if (d.alarmeDispo && (d.alarmeEtat || 'on') === 'on') phrases.push('Une alarme sonne fort sur le téléphone recherché. Quand vous l\u2019avez retrouvé, touchez le bouton Désactiver l\u2019alarme sur cette page.');
+  if (d.alarmeDispo && (d.alarmeEtat || 'on') === 'on') phrases.push('Une alarme sonne très fort sur le téléphone recherché. Quand vous l\u2019avez retrouvé, touchez le bouton Désactiver l\u2019alarme sur cette page.');
   speechSynthesis.cancel();
   phrases.forEach(t => { const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = .95; speechSynthesis.speak(u); });
 }
 
-let sigId = null, lastKey = '', spokenCmd = 0;
 function paintAlarm(d) {
   const box = $('alarm');
   if (!d.alarmeDispo) { box.style.display = 'none'; return; }
@@ -196,17 +232,63 @@ function paintAlarm(d) {
   const cible = pending ? d.alarmeCmd : (d.alarmeEtat || 'on');
   $('alarmTxt').textContent = pending
     ? (cible === 'off' ? "Ordre « désactiver l'alarme » envoyé… en attente de la confirmation du téléphone." : "Ordre « activer l'alarme » envoyé… en attente de la confirmation du téléphone.")
-    : (cible === 'on' ? "🔔 L'alarme sonne fort sur le téléphone recherché, avec la voix off." : "🔕 L'alarme est désactivée sur le téléphone recherché.");
+    : (cible === 'on' ? "🔔 L'alarme sonne très fort sur le téléphone recherché, avec la voix off." : "🔕 L'alarme est désactivée : téléphone retrouvé.");
   $('alarmBtn').textContent = cible === 'on' ? "🔕 Désactiver l'alarme" : "🔔 Activer l'alarme";
-  if (!pending && cmdAt && cmdAt !== spokenCmd) { spokenCmd = cmdAt; sayFr(cible === 'on' ? "Alarme activée sur le téléphone recherché." : "Alarme désactivée sur le téléphone recherché."); }
+  $('alarmBtn').dataset.next = cible === 'on' ? 'off' : 'on';
+  $('alarmBtn').style.background = cible === 'on' ? '#b91c1c' : '#15803d';
+  if (!pending && cmdAt && cmdAt !== spoken.cmd) { spoken.cmd = cmdAt; sayFr(cible === 'on' ? "Alarme activée sur le téléphone recherché." : "Alarme désactivée sur le téléphone recherché."); }
 }
 $('alarmBtn').addEventListener('click', async () => {
   if (!sigId) return;
-  try {
-    const snapEtat = $('alarmBtn').textContent.indexOf('Désactiver') >= 0 ? 'off' : 'on';
-    await updateDoc(doc(db, 'radar_signalements', sigId), { alarmeCmd: snapEtat, alarmeCmdAt: Date.now() });
-  } catch (e) { $('alarmTxt').textContent = errTxt(e); }
+  try { await updateDoc(doc(db, 'radar_signalements', sigId), { alarmeCmd: $('alarmBtn').dataset.next === 'on' ? 'on' : 'off', alarmeCmdAt: Date.now() }); }
+  catch (e) { $('alarmTxt').textContent = errTxt(e); }
 });
+
+function paintRelance(d) {
+  const ra = d.relanceAt || 0, done = d.relanceDoneAt || 0;
+  $('relanceTxt').textContent = ra > done
+    ? "Relance envoyée… le téléphone est interrogé et le radar relancé."
+    : done ? "Dernière relance prise en compte à " + hms(done) + ". Relancez autant de fois que nécessaire."
+           : "Chaque relance redemande tout de suite la position au téléphone et relance le radar Wi-Fi, pour accélérer la recherche.";
+}
+$('relanceBtn').addEventListener('click', async () => {
+  if (!sigId) return;
+  $('relanceBtn').disabled = true; setTimeout(() => { $('relanceBtn').disabled = false; }, 4000);
+  try { await updateDoc(doc(db, 'radar_signalements', sigId), { relanceAt: Date.now() }); }
+  catch (e) { $('relanceTxt').textContent = errTxt(e); }
+});
+
+/* Affichage d'un signalement selon le rôle : « declencheur » = toutes les infos + alarme ; « participant » = recherche relancée seulement */
+function onDoc(d) {
+  cur = d;
+  if (!d || !d.traite) return;
+  clearTimeout(lenteTm);
+  $('relance').style.display = 'block'; paintRelance(d);
+  if (d.role === 'participant') {
+    msg(d.resultat, 'wait'); hideInfos(); $('alarm').style.display = 'none';
+    if (spoken.res !== d.resultat) { spoken.res = d.resultat; sayFr("L\u2019alarme sonne déjà sur ce téléphone. Elle a été déclenchée par un autre téléphone. Votre recherche est relancée."); }
+    return;
+  }
+  if (d.remplace) msg("Un autre téléphone a pris le relais de l\u2019alarme : c\u2019est lui qui reçoit maintenant les informations GPS et peut la désactiver. Vous pouvez relancer la recherche, ou appeler le 07 48 93 56 86.", 'wait');
+  else msg(d.resultat || "Signalement traité.", 'ok');
+  showInfos(d); paintAlarm(d); parler(d);
+}
+
+function ecouter(id, reprise) {
+  if (unsub) { try { unsub(); } catch (e) {} unsub = null; }
+  sigId = id;
+  unsub = onSnapshot(doc(db, 'radar_signalements', id), snap => {
+    if (!snap.exists()) { if (reprise) try { localStorage.removeItem('sigLast'); } catch (e) {} return; }
+    const d = snap.data();
+    if (!d.traite) {
+      if (reprise) msg("Reprise de votre recherche en cours…", 'wait');
+      clearTimeout(lenteTm);
+      lenteTm = setTimeout(() => msg("L'administrateur n'a pas encore pris le signalement (son espace doit être ouvert). Pour une recherche immédiate, appelez le 07 48 93 56 86.", 'wait'), 20000);
+      return;
+    }
+    onDoc(d);
+  }, e => { if (reprise) { try { localStorage.removeItem('sigLast'); } catch (x) {} } else msg(errTxt(e), 'ko'); });
+}
 
 $('go').addEventListener('click', async () => {
   if (!uid) { msg("Un instant, la connexion démarre encore…", 'wait'); return; }
@@ -222,15 +304,10 @@ $('go').addEventListener('click', async () => {
     if (deviceName) data.deviceName = deviceName;
     if (type) data.type = type;
     const ref = await addDoc(collection(db, 'radar_signalements'), data);
-    sigId = ref.id;
+    try { localStorage.setItem('sigLast', ref.id); } catch (e) {}
+    spoken = { res: '', live: null, lat: null, lng: null, cmd: 0 };
     msg("Signalement envoyé : la recherche démarre. Gardez cette page ouverte pour voir le résultat, la carte et l'entendre dès qu'il arrive.", 'wait');
-    onSnapshot(doc(db, 'radar_signalements', ref.id), snap => {
-      const d = snap.data();
-      if (!d || !d.traite) return;
-      const key = [d.resultat, d.ts, d.lat, d.lng, d.live, d.trouve].join('|');
-      if (key !== lastKey) { lastKey = key; showResult(d); }
-      paintAlarm(d);
-    }, e => msg(errTxt(e), 'ko'));
+    ecouter(ref.id, false);
   } catch (e) {
     $('go').disabled = false;
     msg(errTxt(e), 'ko');

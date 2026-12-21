@@ -114,3 +114,11 @@ copie (vos propres vidéos, contenus libres, licences qui le permettent).
 - **Activer / désactiver** : seul le téléphone qui a lancé la recherche contrôle l'alarme (bouton sur la page de signalement, sur « Retrouver mon téléphone » et dans l'espace administrateur). L'ordre d'arrêt est `ringAt = 0` dans la Realtime Database : aucune nouvelle règle Realtime Database n'est nécessaire.
 - **Depuis la page de signalement** (client non connecté), l'ordre passe par Firestore puis est relayé par l'espace administrateur : il doit être ouvert pour que l'activation/désactivation soit appliquée.
 - **Application Android** : recompiler l'APK (le workflow GitHub « APK Retrouver » se lance tout seul après le push des fichiers `.java` et `AndroidManifest.xml`).
+
+### Mise à jour du 21 déc. 2026 : un seul téléphone déclenche l'alarme
+
+- **Plusieurs téléphones peuvent lancer la recherche** (page « Téléphone introuvable ? »). Le **premier** déclenche l'alarme et devient le **téléphone déclencheur** : il reçoit toutes les informations en temps réel (GPS, adresse, batterie, carte Google Maps en plan ou satellite, itinéraire) et peut **activer / désactiver** l'alarme. Les suivants ne font que **relancer la recherche** (position redemandée au téléphone + radar relancé) et sont prévenus que l'alarme sonne déjà.
+- **L'administrateur** reçoit tout en temps réel dans « Retrouver un téléphone perdu » (panneau des signalements, mis à jour en direct) et peut désactiver / réactiver l'alarme et relancer la recherche. Désactiver l'alarme = téléphone retrouvé : le son s'arrête et l'écran « perdu » se libère.
+- **Message sur le téléphone recherché** : « TÉLÉPHONE PERDU OU VOLÉ — Contactez d'urgence mon numéro : 07 48 93 56 86 », sonnerie très forte + voix off en boucle, sans bouton d'arrêt. Le texte se change dans `LOST_MSG_ADMIN` (index.html).
+- **Relancer** : bouton « Relancer la recherche » sur chaque téléphone qui a signalé, à volonté.
+- Règles Firestore : le bloc `radar_signalements` a changé (champ `relanceAt` autorisé) : le republier.

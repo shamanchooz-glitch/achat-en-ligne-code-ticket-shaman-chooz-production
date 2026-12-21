@@ -123,7 +123,7 @@ class LockActivity extends Activity{
   LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setGravity(1);l.setBackgroundColor(0xFFB00020);l.setPadding(60,160,60,60);
   TextView t1=new TextView(this);t1.setText("⚠️ TÉLÉPHONE PERDU OU VOLÉ");t1.setTextColor(0xFFFFFFFF);t1.setTextSize(26);t1.setGravity(1);l.addView(t1);
   String msg=Api.p(this).getString("lmsg","");
-  TextView t2=new TextView(this);t2.setText(msg.isEmpty()?"Merci de contacter le propriétaire de ce téléphone.":msg);t2.setTextColor(0xFFFFFFFF);t2.setTextSize(20);t2.setPadding(0,60,0,0);t2.setGravity(1);l.addView(t2);
+  TextView t2=new TextView(this);t2.setText(msg.isEmpty()?"Merci de contacter le propriétaire de ce téléphone.":msg);t2.setTextColor(0xFFFFFFFF);t2.setTextSize(26);t2.setPadding(0,60,0,0);t2.setGravity(1);l.addView(t2);
   setContentView(l);
   h.post(poll);
  }

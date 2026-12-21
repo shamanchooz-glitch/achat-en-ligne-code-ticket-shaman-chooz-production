@@ -250,7 +250,7 @@ function onState(id){
 }
 /* Numéros de téléphone lus deux chiffres par deux chiffres pour que la voix off soit claire */
 function clair(m){
-  return String(m).replace(/\+?\d[\d .]{6,}\d/g,x=>{
+  return String(m).replace(/ \/ /g,' ou ').replace(/\+?\d[\d .]{6,}\d/g,x=>{
     let d=x.replace(/\D/g,''),pre=x.charAt(0)==='+'?'plus ':'';
     if(pre&&d.startsWith('225')&&d.length>3){pre+='225, ';d=d.slice(3)}
     return pre+(d.match(/\d{1,2}/g)||[]).join(', ');
@@ -478,7 +478,7 @@ $('list').onclick=e=>{
     const el=document.createElement('div');el.id='chd';
     el.innerHTML='<div class="m"></div><div class="t"><div class="i">Chargement de la carte…</div><button data-a="close" aria-label="Fermer">✕</button></div>'
       +'<div class="s"><button data-a="in" aria-label="Agrandir">＋</button><button data-a="out" aria-label="Réduire">－</button><button data-a="fit" aria-label="Recentrer">🎯</button><button data-a="me" aria-label="Ma position">🔵</button><button data-a="mes" aria-label="Mesurer une distance">📏</button><button data-a="set" aria-label="Réglages">⚙️</button></div>'
-      +(id?'<div class="s s2"><button data-a="lost" aria-label="Marquer perdu ou retrouvé">🔒</button><button data-a="ring" aria-label="Activer ou désactiver l'alarme">🔔</button><button data-a="voice" aria-label="Rechercher en voix off">🔎</button><button data-a="found" aria-label="Retrouvé, arrêter les SMS">✅</button><button data-a="lock" aria-label="Verrouiller le téléphone">🔐</button></div>':'')
+      +(id?'<div class="s s2"><button data-a="lost" aria-label="Marquer perdu ou retrouvé">🔒</button><button data-a="ring" aria-label="Activer ou désactiver l’alarme">🔔</button><button data-a="voice" aria-label="Rechercher en voix off">🔎</button><button data-a="found" aria-label="Retrouvé, arrêter les SMS">✅</button><button data-a="lock" aria-label="Verrouiller le téléphone">🔐</button></div>':'')
       +'<div class="p" hidden><b>Image</b>'
       +[['lum','☀️ Lumière',60,200],['con','◐ Contraste',60,200],['sat','🎨 Couleurs',0,220]].map(r=>'<label>'+r[1]+' <span data-v="'+r[0]+'"></span><input type="range" data-k="'+r[0]+'" min="'+r[2]+'" max="'+r[3]+'" step="5"></label>').join('')
       +'<button data-a="net">✨ Image nette</button> <button data-a="raz">↺ Origine</button>'

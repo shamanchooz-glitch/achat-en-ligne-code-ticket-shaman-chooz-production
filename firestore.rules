@@ -207,8 +207,9 @@ service cloud.firestore {
 
     // ---------- Signalements « Téléphone introuvable ? » (page signaler-vol-wifi.html) ----------
     // Un client (connecté anonymement) crée SON signalement et peut le relire. Il ne peut ensuite modifier que la commande
-    // d'alarme (alarmeCmd = 'on' / 'off') : c'est le téléphone qui a lancé la recherche qui active ou coupe l'alarme du téléphone recherché.
-    // L'administrateur (espace ouvert) traite le signalement, écrit le résultat et relaie la commande d'alarme.
+    // d'alarme (alarmeCmd = 'on' / 'off') et relancer la recherche (relanceAt). Un seul téléphone déclenche l'alarme (role = 'declencheur') :
+    // c'est lui qui reçoit les informations GPS et qui peut l'activer / la couper, avec l'administrateur. Les autres (role = 'participant') relancent seulement.
+    // L'administrateur (espace ouvert) traite le signalement, écrit le résultat et relaie les ordres.
     match /radar_signalements/{sigId} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['consent', 'uid', 'traite', 'createdAt', 'nom', 'ticket', 'phone', 'mac', 'deviceName', 'type'])
@@ -227,9 +228,10 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow update: if isAdmin()
         || (isOwner()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alarmeCmd', 'alarmeCmdAt'])
-            && request.resource.data.alarmeCmd in ['on', 'off']
-            && request.resource.data.alarmeCmdAt is number);
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alarmeCmd', 'alarmeCmdAt', 'relanceAt'])
+            && (!('alarmeCmd' in request.resource.data) || request.resource.data.alarmeCmd in ['on', 'off'])
+            && (!('alarmeCmdAt' in request.resource.data) || request.resource.data.alarmeCmdAt is number)
+            && (!('relanceAt' in request.resource.data) || request.resource.data.relanceAt is number));
       allow delete: if isAdmin();
     }
 

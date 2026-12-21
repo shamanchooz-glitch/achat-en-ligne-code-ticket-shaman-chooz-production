@@ -8414,50 +8414,92 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     if(!d||!window.__rtdb)return Promise.resolve(false);
     return window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:Date.now(),askAt:Date.now()})).then(()=>true).catch(()=>false);
   }
-  /* Message mis automatiquement sur l'écran verrouillé et dans la déclaration « perdu » quand VOUS lancez la recherche pour un client, dans l'instant, avec son accord. */
-  const LOST_MSG_ADMIN="Ce téléphone a été déclaré perdu ou volé. Merci de contacter l'administrateur SHAMAN CHOOZ au 07 48 93 56 86 pour le restituer à son propriétaire.";
-  /* Recherche + sonnerie forte + « perdu » (avec votre numéro) + verrouillage, en une seule fois : ce que vous demandez quand le client est devant vous et vous donne son accord dans l'instant. */
+  /* Message mis automatiquement sur l'écran verrouillé, lu par la voix off et affiché dans la déclaration « perdu » (le titre « TÉLÉPHONE PERDU OU VOLÉ » est ajouté par l'application). */
+  const LOST_MSG_ADMIN="Contactez d'urgence mon numéro : 07 48 93 56 86.";
+  /* Une seule alarme par téléphone recherché : le PREMIER téléphone qui signale la déclenche et la contrôle (alarmSess : téléphone recherché → signalement déclencheur). Les suivants ne font que relancer la recherche. */
+  const alarmSess={},devLock={},bridges={};
+  const alarmeActive=s=>!!(s&&s.ringAt&&!(s.found&&s.found>=s.ringAt));
+  const distM=(a,b,c,d)=>{const r=Math.PI/180,x=(c-a)*r,y=(d-b)*r*Math.cos(a*r);return Math.sqrt(x*x+y*y)*6371000;};
+  async function avecVerrou(id,fn){
+    const prev=devLock[id]||Promise.resolve();let fin;const cur=new Promise(r=>{fin=r;});
+    devLock[id]=prev.then(()=>cur);
+    await prev;
+    try{return await fn();}finally{fin();}
+  }
+  async function lireEtat(d){
+    try{const[R,x]=await window.__rtdb();const sn=await R.get(R.ref(x,'p/'+d.ownerUid+'/'+d.id));return sn.val()||{};}catch(e){return null;}
+  }
+  /* Recherche + sonnerie forte + « perdu » (avec votre numéro) + verrouillage, en une seule fois, dans l'instant. */
   function lancerRechercheComplete(d,sigId,label){
     if(!d||!window.__rtdb)return Promise.resolve(false);
     const now=Date.now();
     return window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:now,askAt:now,ringAt:now,msg:'',lost:true,lostMsg:LOST_MSG_ADMIN,lockAt:now}))
-      .then(()=>{bridgeAppPosition(sigId||null,d,now,label||d.label);return true;})
+      .then(()=>{startBridge(d,sigId||null,label||d.label,now);return true;})
       .catch(()=>false);
   }
-  /* Dès que la position arrive dans l'application : si un signalement client est en cours, elle y est recopiée (lui seul, et vous, pouvez la lire) ; et, dans tous les cas, elle vous est lue à voix haute et affichée ici-même. */
-  function bridgeAppPosition(sigId,d,afterTs,label){
+  /* Relance : le téléphone envoie sa position tout de suite, le radar Wi-Fi est relancé, et on attend une position plus récente. Chacun peut relancer à chaque fois. */
+  async function relancerRecherche(d,sigDoc){
+    const now=Date.now();
+    if(d&&window.__rtdb)try{const[R,x]=await window.__rtdb();await R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:now,askAt:now});}catch(e){}
+    relancerRadar(sigDoc||{});
+    if(d&&bridges[d.id])bridges[d.id].afterTs=now;
+  }
+  function relancerRadar(sig){
+    const it=S.items.find(x=>sig.id&&x.sigId===sig.id)||S.items.find(x=>(sig.mac&&fmac(x.mac)===fmac(sig.mac))||(sig.ticket&&x.ticket===up(sig.ticket))||(sig.phone&&x.phone===sig.phone));
+    if(it){S.on[it.id]=false;S.close[it.id]=false;it.last=null;}
+    try{tick();}catch(e){}
+  }
+  function stopBridge(id){const b=bridges[id];if(b){try{b.off();}catch(e){}clearTimeout(b.tm);delete bridges[id];}}
+  /* Pont GPS en continu : chaque nouvelle position du téléphone est recopiée en temps réel vers le signalement du téléphone déclencheur (lui seul, et vous, pouvez la lire) ; elle vous est aussi lue à voix haute et affichée ici. */
+  function startBridge(d,sigId,label,afterTs){
     if(!window.__rtdb)return;
+    stopBridge(d.id);
+    const b=bridges[d.id]={sigId,afterTs,lastTs:0,lastLat:null,lastLng:null,addr:'',addrAt:0,actif:null,off:()=>{},tm:null};
     window.__rtdb().then(([R,x])=>{
-      let off=()=>{};
-      off=R.onValue(R.ref(x,'p/'+d.ownerUid+'/'+d.id),async snap=>{
-        const st=snap.val()||{};
-        if(!(st.ts>afterTs)||st.lat==null)return;
-        try{off();}catch(e){}
-        let addr='';
-        try{addr=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=fr&lat='+st.lat+'&lon='+st.lng).then(r=>r.json()).then(j=>j.display_name);}catch(e){}
-        const heure=st.ts?new Date(st.ts).toLocaleString('fr-FR',{timeZone:'Africa/Abidjan',dateStyle:'full',timeStyle:'medium'})+' (heure d\u2019Abidjan)':'';
-        const resultat='Position trouvée grâce à l\'application : '+(addr||('latitude '+st.lat.toFixed(5)+', longitude '+st.lng.toFixed(5)))+'.';
-        if(sigId)try{
-          const{doc,updateDoc}=window.__fb,db=window.__db;
-          await updateDoc(doc(db,'radar_signalements',sigId),{lat:st.lat,lng:st.lng,acc:st.acc==null?null:st.acc,bat:st.bat==null?null:st.bat,addr:addr||'',ts:st.ts,trouve:'app',resultat,
-            modele:st.modele||'',oper:st.oper||'',net:st.net||'',num:st.num||''});
-        }catch(e){}
-        const el=$('lpErr');if(el)el.textContent=(label?label+' — ':'')+resultat+(heure?' Relevé le '+heure+'.':'');
-        if(window.speechSynthesis){
-          const ph=['Téléphone retrouvé'+(label?' : '+label:'')+'.'];
-          if(addr)ph.push('Lieu : '+addr+'.');
-          ph.push('Coordonnées : latitude '+st.lat.toFixed(6)+', longitude '+st.lng.toFixed(6)+'.');
-          if(heure)ph.push('Relevé le '+heure+'.');
-          if(st.bat!=null)ph.push('Batterie à '+st.bat+' pour cent.');
-          speechSynthesis.cancel();ph.forEach(t=>{const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=.95;speechSynthesis.speak(u);});
-        }
-      });
-      setTimeout(()=>{try{off();}catch(e){}},900000);
+      if(bridges[d.id]!==b)return;
+      b.off=R.onValue(R.ref(x,'p/'+d.ownerUid+'/'+d.id),snap=>bridgeSnap(d,b,snap.val()||{},label));
+      b.tm=setTimeout(()=>{if(bridges[d.id]===b)stopBridge(d.id);},3*3600000);
     });
+  }
+  async function bridgeSnap(d,b,st,label){
+    if(bridges[d.id]!==b)return;
+    if(b.sigId&&alarmSess[d.id]&&alarmSess[d.id]!==b.sigId){stopBridge(d.id);return;}
+    const{doc,updateDoc}=window.__fb,db=window.__db;
+    /* L'état de l'alarme (activée / désactivée) est recopié vers le téléphone déclencheur, d'où qu'il ait été changé (espace admin, propriétaire, déclencheur). */
+    const act=alarmeActive(st);
+    if(b.actif!==act){
+      const premier=b.actif===null;b.actif=act;
+      if(!premier&&b.sigId)try{await updateDoc(doc(db,'radar_signalements',b.sigId),{alarmeEtat:act?'on':'off',alarmeRelayAt:Date.now()});}catch(e){}
+    }
+    if(!(st.ts>b.afterTs)||st.lat==null||st.ts===b.lastTs)return;
+    b.lastTs=st.ts;
+    const bouge=b.lastLat==null||distM(b.lastLat,b.lastLng,st.lat,st.lng)>40;
+    b.lastLat=st.lat;b.lastLng=st.lng;
+    let addr=b.addr;
+    if(bouge||!addr||Date.now()-b.addrAt>120000){
+      try{addr=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=fr&lat='+st.lat+'&lon='+st.lng).then(r=>r.json()).then(j=>j.display_name)||addr;}catch(e){}
+      b.addr=addr;b.addrAt=Date.now();
+    }
+    const heure=st.ts?new Date(st.ts).toLocaleString('fr-FR',{timeZone:'Africa/Abidjan',dateStyle:'full',timeStyle:'medium'})+' (heure d\u2019Abidjan)':'';
+    const resultat='Position trouvée grâce à l\'application : '+(addr||('latitude '+st.lat.toFixed(5)+', longitude '+st.lng.toFixed(5)))+'.';
+    if(b.sigId)try{
+      await updateDoc(doc(db,'radar_signalements',b.sigId),{lat:st.lat,lng:st.lng,acc:st.acc==null?null:st.acc,bat:st.bat==null?null:st.bat,addr:addr||'',ts:st.ts,trouve:'app',resultat,
+        modele:st.modele||'',oper:st.oper||'',net:st.net||'',num:st.num||''});
+    }catch(e){}
+    const el=$('lpErr');if(el)el.textContent=(label?label+' — ':'')+resultat+(heure?' Relevé le '+heure+'.':'');
+    if(bouge&&window.speechSynthesis){
+      const ph=['Téléphone retrouvé'+(label?' : '+label:'')+'.'];
+      if(addr)ph.push('Lieu : '+addr+'.');
+      ph.push('Coordonnées : latitude '+st.lat.toFixed(6)+', longitude '+st.lng.toFixed(6)+'.');
+      if(heure)ph.push('Relevé le '+heure+'.');
+      if(st.bat!=null)ph.push('Batterie à '+st.bat+' pour cent.');
+      speechSynthesis.cancel();ph.forEach(t=>{const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=.95;speechSynthesis.speak(u);});
+    }
   }
   /* Idem pour une zone détectée seulement par le radar Wi-Fi (position approximative du routeur + rayon estimé du signal). */
   function bridgeSigPosition(it){
     if(!it||!it.sigId||!it.last||!window.__fb||!window.__db)return;
+    if(Object.values(bridges).some(b=>b.sigId===it.sigId&&b.lastTs>0))return;
     (async()=>{
       let addr='';
       try{addr=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=fr&lat='+it.last.lat+'&lon='+it.last.lng).then(r=>r.json()).then(j=>j.display_name);}catch(e){}
@@ -8469,27 +8511,79 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     })();
   }
   /* Signalements envoyés par les clients (page signaler-vol-wifi.html) : traités dès que cette page admin est ouverte. */
-  let sigUn=null,sigSeen=[],sigCmdUn=null,sigCmdTm=null,sigCmdDocs=[];
+  let sigUn=null,sigLiveUn=null,sigTm=null,sigLive=[];
   const sigBusy=new Set();
   /* La liste des téléphones enregistrés (autorisés par leur propriétaire) se charge juste après l'ouverture : on l'attend avant de chercher le téléphone d'un signalement. */
   async function attendreFd(){for(let i=0;i<30&&!window.__fdDevs;i++)await new Promise(r=>setTimeout(r,200));}
-  function relaisAlarme(){
-    sigCmdDocs.forEach(async docu=>{
-      const sig=docu.data(),at=sig.alarmeCmdAt||0,cle='c'+docu.id+'_'+at;
-      if(!(at>(sig.alarmeRelayAt||0))||sigBusy.has(cle))return;
-      sigBusy.add(cle);
-      try{
-        const d=findFdByPhone(sig.phone);
-        if(!d||!window.__rtdb)return;
-        const on=sig.alarmeCmd==='on',n=Date.now(),[R,x]=await window.__rtdb();
-        await R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),on?{k:n,ringAt:n,msg:''}:{k:n,ringAt:0});
-        await window.__fb.updateDoc(window.__fb.doc(window.__db,'radar_signalements',docu.id),{alarmeEtat:on?'on':'off',alarmeRelayAt:Date.now()});
-      }catch(e){}finally{sigBusy.delete(cle);}
+  /* Après un rechargement de cette page : retrouver qui est le téléphone déclencheur de chaque alarme en cours. */
+  function rebuildSess(){
+    sigLive.forEach(docu=>{const x=docu.data();if(x.role==='declencheur'&&x.alarmeDispo){const d=findFdByPhone(x.phone);if(d&&!alarmSess[d.id])alarmSess[d.id]=docu.id;}});
+  }
+  /* Activer / désactiver l'alarme du téléphone recherché. Désactiver = téléphone retrouvé : l'alarme s'arrête et l'écran « perdu » se libère. */
+  async function appliquerAlarme(sigId,sig,d,on){
+    if(on){
+      alarmSess[d.id]=sigId;
+      if(!await lancerRechercheComplete(d,sigId,sig.nom))throw new Error('Realtime Database');
+    }else{
+      const n=Date.now(),[R,x]=await window.__rtdb();
+      await R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:n,ringAt:0,found:n,lost:false});
+    }
+    await window.__fb.updateDoc(window.__fb.doc(window.__db,'radar_signalements',sigId),{alarmeEtat:on?'on':'off',alarmeRelayAt:Date.now()});
+  }
+  /* Ordres envoyés depuis les pages de signalement : activer / désactiver l'alarme (téléphone déclencheur uniquement) et relancer la recherche (n'importe quel téléphone). */
+  function relais(){
+    rebuildSess();
+    sigLive.forEach(async docu=>{
+      const sig=docu.data(),id=docu.id,at=sig.alarmeCmdAt||0,ra=sig.relanceAt||0;
+      if(at>(sig.alarmeRelayAt||0)){
+        const cle='c'+id+'_'+at;
+        if(!sigBusy.has(cle)){
+          sigBusy.add(cle);
+          try{
+            const d=findFdByPhone(sig.phone);
+            if(d&&window.__rtdb){
+              if(sig.role==='declencheur'&&alarmSess[d.id]===id)await appliquerAlarme(id,sig,d,sig.alarmeCmd==='on');
+              else await window.__fb.updateDoc(window.__fb.doc(window.__db,'radar_signalements',id),{alarmeRelayAt:Date.now(),alarmeDispo:false});
+            }
+          }catch(e){}finally{sigBusy.delete(cle);}
+        }
+      }
+      if(ra>(sig.relanceDoneAt||0)){
+        const cle='r'+id+'_'+ra;
+        if(!sigBusy.has(cle)){
+          sigBusy.add(cle);
+          try{
+            await relancerRecherche(findFdByPhone(sig.phone),{id,...sig});
+            await window.__fb.updateDoc(window.__fb.doc(window.__db,'radar_signalements',id),{relanceDoneAt:Date.now()});
+          }catch(e){}finally{sigBusy.delete(cle);}
+        }
+      }
     });
   }
   function renderSig(){
     const el=$('lpSigList');if(!el)return;
-    el.innerHTML=sigSeen.length?sigSeen.map(s=>'<div style="margin:4px 0">• '+E(s.nom||'Client')+(s.ticket?' — ticket '+E(s.ticket):s.phone?' — n° '+E(s.phone):s.mac?' — '+E(fmac(s.mac)):s.deviceName?' — « '+E(s.deviceName)+' »':'')+'<br><span style="opacity:.85">'+E(s.resultat||'en cours de traitement…')+'</span></div>').join(''):"Aucun signalement pour l'instant.";
+    const rows=sigLive.map(x=>({id:x.id,...x.data()})).filter(x=>x.traite).sort((a,b)=>(b.traiteAt||0)-(a.traiteAt||0)).slice(0,10);
+    el.innerHTML=rows.length?rows.map(s=>{
+      const role=s.role==='declencheur'?'🔔 a déclenché l’alarme':s.role==='participant'?'🔄 a relancé la recherche':'';
+      const on=(s.alarmeEtat||'on')==='on';
+      const gps=s.lat!=null&&s.trouve==='app'?'<br>📍 '+E(s.addr||(s.lat.toFixed(5)+', '+s.lng.toFixed(5)))+(s.bat!=null?' · 🔋 '+s.bat+' %':'')+(s.ts?' · relevé il y a '+Math.max(0,Math.round((Date.now()-s.ts)/1000))+' s':'')+' · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+s.lat+','+s.lng+'">Google Maps</a>':'';
+      const btns=(s.role==='declencheur'&&s.alarmeDispo?'<button type="button" class="lp-btn" data-sigact="'+(on?'off':'on')+'" data-sig="'+s.id+'">'+(on?'🔕 Désactiver l’alarme':'🔔 Activer l’alarme')+'</button> ':'')+'<button type="button" class="lp-btn" data-sigact="relance" data-sig="'+s.id+'">🔄 Relancer la recherche</button>';
+      return '<div style="margin:8px 0">• '+E(s.nom||'Client')+(s.ticket?' — ticket '+E(s.ticket):s.phone?' — n° '+E(s.phone):s.mac?' — '+E(fmac(s.mac)):s.deviceName?' — « '+E(s.deviceName)+' »':'')+(role?' — <b>'+role+'</b>':'')+'<br><span style="opacity:.85">'+E(s.resultat||'')+'</span>'+gps+'<br>'+btns+'</div>';
+    }).join(''):"Aucun signalement pour l'instant.";
+    if(!el.dataset.on){
+      el.dataset.on='1';
+      el.addEventListener('click',async e=>{
+        const bt=e.target.closest('[data-sigact]');if(!bt)return;
+        const id=bt.dataset.sig,a=bt.dataset.sigact,docu=sigLive.find(x=>x.id===id);if(!docu)return;
+        const sig=docu.data(),d=findFdByPhone(sig.phone);
+        bt.disabled=true;
+        try{
+          if(a==='relance')await relancerRecherche(d,{id,...sig});
+          else if(d)await appliquerAlarme(id,sig,d,a==='on');
+        }catch(x){alert('Action impossible : '+(x.code||x.message));}
+        renderSig();
+      });
+    }
   }
   const sigUrl=location.origin+location.pathname.replace(/[^/]*$/,'')+'signaler-vol-wifi.html';
   let sigQrDone=false;
@@ -8534,13 +8628,34 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
       sn.docs.forEach(async docu=>{
         if(sigBusy.has(docu.id))return;sigBusy.add(docu.id);
         const sig=docu.data();
+        let role='',alarmeOk=false;
         try{
           await attendreFd();
+          const d=findFdByPhone(sig.phone);
+          /* L'alarme d'abord, dans l'instant. Le PREMIER téléphone qui signale la déclenche et la contrôle ; les suivants relancent seulement la recherche. */
+          if(d){
+            const r=await avecVerrou(d.id,async()=>{
+              const etat=await lireEtat(d);
+              const active=etat?alarmeActive(etat):!!alarmSess[d.id];
+              if(active){await relancerRecherche(d,{id:docu.id,...sig});return{role:'participant'};}
+              const ancien=alarmSess[d.id];
+              alarmSess[d.id]=docu.id;
+              const ok=await lancerRechercheComplete(d,docu.id,sig.nom);
+              if(!ok){if(ancien)alarmSess[d.id]=ancien;else delete alarmSess[d.id];return{role:'',ok:false};}
+              if(ancien&&ancien!==docu.id)try{await updateDoc(doc(db,'radar_signalements',ancien),{alarmeDispo:false,alarmeEtat:'off',remplace:true});}catch(e){}
+              return{role:'declencheur',ok:true};
+            });
+            role=r.role;alarmeOk=!!r.ok;
+          }
+          if(role==='participant'){
+            const resultat="🔔 L'alarme sonne déjà sur ce téléphone : elle a été déclenchée par un autre téléphone, qui reçoit toutes les informations GPS et peut la désactiver (l'administrateur aussi). Votre recherche est prise en compte : la position est redemandée au téléphone et le radar est relancé. Besoin d'aide ? Appelez le 07 48 93 56 86.";
+            await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat,role:'participant',alarmeDispo:false});
+            return;
+          }
           let cands=[];
           if(sig.mac&&hex(sig.mac).length===12)cands=[{mac:sig.mac,t:Date.now(),code:sig.ticket||'',live:true}];
           else cands=await candidatesFor(sig.ticket,sig.phone,sig.deviceName);
           const best=cands.length?cands.sort((a,b)=>b.t-a.t)[0]:null,mac=best?best.mac:'';
-          const d=findFdByPhone(sig.phone);
           let note=mac?(best.live?'Il est actuellement connecté à votre Wi-Fi : surveillance active, dans la zone.':'Il s\'est connecté à votre Wi-Fi '+ago(best.t)+' ; peut-être plus dans la zone à présent. Surveillance active, vous serez averti s\'il revient.')+' Sans l\'application installée, seule une zone approximative est possible, pas une position GPS exacte.':d?'Recherche lancée dans l\'application « Retrouver mon téléphone » : patientez, la position arrive sous peu.':'Aucune correspondance pour l\'instant ; la surveillance démarre, vous serez averti dès que ce ticket, ce numéro ou cet appareil apparaîtra.';
           let it=S.items.find(x=>x.sigId===docu.id);
           if(!it){
@@ -8557,27 +8672,23 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
               totalLigne:fi.totalLigne,sessionLigne:fi.sessionLigne,
               nomAppareil:fi.nom,forfait:fi.forfait,telAchat:fi.phone};
           }catch(e){}
-          let alarmeOk=false;
           if(d){
-            alarmeOk=await lancerRechercheComplete(d,docu.id,sig.nom);
-            note+=alarmeOk?' Recherche, alarme sonore avec voix off, verrouillage et déclaration « perdu » lancés automatiquement dans l\'application (avec votre numéro affiché pour vous contacter). L\'alarme ne se coupe que depuis le téléphone qui a lancé la recherche.':' Impossible de lancer la recherche dans l\'application pour l\'instant (vérifiez les règles Realtime Database).';
+            note+=alarmeOk?' Recherche, alarme sonore très forte avec voix off, verrouillage et déclaration « perdu » lancés dans l\'application, avec le message « '+LOST_MSG_ADMIN+' » et sans bouton d\'arrêt. Vous êtes le téléphone qui a déclenché l\'alarme : vous recevez toutes les informations GPS en temps réel et vous seul (avec l\'administrateur) pouvez la désactiver. Vous pouvez relancer la recherche à tout moment.':' Impossible de lancer la recherche dans l\'application pour l\'instant (vérifiez les règles Realtime Database).';
           }
-          await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat:note,...extra,...(alarmeOk?{alarmeDispo:true,alarmeEtat:'on'}:{})});
-          sigSeen.unshift({...sig,resultat:note});sigSeen=sigSeen.slice(0,15);renderSig();
+          await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat:note,...extra,...(alarmeOk?{role:'declencheur',alarmeDispo:true,alarmeEtat:'on'}:{})});
         }catch(e){
-          const resultat="Erreur de traitement : ouvrez l'espace administrateur pour réessayer.";
-          try{await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat});}catch(e2){}
-          sigSeen.unshift({...sig,resultat});sigSeen=sigSeen.slice(0,15);renderSig();
+          const resultat=alarmeOk?"🔔 L'alarme sonne sur le téléphone recherché. Le reste de la recherche n'a pas pu se terminer : vous pouvez désactiver l'alarme ou relancer la recherche avec les boutons ci-dessous, ou appeler le 07 48 93 56 86.":"Erreur de traitement : ouvrez l'espace administrateur pour réessayer.";
+          try{await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat,...(alarmeOk?{role:'declencheur',alarmeDispo:true,alarmeEtat:'on'}:{})});}catch(e2){}
         }finally{sigBusy.delete(docu.id);}
       });
     },()=>{});
-    /* Ordres « activer / désactiver l'alarme » envoyés par le téléphone qui a lancé la recherche : relayés ici vers le téléphone recherché (vérifiés toutes les 10 s). */
-    sigCmdUn=onSnapshot(query(collection(db,'radar_signalements'),where('alarmeCmdAt','>',0)),sn=>{sigCmdDocs=sn.docs;relaisAlarme();},()=>{});
-    if(!sigCmdTm)sigCmdTm=setInterval(relaisAlarme,10000);
+    /* Tous les signalements traités des dernières 24 h, en direct : panneau de l'espace admin, ordres d'alarme et relances (revérifiés toutes les 10 s). */
+    sigLiveUn=onSnapshot(query(collection(db,'radar_signalements'),where('traiteAt','>',Date.now()-86400000)),sn=>{sigLive=sn.docs;relais();renderSig();},()=>{});
+    if(!sigTm)sigTm=setInterval(()=>{relais();renderSig();},10000);
   }
   const route=()=>{if(location.hash==='#admin-telephone'){start();startSignalements();if(started)render();}else if(window.__isAdminUser&&window.__isAdminUser()){start();startSignalements();}};
   window.addEventListener('hashchange',route);window.addEventListener('firebase-ready',route);
-  window.addEventListener('auth-changed',()=>{unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];if(sigUn){sigUn();sigUn=null;}if(sigCmdUn){sigCmdUn();sigCmdUn=null;}if(sigCmdTm){clearInterval(sigCmdTm);sigCmdTm=null;}started=false;firstLoad=true;route();});
+  window.addEventListener('auth-changed',()=>{unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];if(sigUn){sigUn();sigUn=null;}if(sigLiveUn){sigLiveUn();sigLiveUn=null;}if(sigTm){clearInterval(sigTm);sigTm=null;}started=false;firstLoad=true;route();});
   route();
 
   /* Recherche : ticket et/ou numéro -> adresse(s) MAC vues par le routeur */
