@@ -8559,7 +8559,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
   }
   /* Idem pour une zone détectée seulement par le radar Wi-Fi (position approximative du routeur + rayon estimé du signal). */
   function bridgeSigPosition(it){
-    if(!it||!it.sigId||!it.last||!window.__fb||!window.__db)return;
+    if(!it||!it.sigId||!sigLive.some(x=>x.id===it.sigId)||!it.last||!window.__fb||!window.__db)return;
     if(Object.values(bridges).some(b=>b.sigId===it.sigId&&b.lastTs>0))return;
     (async()=>{
       let addr='';
@@ -8696,6 +8696,14 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
       totalLigne:a?Math.round(total):null,sessionLigne:a?Math.round(session):null,
       forfait:(t&&t.forfait)||''};
   }
+  function validerDemande(s){return new Promise(ok=>{
+    const o=document.createElement('div'),c=document.createElement('div');
+    o.style.cssText='position:fixed;inset:0;z-index:99999;background:#000c;display:flex;align-items:center;justify-content:center;padding:16px';
+    c.style.cssText='background:#fff;color:#111;border-radius:14px;padding:18px;max-width:340px;white-space:pre-line';
+    c.textContent='🔐 Demande d’un aidant\nNom : '+(s.nom||'?')+'\nNuméro : '+(s.phone||'-')+'\nTicket : '+(s.ticket||'-')+'\nAppareil : '+(s.deviceName||s.mac||'-')+'\n\nAvant d’accepter, confirme avec le propriétaire (en personne ou via un proche de confiance) qu’il autorise cet aidant.';
+    [['✅ Le propriétaire autorise',true],['⛔ Refuser',false]].forEach(([t,v])=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='display:block;width:100%;margin-top:10px;padding:12px';b.onclick=()=>{o.remove();ok(v)};c.appendChild(b)});
+    o.appendChild(c);document.body.appendChild(o);
+  });}
   function startSignalements(){
     if(sigUn||!(window.__fb&&window.__db&&window.__isAdminUser&&window.__isAdminUser()))return;
     if($('sigLink'))$('sigLink').value=sigUrl;
@@ -8707,6 +8715,12 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
         if(sigBusy.has(docu.id))return;sigBusy.add(docu.id);
         const sig=docu.data();
         let role='',alarmeOk=false,dvc=null;
+        /* Aucun aidant ne reçoit d'information ni ne fait sonner sans validation de l'administrateur. */
+        if(!sig.verifie){
+          const oui=await validerDemande(sig);
+          try{await updateDoc(doc(db,'radar_signalements',docu.id),oui?{verifie:true}:{traite:true,traiteAt:Date.now(),resultat:'Demande non validée : aucune information communiquée. Pour toute aide, appelez le 07 48 93 56 86.'});}catch(e){sigBusy.delete(docu.id);return;}
+          if(!oui){sigBusy.delete(docu.id);return;}
+        }
         try{
           await attendreFd();
           const d=findFdByPhone(sig.phone);dvc=d;
@@ -8765,7 +8779,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
       });
     },()=>{});
     /* Tous les signalements traités des dernières 24 h, en direct : panneau de l'espace admin, ordres d'alarme et relances (revérifiés toutes les 10 s). */
-    sigLiveUn=onSnapshot(query(collection(db,'radar_signalements'),where('traiteAt','>',Date.now()-86400000)),sn=>{sigLive=sn.docs;relais();renderSig();},()=>{});
+    sigLiveUn=onSnapshot(query(collection(db,'radar_signalements'),where('traiteAt','>',Date.now()-86400000)),sn=>{sigLive=sn.docs.filter(x=>x.data().verifie);relais();renderSig();},()=>{});
     if(!sigTm)sigTm=setInterval(()=>{relais();renderSig();},10000);
   }
   const route=()=>{if(location.hash==='#admin-telephone'){start();startSignalements();if(started)render();}else if(window.__isAdminUser&&window.__isAdminUser()){start();startSignalements();}};

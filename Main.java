@@ -107,11 +107,10 @@ public class Main extends Activity{
  public void onActivityResult(int rq,int rc,Intent d){super.onActivityResult(rq,rc,d);
   if(rq==3)info.setText(rc==RESULT_OK?"✅ Verrouillage à distance activé.":"Verrouillage à distance non activé (vous pouvez l'autoriser plus tard en réactivant le suivi).");
  }
-}
 /* Reçoit l'activation de l'administration de l'appareil (ne fait rien d'autre : nécessaire pour utiliser DevicePolicyManager). */
-class AdminRx extends DeviceAdminReceiver{}
+public static class AdminRx extends DeviceAdminReceiver{}
 /* Plein écran affiché par-dessus l'écran verrouillé quand le téléphone est déclaré perdu ou volé. Se ferme seul dès que « Retrouvé » est signalé. */
-class LockActivity extends Activity{
+public static class LockActivity extends Activity{
  final Handler h=new Handler(Looper.getMainLooper());
  final Runnable poll=new Runnable(){public void run(){
    if(!Api.p(LockActivity.this).getBoolean("lost",false)){finish();return;}
@@ -132,4 +131,5 @@ class LockActivity extends Activity{
   if(Api.p(this).getBoolean("lost",false))try{startActivity(new Intent(this,LockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(Exception e){}
  }
  protected void onDestroy(){super.onDestroy();h.removeCallbacks(poll);}
+}
 }

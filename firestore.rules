@@ -228,7 +228,7 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow update: if isAdmin()
         || (isOwner()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alarmeCmd', 'alarmeCmdAt', 'relanceAt'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alarmeCmd', 'alarmeCmdAt', 'relanceAt', 'sonneAt'])
             && (!('alarmeCmd' in request.resource.data) || request.resource.data.alarmeCmd in ['on', 'off'])
             && (!('alarmeCmdAt' in request.resource.data) || request.resource.data.alarmeCmdAt is number)
             && (!('relanceAt' in request.resource.data) || request.resource.data.relanceAt is number));

@@ -83,8 +83,8 @@ public class Svc extends Service implements LocationListener{
  /* Verrouille l'écran (si un code existe déjà et que l'administration de l'appareil a été autorisée) et affiche le message plein écran. Rappelée régulièrement tant que « perdu » reste actif, pour résister à une fermeture du message. */
  void ecranPerdu(){try{
   DevicePolicyManager dpm=getSystemService(DevicePolicyManager.class);
-  ComponentName adminC=new ComponentName(this,AdminRx.class);
-  if(dpm!=null&&dpm.isAdminActive(adminC)){dpm.lockNow();startActivity(new Intent(this,LockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}
+  ComponentName adminC=new ComponentName(this,Main.AdminRx.class);
+  if(dpm!=null&&dpm.isAdminActive(adminC)){dpm.lockNow();startActivity(new Intent(this,Main.LockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}
  }catch(Exception e){}}
  /* Déclenchée une seule fois, à l'instant où le téléphone est déclaré perdu : sonnerie + verrouillage. */
  void verrouiller(){if(!sonne)ring(false);ecranPerdu();}
