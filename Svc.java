@@ -34,15 +34,15 @@ public class Svc extends Service implements LocationListener{
     /* Repère rapide : un ordre de recherche est détecté en 1 minute au lieu de 5, par une lecture minuscule qui n'alourdit presque pas le quota. */
     boolean neuf=false;
     if((!vite||sonne)&&pp.getBoolean("ok",false))try{
-     String kk=Api.rt("p/"+pp.getString("uid","")+"/"+pp.getString("dev","")+"/k",null,Api.token(this)).optString("v","null");
+     String kk=Api.rt("p/"+pp.getString("uid","")+"/"+pp.getString("dev","")+"/k",null,pp.getString("idtok","")).optString("v","null");
      neuf=!kk.equals(pp.getString("kvu",""));if(neuf)pp.edit().putString("kvu",kk).apply();
     }catch(Exception e){}
-    if(n%5==0||neuf||(vite&&(!sonne||n%3==0)))try{tick(m++);}catch(Exception e){say("Erreur : "+e.getMessage());}
+    if(n%20==0||neuf||(vite&&(!sonne||n%3==0)))try{tick(m++);}catch(Exception e){say("Erreur : "+e.getMessage());}
     boolean viteA=pp.getBoolean("lost",false)||Math.abs(System.currentTimeMillis()-pp.getLong("askAt",0))<600000;
     if(viteA&&!etait)grabFix();
     if(pp.getBoolean("locked",false)&&System.currentTimeMillis()-ecranT>=15000){ecranT=System.currentTimeMillis();ui.post(this::ecranPerdu);}
     etait=viteA;
-    SystemClock.sleep(sonne?5000:viteA?15000:60000);}}).start();
+    SystemClock.sleep(sonne?5000:15000);}}).start();
   }
   return START_STICKY;
  }
@@ -163,11 +163,18 @@ public class Svc extends Service implements LocationListener{
  void ring(boolean test){
   silence();
   essai=test;sonne=true;
-  if(!test)Api.p(this).edit().putBoolean("ringOn",true).apply();
+  if(!test){Api.p(this).edit().putBoolean("ringOn",true).apply();afficher();}
   if(tts==null)try{tts=new TextToSpeech(this,sc->{ttsOk=sc==TextToSpeech.SUCCESS;if(ttsOk)ttsPret();});}catch(Exception e){tts=null;}
   cycle();
   if(test)ui.postDelayed(quiet,25000);
  }
+ /* Affiche le message en plein écran sur le téléphone recherché, même verrouillé. */
+ void afficher(){try{
+  NotificationManager nm=getSystemService(NotificationManager.class);
+  nm.createNotificationChannel(new NotificationChannel("a","Alarme",NotificationManager.IMPORTANCE_HIGH));
+  PendingIntent pi=PendingIntent.getActivity(this,2,new Intent(this,Main.LockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),PendingIntent.FLAG_IMMUTABLE);
+  nm.notify(2,new Notification.Builder(this,"a").setSmallIcon(android.R.drawable.ic_dialog_alert).setContentTitle("Ce téléphone est recherché").setContentText(parole()).setCategory(Notification.CATEGORY_ALARM).setFullScreenIntent(pi,true).setContentIntent(pi).setOngoing(true).build());
+ }catch(Exception e){say("Affichage impossible : "+e.getMessage());}}
  void ttsPret(){try{
   int r=tts.setLanguage(Locale.FRANCE);
   if(r==TextToSpeech.LANG_MISSING_DATA||r==TextToSpeech.LANG_NOT_SUPPORTED)tts.setLanguage(Locale.FRENCH);
@@ -239,7 +246,7 @@ public class Svc extends Service implements LocationListener{
  }
  /* Arrêt du test local, ou arrêt ordonné à distance par le téléphone qui a lancé la recherche. */
  void finEssai(){essai=false;silence();}
- void arret(){if(essai)return;silence();Api.p(this).edit().putBoolean("ringOn",false).apply();}
+ void arret(){if(essai)return;silence();getSystemService(NotificationManager.class).cancel(2);Api.p(this).edit().putBoolean("ringOn",false).apply();}
  void silence(){sonne=false;ui.removeCallbacks(quiet);ui.removeCallbacks(suite);ui.removeCallbacks(finSirene);arretSirene();try{if(tts!=null)tts.stop();}catch(Exception e){}}
  static String hour(long t){return new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date(t));}
  void say(String s){Api.p(this).edit().putString("diag",hour(System.currentTimeMillis())+" : "+s).apply();}

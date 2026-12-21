@@ -8409,6 +8409,10 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     const list=window.__fdDevs||[];
     return n.length>=8?list.find(x=>(x.label||'').replace(/\D/g,'').includes(n))||null:null;
   }
+  function findFd(s){
+    const l=window.__fdDevs||[],h=v=>String(v||'').toUpperCase().replace(/[^0-9A-F]/g,''),m=h(s.mac);
+    return l.find(x=>x.id===s.devId)||findFdByPhone(s.phone)||(m.length===12?l.find(x=>h((x.label||'').split('·').pop())===m):null)||null;
+  }
   function androidTrigger(phoneRaw){
     const d=findFdByPhone(phoneRaw);
     if(!d||!window.__rtdb)return Promise.resolve(false);
@@ -8578,7 +8582,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
   async function attendreFd(){for(let i=0;i<30&&!window.__fdDevs;i++)await new Promise(r=>setTimeout(r,200));}
   /* Après un rechargement de cette page : retrouver qui est le téléphone déclencheur de chaque alarme en cours. */
   function rebuildSess(){
-    sigLive.forEach(docu=>{const x=docu.data();if(x.role==='declencheur'&&x.alarmeDispo){const d=findFdByPhone(x.phone);if(d&&!alarmSess[d.id])alarmSess[d.id]=docu.id;}});
+    sigLive.forEach(docu=>{const x=docu.data();if(x.role==='declencheur'&&x.alarmeDispo){const d=findFd(x);if(d&&!alarmSess[d.id])alarmSess[d.id]=docu.id;}});
   }
   /* Activer / désactiver l'alarme du téléphone recherché. Désactiver = téléphone retrouvé : l'alarme s'arrête et l'écran « perdu » se libère. */
   async function appliquerAlarme(sigId,sig,d,on){
@@ -8603,7 +8607,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
         if(!sigBusy.has(cle)){
           sigBusy.add(cle);
           try{
-            const d=(window.__fdDevs||[]).find(v=>v.id===sig.devId)||findFdByPhone(sig.phone);
+            const d=(window.__fdDevs||[]).find(v=>v.id===sig.devId)||findFd(sig);
             if(d&&window.__rtdb){
               if(sig.role==='declencheur'&&alarmSess[d.id]===id)await appliquerAlarme(id,sig,d,sig.alarmeCmd==='on');
               else await window.__fb.updateDoc(window.__fb.doc(window.__db,'radar_signalements',id),{alarmeRelayAt:Date.now(),alarmeDispo:false});
@@ -8616,7 +8620,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
         if(!sigBusy.has(cle)){
           sigBusy.add(cle);
           try{
-            await relancerRecherche(findFdByPhone(sig.phone),{id,...sig});
+            await relancerRecherche(findFd(sig),{id,...sig});
             await window.__fb.updateDoc(window.__fb.doc(window.__db,'radar_signalements',id),{relanceDoneAt:Date.now()});
           }catch(e){}finally{sigBusy.delete(cle);}
         }
@@ -8627,7 +8631,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
         if(!sigBusy.has(cle)){
           sigBusy.add(cle);
           try{
-            const d=(window.__fdDevs||[]).find(v=>v.id===sig.devId)||findFdByPhone(sig.phone);
+            const d=(window.__fdDevs||[]).find(v=>v.id===sig.devId)||findFd(sig);
             if(d&&window.__rtdb&&!sig.retrouveAt)await faireSonner(d);
             await window.__fb.updateDoc(window.__fb.doc(window.__db,'radar_signalements',id),{sonneDoneAt:Date.now()});
           }catch(e){}finally{sigBusy.delete(cle);}
@@ -8651,7 +8655,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
       el.addEventListener('click',async e=>{
         const bt=e.target.closest('[data-sigact]');if(!bt)return;
         const id=bt.dataset.sig,a=bt.dataset.sigact,docu=sigLive.find(x=>x.id===id);if(!docu)return;
-        const sig=docu.data(),d=findFdByPhone(sig.phone);
+        const sig=docu.data(),d=findFd(sig);
         bt.disabled=true;
         try{
           const dd=(window.__fdDevs||[]).find(v=>v.id===sig.devId)||d;
@@ -8697,10 +8701,10 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
       forfait:(t&&t.forfait)||''};
   }
   function validerDemande(s){return new Promise(ok=>{
-    const o=document.createElement('div'),c=document.createElement('div');
+    const d=findFd(s),o=document.createElement('div'),c=document.createElement('div');
     o.style.cssText='position:fixed;inset:0;z-index:99999;background:#000c;display:flex;align-items:center;justify-content:center;padding:16px';
     c.style.cssText='background:#fff;color:#111;border-radius:14px;padding:18px;max-width:340px;white-space:pre-line';
-    c.textContent='🔐 Demande d’un aidant\nNom : '+(s.nom||'?')+'\nNuméro : '+(s.phone||'-')+'\nTicket : '+(s.ticket||'-')+'\nAppareil : '+(s.deviceName||s.mac||'-')+'\n\nAvant d’accepter, confirme avec le propriétaire (en personne ou via un proche de confiance) qu’il autorise cet aidant.';
+    c.textContent='🔐 Demande d’un aidant\nNom : '+(s.nom||'?')+'\nNuméro : '+(s.phone||'-')+'\nTicket : '+(s.ticket||'-')+'\nAppareil : '+(s.deviceName||s.mac||'-')+'\n\nAvant d’accepter, confirme avec le propriétaire (en personne ou via un proche de confiance) qu’il autorise cet aidant.\n\n'+(d?(d.valide?'📲 Téléphone qui va sonner : ':'⚠️ Téléphone NON VALIDÉ, il ne sonnera pas : ')+d.label:'⚠️ Aucun téléphone avec l’application ne correspond : rien ne sonnera.');
     [['✅ Le propriétaire autorise',true],['⛔ Refuser',false]].forEach(([t,v])=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='display:block;width:100%;margin-top:10px;padding:12px';b.onclick=()=>{o.remove();ok(v)};c.appendChild(b)});
     o.appendChild(c);document.body.appendChild(o);
   });}
@@ -8717,13 +8721,14 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
         let role='',alarmeOk=false,dvc=null;
         /* Aucun aidant ne reçoit d'information ni ne fait sonner sans validation de l'administrateur. */
         if(!sig.verifie){
+          await attendreFd();
           const oui=await validerDemande(sig);
           try{await updateDoc(doc(db,'radar_signalements',docu.id),oui?{verifie:true}:{traite:true,traiteAt:Date.now(),resultat:'Demande non validée : aucune information communiquée. Pour toute aide, appelez le 07 48 93 56 86.'});}catch(e){sigBusy.delete(docu.id);return;}
           if(!oui){sigBusy.delete(docu.id);return;}
         }
         try{
           await attendreFd();
-          const d=findFdByPhone(sig.phone);dvc=d;
+          const d=findFd(sig);dvc=d;
           /* L'alarme d'abord, dans l'instant. Le PREMIER téléphone qui signale la déclenche et la contrôle ; les suivants relancent seulement la recherche. */
           if(d){
             const r=await avecVerrou(d.id,async()=>{

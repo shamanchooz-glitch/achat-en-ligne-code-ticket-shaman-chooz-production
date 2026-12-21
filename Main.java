@@ -113,7 +113,7 @@ public static class AdminRx extends DeviceAdminReceiver{}
 public static class LockActivity extends Activity{
  final Handler h=new Handler(Looper.getMainLooper());
  final Runnable poll=new Runnable(){public void run(){
-   if(!Api.p(LockActivity.this).getBoolean("lost",false)){finish();return;}
+   if(!Api.p(LockActivity.this).getBoolean("lost",false)&&!Api.p(LockActivity.this).getBoolean("ringOn",false)){finish();return;}
    h.postDelayed(this,3000);
  }};
  public void onCreate(Bundle b){super.onCreate(b);
