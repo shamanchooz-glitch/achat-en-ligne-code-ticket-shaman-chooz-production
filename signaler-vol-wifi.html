@@ -109,6 +109,16 @@ footer a{color:var(--ac)}
   <p class="mu">Si personne n'a traité votre signalement après un moment (l'administrateur est peut-être absent), <b>appelez directement le 07 48 93 56 86</b>, ou revenez avec ce même numéro ou ce ticket dès que possible.</p>
 </div>
 
+<div class="card">
+  <h3>🔊 Faire sonner un téléphone sans l’application</h3>
+  <p><b>Seul le propriétaire</b> fait ceci, avec son compte, dans une fenêtre de navigation privée (puis il se déconnecte).</p>
+  <a style="display:block;text-align:center;text-decoration:none;padding:14px;border-radius:10px;font-weight:700;background:var(--ac);color:#fff;margin-top:8px" href="https://android.com/find" target="_blank" rel="noopener">Android : sonner, carte GPS, message</a>
+  <a style="display:block;text-align:center;text-decoration:none;padding:14px;border-radius:10px;font-weight:700;background:var(--ac);color:#fff;margin-top:8px" href="https://icloud.com/find" target="_blank" rel="noopener">iPhone : sonner, carte GPS, message</a>
+  <p>1. Faites sonner. 2. Sur Android « Sécuriser l’appareil », sur iPhone le mode Perdu. 3. Collez ce message et le numéro :</p>
+  <p style="user-select:all"><b>ÉGARÉ / PERDU / VOLÉ. Appelez d’urgence le 07 48 93 56 86</b></p>
+  <button type="button" onclick="location.href='sms:'+document.getElementById('phone').value.replace(/[^0-9+]/g,'')+'?&amp;body='+encodeURIComponent('URGENT : ce téléphone est égaré, perdu ou volé. Appelez le 07 48 93 56 86.')">✉️ SMS au téléphone perdu</button>
+  <a style="display:block;text-align:center;text-decoration:none;padding:14px;border-radius:10px;font-weight:700;background:var(--ac);color:#fff;margin-top:8px" href="tel:" onclick="this.href='tel:'+document.getElementById('phone').value.replace(/[^0-9+]/g,'')">📞 Appeler le téléphone perdu</a>
+</div>
 </main>
 <footer>SHAMAN CHOOZ · ce signalement est transmis à l'administrateur du Wi-Fi, qui le traite dès que son espace est ouvert. Tous les téléphones qui signalent reçoivent les mêmes informations (carte GPS, voix off) et peuvent relancer la recherche et faire sonner le téléphone ; seuls le premier téléphone et l'administrateur peuvent désactiver l'alarme.</footer>
 
