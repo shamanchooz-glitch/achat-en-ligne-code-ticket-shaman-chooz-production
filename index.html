@@ -8788,7 +8788,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
           else cands=await candidatesFor(sig.ticket,v.tel,sig.deviceName);
           const best=cands.length?cands.sort((a,b)=>b.t-a.t)[0]:null,mac=best?best.mac:'';
           let note=mac?(best.live?'Il est actuellement connecté à votre Wi-Fi : surveillance active, dans la zone.':'Il s\'est connecté à votre Wi-Fi '+ago(best.t)+' ; peut-être plus dans la zone à présent. Surveillance active, vous serez averti s\'il revient.')+' Sans l\'application installée, seule une zone approximative est possible, pas une position GPS exacte.':d?'Recherche lancée dans l\'application « Retrouver mon téléphone » : patientez, la position arrive sous peu.':'Aucune correspondance pour l\'instant ; la surveillance démarre, vous serez averti dès que ce ticket, ce numéro ou cet appareil apparaîtra.';
-          if(!d&&sig.ticket)note+=' Aucun téléphone enregistré dans « Retrouver mon téléphone » n\'est relié à ce ticket : l\'alarme ne peut pas sonner. Ajoutez aussi le numéro du téléphone perdu ou appelez le 07 48 93 56 86.';
+          if(!d&&sig.ticket)note+=' Aucun téléphone enregistré dans « Retrouver mon téléphone » ne correspond : l\'alarme ne peut pas sonner.'+(sig.phone?'':' Ajoutez aussi le numéro du téléphone perdu.')+' Aide : 07 48 93 56 86.';
           let it=S.items.find(x=>x.sigId===docu.id);
           if(!it){
             it=S.items.find(x=>(mac&&fmac(x.mac)===fmac(mac))||(sig.ticket&&x.ticket===up(sig.ticket))||(sig.phone&&x.phone===sig.phone));
