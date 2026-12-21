@@ -310,6 +310,11 @@ function remiseAZero(annonce) {
 function onDoc(d) {
   cur = d;
   if (!d || !d.traite) return;
+  if (d.refuse) {
+    if (unsub) { unsub(); unsub = null; }
+    clearTimeout(lenteTm); try { localStorage.removeItem('sigLast'); } catch (e) {}
+    sigId = null; hideInfos(); msg(d.resultat, 'ko'); sayFr(d.resultat); refresh(); return;
+  }
   if (d.retrouveAt || (d.role === 'declencheur' && d.alarmeEtat === 'off')) { remiseAZero(vuActif); vuActif = false; return; }
   clearTimeout(lenteTm);
   $('relance').style.display = 'block'; paintRelance(d);

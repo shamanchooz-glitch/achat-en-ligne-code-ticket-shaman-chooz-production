@@ -8700,11 +8700,38 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
       totalLigne:a?Math.round(total):null,sessionLigne:a?Math.round(session):null,
       forfait:(t&&t.forfait)||''};
   }
-  function validerDemande(s){return new Promise(ok=>{
-    const d=findFd(s),o=document.createElement('div'),c=document.createElement('div');
+  /* Vérification avant d'accepter : ticket et/ou numéro réels et cohérents. Le ticket seul suffit : il mène au numéro du propriétaire, donc à son téléphone. */
+  const num225=v=>String(v||'').replace(/\D/g,'').replace(/^225/,'');
+  async function verifierSignalement(sig){
+    await attendreFd();
+    const tk=String(sig.ticket||'').trim(),ph=num225(sig.phone),r={ok:true,d:findFd(sig),tel:ph,motif:'',info:''};
+    const non=motif=>({...r,ok:false,motif});
+    if(!tk&&ph.length<8){r.info='⚠️ Ni ticket ni numéro : vérification automatique impossible.';return r;}
+    try{
+      if(!tk){
+        if(!r.d&&!(await phoneCodes(ph)).length)return non('ce numéro est inconnu');
+        r.info='✅ Numéro reconnu';return r;
+      }
+      const{collection,query,where,getDocs}=window.__fb,db=window.__db,vars=[...new Set([tk,tk.toUpperCase(),tk.toLowerCase()])];
+      const[oo,tt]=await Promise.all([getDocs(query(collection(db,'orders'),where('ticketCode','in',vars))),getDocs(query(collection(db,'tickets'),where('code','in',vars)))]);
+      const quand=o=>(o.createdAt&&o.createdAt.toMillis)?o.createdAt.toMillis():0;
+      const achats=oo.docs.map(x=>x.data()).sort((a,b)=>quand(b)-quand(a));
+      let tel=num225(achats.length&&achats[0].phone);
+      tt.docs.forEach(x=>{if(!tel)tel=num225(x.data().vendPhone);});
+      const cands=await candidatesFor(tk);
+      if(!achats.length&&!tt.docs.length&&!cands.length)return non('ce code ticket est inconnu');
+      if(tel&&ph.length>=8&&tel!==ph)return non('le numéro et le code ticket ne correspondent pas');
+      const parTicket=findFdByPhone(tel)||cands.sort((a,b)=>b.t-a.t).map(c=>findFd({mac:c.mac})).find(Boolean);
+      r.d=parTicket||r.d;r.tel=ph||tel;
+      r.info=tel&&ph?'✅ Ticket et numéro vérifiés':tel?'✅ Ticket valide, relié au n° '+tel:'⚠️ Ticket valide, mais aucun numéro n’y est relié';
+    }catch(e){r.info='⚠️ Vérification automatique impossible (connexion) : contrôlez vous-même.';}
+    return r;
+  }
+  function validerDemande(s,v){return new Promise(ok=>{
+    const d=v.d,o=document.createElement('div'),c=document.createElement('div');
     o.style.cssText='position:fixed;inset:0;z-index:99999;background:#000c;display:flex;align-items:center;justify-content:center;padding:16px';
     c.style.cssText='background:#fff;color:#111;border-radius:14px;padding:18px;max-width:340px;white-space:pre-line';
-    c.textContent='🔐 Demande d’un aidant\nNom : '+(s.nom||'?')+'\nNuméro : '+(s.phone||'-')+'\nTicket : '+(s.ticket||'-')+'\nAppareil : '+(s.deviceName||s.mac||'-')+'\n\nAvant d’accepter, confirme avec le propriétaire (en personne ou via un proche de confiance) qu’il autorise cet aidant.\n\n'+(d?(d.valide?'📲 Téléphone qui va sonner : ':'⚠️ Téléphone NON VALIDÉ, il ne sonnera pas : ')+d.label:'⚠️ Aucun téléphone avec l’application ne correspond : rien ne sonnera.');
+    c.textContent='🔐 Demande d’un aidant\nNom : '+(s.nom||'?')+'\nNuméro : '+(s.phone||'-')+'\nTicket : '+(s.ticket||'-')+'\nAppareil : '+(s.deviceName||s.mac||'-')+'\n'+v.info+'\n\nAvant d’accepter, confirme avec le propriétaire (en personne ou via un proche de confiance) qu’il autorise cet aidant.\n\n'+(d?(d.valide?'📲 Téléphone qui va sonner : ':'⚠️ Téléphone NON VALIDÉ, il ne sonnera pas : ')+d.label:'⚠️ Aucun téléphone avec l’application ne correspond : rien ne sonnera.');
     [['✅ Le propriétaire autorise',true],['⛔ Refuser',false]].forEach(([t,v])=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='display:block;width:100%;margin-top:10px;padding:12px';b.onclick=()=>{o.remove();ok(v)};c.appendChild(b)});
     o.appendChild(c);document.body.appendChild(o);
   });}
@@ -8720,15 +8747,18 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
         const sig=docu.data();
         let role='',alarmeOk=false,dvc=null;
         /* Aucun aidant ne reçoit d'information ni ne fait sonner sans validation de l'administrateur. */
+        const v=await verifierSignalement(sig);
+        if(!v.ok){
+          try{await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),refuse:true,resultat:'Signalement non accepté : '+v.motif+'. Vérifiez puis recommencez, ou appelez le 07 48 93 56 86.'});}catch(e){}
+          sigBusy.delete(docu.id);return;
+        }
         if(!sig.verifie){
-          await attendreFd();
-          const oui=await validerDemande(sig);
-          try{await updateDoc(doc(db,'radar_signalements',docu.id),oui?{verifie:true}:{traite:true,traiteAt:Date.now(),resultat:'Demande non validée : aucune information communiquée. Pour toute aide, appelez le 07 48 93 56 86.'});}catch(e){sigBusy.delete(docu.id);return;}
+          const oui=await validerDemande(sig,v);
+          try{await updateDoc(doc(db,'radar_signalements',docu.id),oui?{verifie:true}:{traite:true,traiteAt:Date.now(),refuse:true,resultat:'Demande non validée : aucune information communiquée. Pour toute aide, appelez le 07 48 93 56 86.'});}catch(e){sigBusy.delete(docu.id);return;}
           if(!oui){sigBusy.delete(docu.id);return;}
         }
         try{
-          await attendreFd();
-          const d=findFd(sig);dvc=d;
+          const d=v.d;dvc=d;
           /* L'alarme d'abord, dans l'instant. Le PREMIER téléphone qui signale la déclenche et la contrôle ; les suivants relancent seulement la recherche. */
           if(d){
             const r=await avecVerrou(d.id,async()=>{
@@ -8755,14 +8785,15 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
           }
           let cands=[];
           if(sig.mac&&hex(sig.mac).length===12)cands=[{mac:sig.mac,t:Date.now(),code:sig.ticket||'',live:true}];
-          else cands=await candidatesFor(sig.ticket,sig.phone,sig.deviceName);
+          else cands=await candidatesFor(sig.ticket,v.tel,sig.deviceName);
           const best=cands.length?cands.sort((a,b)=>b.t-a.t)[0]:null,mac=best?best.mac:'';
           let note=mac?(best.live?'Il est actuellement connecté à votre Wi-Fi : surveillance active, dans la zone.':'Il s\'est connecté à votre Wi-Fi '+ago(best.t)+' ; peut-être plus dans la zone à présent. Surveillance active, vous serez averti s\'il revient.')+' Sans l\'application installée, seule une zone approximative est possible, pas une position GPS exacte.':d?'Recherche lancée dans l\'application « Retrouver mon téléphone » : patientez, la position arrive sous peu.':'Aucune correspondance pour l\'instant ; la surveillance démarre, vous serez averti dès que ce ticket, ce numéro ou cet appareil apparaîtra.';
+          if(!d&&sig.ticket)note+=' Aucun téléphone enregistré dans « Retrouver mon téléphone » n\'est relié à ce ticket : l\'alarme ne peut pas sonner. Ajoutez aussi le numéro du téléphone perdu ou appelez le 07 48 93 56 86.';
           let it=S.items.find(x=>x.sigId===docu.id);
           if(!it){
             it=S.items.find(x=>(mac&&fmac(x.mac)===fmac(mac))||(sig.ticket&&x.ticket===up(sig.ticket))||(sig.phone&&x.phone===sig.phone));
             if(it)it.sigId=docu.id;
-            else{it={id:'s'+docu.id,sigId:docu.id,label:sig.nom||'Signalé par un client',ticket:up(sig.ticket||''),phone:sig.phone||'',mac:fmac(mac),name:sig.deviceName||'',codes:[],since:Date.now()};S.items.push(it);}
+            else{it={id:'s'+docu.id,sigId:docu.id,label:sig.nom||'Signalé par un client',ticket:up(sig.ticket||''),phone:sig.phone||v.tel||'',mac:fmac(mac),name:sig.deviceName||'',codes:[],since:Date.now()};S.items.push(it);}
             await save();
           }
           let extra={};

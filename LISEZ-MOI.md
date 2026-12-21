@@ -122,3 +122,6 @@ copie (vos propres vidéos, contenus libres, licences qui le permettent).
 - **Message sur le téléphone recherché** : « TÉLÉPHONE PERDU OU VOLÉ — Contactez d'urgence mon numéro : 07 48 93 56 86 », sonnerie très forte + voix off en boucle, sans bouton d'arrêt. Le texte se change dans `LOST_MSG_ADMIN` (index.html).
 - **Relancer** : bouton « Relancer la recherche » sur chaque téléphone qui a signalé, à volonté.
 - Règles Firestore : le bloc `radar_signalements` a changé (champ `relanceAt` autorisé) : le republier.
+
+- **Vérification avant d'accepter** : un code ticket inconnu, un numéro inconnu, ou un numéro qui ne va pas avec le ticket = signalement refusé. Ensuite vous confirmez toujours la demande à l'écran.
+- **Code ticket seul** : il permet de retrouver le numéro (achat en ligne ou vente), puis le téléphone enregistré, et de lancer l'alarme.
