@@ -146,7 +146,7 @@ service cloud.firestore {
     // Sans adminConsent = true, l'administrateur ne peut ni lister ni lire l'appareil ni sa position.
     function fdOwner(d) {
       return request.auth != null
-        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.firebase.sign_in_provider in ['password', 'anonymous']
         && d.ownerUid == request.auth.uid;
     }
     //   demande = le propriétaire demande la validation ; valide / valideAt = décision de l'administrateur (jamais écrits par le client)

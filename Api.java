@@ -29,6 +29,13 @@ class Api{
   return http("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key="+KEY,
    new JSONObject().put("email",mail).put("password",pw).put("returnSecureToken",true).toString(),"application/json",null,false);
  }
+ /* Compte automatique sans e-mail ni mot de passe. */
+ static JSONObject anonyme()throws Exception{
+  return http("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+KEY,"{\"returnSecureToken\":true}","application/json",null,false);
+ }
+ static JSONObject reprise(Context c)throws Exception{
+  return new JSONObject().put("idToken",token(c)).put("localId",p(c).getString("uid","")).put("refreshToken",p(c).getString("rt",""));
+ }
  static String token(Context c)throws Exception{
   return http("https://securetoken.googleapis.com/v1/token?key="+KEY,"grant_type=refresh_token&refresh_token="+URLEncoder.encode(p(c).getString("rt",""),"UTF-8"),
    "application/x-www-form-urlencoded",null,false).getString("id_token");

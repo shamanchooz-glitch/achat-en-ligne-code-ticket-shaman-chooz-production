@@ -8407,7 +8407,8 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
   function findFdByPhone(phoneRaw){
     const n=String(phoneRaw||'').replace(/\D/g,'').replace(/^225/,'');
     const list=window.__fdDevs||[];
-    return n.length>=8?list.find(x=>(x.label||'').replace(/\D/g,'').includes(n))||null:null;
+    const t=x=>(x.createdAt&&x.createdAt.toMillis)?x.createdAt.toMillis():0;
+    return n.length>=8?list.filter(x=>(x.label||'').replace(/\D/g,'').includes(n)).sort((a,b)=>(!!b.valide-!!a.valide)||(t(b)-t(a)))[0]||null:null;
   }
   function findFd(s){
     const l=window.__fdDevs||[],h=v=>String(v||'').toUpperCase().replace(/[^0-9A-F]/g,''),m=h(s.mac);

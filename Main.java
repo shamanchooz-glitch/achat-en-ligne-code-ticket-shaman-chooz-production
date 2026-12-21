@@ -31,15 +31,20 @@ public class Main extends Activity{
  <T extends TextView> T add(T v,String s){if(v instanceof EditText)v.setHint(s);else v.setText(s);box.addView(v);return v;}
  public void onCreate(Bundle b){super.onCreate(b);
   box=new LinearLayout(this);box.setOrientation(1);box.setPadding(40,60,40,60);
-  add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\nUtilisez le même compte que sur le site.");
+  add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\nSans compte ni mot de passe : saisissez votre numéro et cochez les cases.");
   mail=add(new EditText(this),"E-mail");mail.setInputType(33);
   pw=new EditText(this);pw.setHint("Mot de passe");pw.setInputType(129);
   LinearLayout ligne=new LinearLayout(this);ligne.addView(pw,new LinearLayout.LayoutParams(0,-2,1));
   TextView oeil=new TextView(this);oeil.setText("👁️");oeil.setTextSize(24);oeil.setPadding(24,12,24,12);oeil.setContentDescription("Afficher ou masquer le mot de passe");
   oeil.setOnClickListener(v->{boolean voir=pw.getInputType()==129;pw.setInputType(voir?145:129);pw.setSelection(pw.length());oeil.setText(voir?"🔒":"👁️");});
   ligne.addView(oeil);box.addView(ligne);
+  boolean compte=Api.p(this).contains("uid")&&!Api.p(this).getBoolean("anon",false);
+  mail.setVisibility(compte?0:8);ligne.setVisibility(compte?0:8);
+  Button deja=add(new Button(this),"J'ai déjà un compte sur le site (facultatif)");
+  box.removeView(deja);box.addView(deja,box.indexOfChild(mail));
+  deja.setOnClickListener(v->{int z=mail.getVisibility()==0?8:0;mail.setVisibility(z);ligne.setVisibility(z);if(z==8){mail.setText("");pw.setText("");}});
   name=add(new EditText(this),"Nom du téléphone");
-  telL=liste("Numéros de ce téléphone (facultatif, 1 à 3)","Numéro de téléphone",3);
+  telL=liste("Numéros de ce téléphone (obligatoire sans compte, 1 à 3)","Numéro de téléphone",3);telL.setVisibility(0);
   adr=add(new EditText(this),"Adresse MAC sur le Wi-Fi SHAMAN (facultatif)");adr.setInputType(4097);
   add(new TextView(this),"Numéros de secours de proches (facultatif, 1 à 10) : si la puce est changée, ce téléphone envoie à chacun un SMS avec la position. Plus il y a de proches alertés, plus la recherche est rapide. SMS payés par la puce insérée.");
   secL=liste("Numéros de secours (facultatif, 1 à 10)","Numéro d'un proche",10);
@@ -75,10 +80,14 @@ public class Main extends Activity{
   String num=nums(telL);
   String hx=adr.getText().toString().toUpperCase().replaceAll("[^0-9A-F]","");
   if(!adr.getText().toString().trim().isEmpty()&&hx.length()!=12){info.setText("Adresse MAC invalide (12 caractères).");return;}
-  String mc=hx.isEmpty()?"":hx.replaceAll("(..)(?!$)","$1:");info.setText("Connexion…");
+  String mc=hx.isEmpty()?"":hx.replaceAll("(..)(?!$)","$1:");
+  if(m.isEmpty()&&w.isEmpty()&&(num.replaceAll("[^0-9]","").length()<8||!admin)){info.setText("Sans compte : saisissez votre numéro et cochez aussi la case qui autorise l'administrateur (c'est lui qui pourra faire sonner ce téléphone).");return;}
+  info.setText("Connexion…");
   new Thread(()->{String res;try{
-    JSONObject u=Api.login(m,w);String t=u.getString("idToken"),uid=u.getString("localId");
-    SharedPreferences p=Api.p(this);String dev=uid.equals(p.getString("uid",""))?p.getString("dev",null):null;
+    SharedPreferences p=Api.p(this);boolean anon=m.isEmpty()&&w.isEmpty();
+    JSONObject u=!anon?Api.login(m,w):p.getBoolean("anon",false)&&p.contains("dev")?Api.reprise(this):Api.anonyme();
+    String t=u.getString("idToken"),uid=u.getString("localId");
+    String dev=uid.equals(p.getString("uid",""))?p.getString("dev",null):null;
     long now=System.currentTimeMillis();
     String nn=num.isEmpty()?"":" · "+num.replace(",","/"),suffix=nn+(mc.isEmpty()?"":" · "+mc);
     if(suffix.length()>55)suffix=nn.length()>55?nn.substring(0,55):nn;
@@ -90,9 +99,9 @@ public class Main extends Activity{
     }else{Api.patch("/find_devices/"+dev,t,"adminConsent",admin,"adminConsentAt",admin?(Long)now:null,"demande",true);
      if(!(l+num+mc).isEmpty())Api.patch("/find_devices/"+dev,t,"label",label);}
     Api.rt("p/"+uid+"/"+dev,new JSONObject().put("ac",admin).toString(),t);
-    p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).putString("num",num).putString("nom",l.isEmpty()?Build.MODEL:l).putBoolean("infos",true).putString("secours",secours).putString("sim0",Svc.ids(Svc.cartes(this))).remove("sms").remove("ok").remove("envoye").apply();
+    p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).putBoolean("anon",anon).putString("num",num).putString("nom",l.isEmpty()?Build.MODEL:l).putBoolean("infos",true).putString("secours",secours).putString("sim0",Svc.ids(Svc.cartes(this))).remove("sms").remove("ok").remove("envoye").apply();
     res="✅ Demande envoyée : le suivi démarre après validation (jusqu'à 10 min). Choisissez « Toujours autoriser » pour la position.";
-   }catch(Exception e){res="Échec : vérifiez e-mail, mot de passe et Internet ("+e.getMessage()+")";}
+   }catch(Exception e){res="Échec : vérifiez Internet (et l'e-mail et le mot de passe s'ils sont saisis) ("+e.getMessage()+")";}
    String out=res;runOnUiThread(()->{info.setText(out);if(out.startsWith("✅")){pw.setText("");startForegroundService(new Intent(this,Svc.class));
      if(Build.VERSION.SDK_INT>=29)requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},2);
      try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception e){}

@@ -125,3 +125,10 @@ copie (vos propres vidéos, contenus libres, licences qui le permettent).
 
 - **Vérification avant d'accepter** : un code ticket inconnu, un numéro inconnu, ou un numéro qui ne va pas avec le ticket = signalement refusé. Ensuite vous confirmez toujours la demande à l'écran.
 - **Code ticket seul** : il permet de retrouver le numéro (achat en ligne ou vente), puis le téléphone enregistré, et de lancer l'alarme.
+
+### Inscription sans mot de passe
+- Sur son propre téléphone Android : application, numéro (obligatoire), accord, autorisation administrateur. E-mail facultatif.
+- Il faut : connexion « Anonyme » activée dans Firebase (Authentication), votre validation du téléphone, et l'APK recompilé (workflow « APK Retrouver »).
+- Avant de valider, appelez le numéro pour vérifier qu'il est bien sur ce téléphone.
+- `portail-login.html` contient un lien vers `proteger-mon-telephone.html` : à renvoyer sur le MikroTik.
+- Règles Firestore : la fonction fdOwner accepte maintenant la connexion anonyme : publier firestore.rules.
