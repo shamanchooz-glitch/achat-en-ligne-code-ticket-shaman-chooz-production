@@ -28,6 +28,7 @@ button:disabled{opacity:.55}
 .resline{display:flex;justify-content:space-between;font-size:13.5px;margin:4px 0;gap:10px}
 .resline b{text-align:right}
 #alarmBtn{background:#b91c1c}
+#sonneBtn{background:#b45309}
 .row2{display:flex;gap:8px}
 .mini{flex:1;padding:9px;font-size:14px;margin-top:8px;background:transparent;color:var(--ac);border:1px solid var(--ac)}
 a.maplink{display:inline-block;margin-top:8px;color:var(--ac);font-weight:600;font-size:14px;text-decoration:none}
@@ -89,12 +90,14 @@ footer a{color:var(--ac)}
 <div class="card" id="relance" style="display:none">
   <button id="relanceBtn" type="button">🔄 Relancer la recherche</button>
   <p class="mu" id="relanceTxt"></p>
+  <button id="sonneBtn" type="button" style="display:none">🔔 Faire sonner le téléphone</button>
+  <p class="mu" id="sonneTxt"></p>
 </div>
 
 <div class="card" id="alarm" style="display:none">
   <p class="mu" id="alarmTxt"></p>
   <button id="alarmBtn" type="button">🔕 Désactiver l'alarme</button>
-  <p class="mu">Le téléphone recherché sonne très fort et dit son message à voix haute, sans aucun bouton d'arrêt. <b>Vous êtes le téléphone qui a déclenché l'alarme : seuls ce bouton et l'administrateur peuvent la désactiver.</b> Désactiver = téléphone retrouvé (l'écran « perdu » se libère). Si l'alarme ne répond pas, appelez le 07 48 93 56 86.</p>
+  <p class="mu" id="alarmHelp"></p>
 </div>
 
 <div class="card">
@@ -107,7 +110,7 @@ footer a{color:var(--ac)}
 </div>
 
 </main>
-<footer>SHAMAN CHOOZ · ce signalement est transmis à l'administrateur du Wi-Fi, qui le traite dès que son espace est ouvert. Le premier téléphone qui signale déclenche l'alarme et reçoit toutes les informations ; les suivants relancent la recherche.</footer>
+<footer>SHAMAN CHOOZ · ce signalement est transmis à l'administrateur du Wi-Fi, qui le traite dès que son espace est ouvert. Tous les téléphones qui signalent reçoivent les mêmes informations (carte GPS, voix off) et peuvent relancer la recherche et faire sonner le téléphone ; seuls le premier téléphone et l'administrateur peuvent désactiver l'alarme.</footer>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
@@ -156,7 +159,7 @@ signInAnonymously(auth).catch(e => msg(e && e.code === 'auth/operation-not-allow
 
 const clockFr = s => { s = Math.max(0, Math.round(s)); const j = s / 86400 | 0, h = s % 86400 / 3600 | 0, m = s % 3600 / 60 | 0; return (j ? j + ' j ' : '') + (j || h ? h + ' h ' : '') + m + ' min'; };
 
-let sigId = null, unsub = null, cur = null, spoken = { res: '', live: null, lat: null, lng: null, cmd: 0 }, lenteTm = null;
+let vuActif = false, sigId = null, unsub = null, cur = null, spoken = { res: '', live: null, lat: null, lng: null, cmd: 0, notice: false }, lenteTm = null;
 
 /* Informations complètes : lieu, GPS, batterie, Wi-Fi, ticket… (téléphone déclencheur uniquement) */
 function showInfos(d) {
@@ -198,20 +201,24 @@ function hideInfos() {
 $('mPlan').addEventListener('click', () => { mapType = 'm'; if (cur && cur.lat != null) showInfos(cur); });
 $('mSat').addEventListener('click', () => { mapType = 'k'; if (cur && cur.lat != null) showInfos(cur); });
 setInterval(() => {
-  if (cur && cur.role !== 'participant' && cur.ts && cur.lat != null) {
+  if (cur && cur.ts && cur.lat != null && !cur.retrouveAt) {
     const s = Math.max(0, Math.round((Date.now() - cur.ts) / 1000));
     $('age').textContent = 'Dernière position reçue il y a ' + (s < 90 ? s + ' s' : clockFr(s)) + ' — la carte se met à jour toute seule.';
   }
 }, 1000);
 
-/* Voix off : lue au premier résultat, puis seulement quand le téléphone a bougé de plus de 50 m (pas à chaque relevé) */
+/* Voix off : lue au premier résultat, puis seulement quand le téléphone a bougé de plus de 50 m (pas à chaque relevé). Les téléphones participants entendent exactement la même chose que le téléphone déclencheur, précédée de la prévenance « l’alarme sonne déjà ». */
 function parler(d) {
   if (!window.speechSynthesis) return;
+  const participant = d.role === 'participant';
   const moved = d.lat != null && (spoken.lat == null || dist(spoken.lat, spoken.lng, d.lat, d.lng) > 50);
   if (d.lat != null ? !moved : (spoken.res === d.resultat && spoken.live === d.live)) return;
   spoken.res = d.resultat; spoken.live = d.live; if (d.lat != null) { spoken.lat = d.lat; spoken.lng = d.lng; }
   const heure = d.ts ? new Date(d.ts).toLocaleString('fr-FR', { timeZone: 'Africa/Abidjan', dateStyle: 'full', timeStyle: 'medium' }) + ' (heure d\u2019Abidjan)' : '';
-  const phrases = [d.trouve === 'app' ? 'Position trouvée grâce à l\u2019application.' : d.lat != null ? 'Zone retrouvée sur le radar Wi-Fi.' : d.live != null ? (d.live ? 'Ce téléphone est actuellement connecté à votre Wi-Fi.' : 'Ce téléphone s\u2019est connecté à votre Wi-Fi, mais ne l\u2019est plus en ce moment.') : 'Aucune correspondance pour l\u2019instant.'];
+  const phrases = [];
+  if (participant && !spoken.notice) { spoken.notice = true; phrases.push('L\u2019alarme sonne déjà sur ce téléphone. Elle a été déclenchée par un autre téléphone. Vous recevez les mêmes informations, et votre recherche est relancée.'); }
+  if (participant && d.lat == null && d.live == null) phrases.push('La position du téléphone arrive dans un instant.');
+  else phrases.push(d.trouve === 'app' ? 'Position trouvée grâce à l\u2019application.' : d.lat != null ? 'Zone retrouvée sur le radar Wi-Fi.' : d.live != null ? (d.live ? 'Ce téléphone est actuellement connecté à votre Wi-Fi.' : 'Ce téléphone s\u2019est connecté à votre Wi-Fi, mais ne l\u2019est plus en ce moment.') : 'Aucune correspondance pour l\u2019instant.');
   if (d.addr) phrases.push('Lieu : ' + d.addr + '.');
   if (d.lat != null) phrases.push('Coordonnées : latitude ' + d.lat.toFixed(6) + ', longitude ' + d.lng.toFixed(6) + '.');
   if (d.rad) phrases.push('Position approximative, à ' + d.rad + ' mètres près.');
@@ -219,28 +226,30 @@ function parler(d) {
   if (d.ip) phrases.push('Adresse IP : ' + d.ip + '.');
   if (d.validReste != null) phrases.push(d.validReste <= 0 ? 'Sa validité Wi-Fi est expirée.' : 'Il lui reste ' + clockFr(d.validReste) + ' de validité.');
   if (heure) phrases.push('Relevé le ' + heure + '.');
-  if (d.alarmeDispo && (d.alarmeEtat || 'on') === 'on') phrases.push('Une alarme sonne très fort sur le téléphone recherché. Quand vous l\u2019avez retrouvé, touchez le bouton Désactiver l\u2019alarme sur cette page.');
+  if ((d.alarmeEtat || 'on') === 'on' && (d.alarmeDispo || d.sonnerDispo)) phrases.push(d.alarmeDispo
+    ? 'Une alarme sonne très fort sur le téléphone recherché. Quand vous l\u2019avez retrouvé, touchez le bouton Désactiver l\u2019alarme sur cette page.'
+    : 'Une alarme sonne très fort sur le téléphone recherché. Vous pouvez la refaire sonner avec le bouton Faire sonner le téléphone. Seuls le premier téléphone et l\u2019administrateur peuvent la désactiver.');
   speechSynthesis.cancel();
-  phrases.forEach(t => { const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = .95; speechSynthesis.speak(u); });
+  phrases.forEach(x => { const u = new SpeechSynthesisUtterance(x); u.lang = 'fr-FR'; u.rate = .95; speechSynthesis.speak(u); });
 }
 
+/* Carte « alarme » : le bouton Désactiver n'existe QUE sur le téléphone déclencheur (d.alarmeDispo) ; les autres téléphones voient l'état de l'alarme et le bouton Faire sonner. */
 function paintAlarm(d) {
   const box = $('alarm');
-  if (!d.alarmeDispo) { box.style.display = 'none'; return; }
+  if (!d.alarmeDispo && !d.sonnerDispo) { box.style.display = 'none'; return; }
   box.style.display = 'block';
-  const cmdAt = d.alarmeCmdAt || 0, relay = d.alarmeRelayAt || 0, pending = cmdAt > relay;
-  const cible = pending ? d.alarmeCmd : (d.alarmeEtat || 'on');
-  $('alarmTxt').textContent = pending
-    ? (cible === 'off' ? "Ordre « désactiver l'alarme » envoyé… en attente de la confirmation du téléphone." : "Ordre « activer l'alarme » envoyé… en attente de la confirmation du téléphone.")
-    : (cible === 'on' ? "🔔 L'alarme sonne très fort sur le téléphone recherché, avec la voix off." : "🔕 L'alarme est désactivée : téléphone retrouvé.");
-  $('alarmBtn').textContent = cible === 'on' ? "🔕 Désactiver l'alarme" : "🔔 Activer l'alarme";
-  $('alarmBtn').dataset.next = cible === 'on' ? 'off' : 'on';
-  $('alarmBtn').style.background = cible === 'on' ? '#b91c1c' : '#15803d';
-  if (!pending && cmdAt && cmdAt !== spoken.cmd) { spoken.cmd = cmdAt; sayFr(cible === 'on' ? "Alarme activée sur le téléphone recherché." : "Alarme désactivée sur le téléphone recherché."); }
+  const peut = !!d.alarmeDispo, pending = peut && (d.alarmeCmdAt || 0) > (d.alarmeRelayAt || 0);
+  $('alarmTxt').textContent = pending ? "Ordre « désactiver l'alarme » envoyé… en attente de la confirmation du téléphone." : "🔔 L'alarme sonne très fort sur le téléphone recherché, avec la voix off.";
+  $('alarmBtn').style.display = peut ? 'block' : 'none';
+  $('alarmBtn').disabled = pending;
+  $('alarmHelp').innerHTML = peut
+    ? "Le téléphone recherché sonne très fort et dit son message à voix haute, sans aucun bouton d'arrêt. <b>Vous êtes le téléphone qui a déclenché l'alarme : seuls ce bouton et l'administrateur peuvent la désactiver.</b> Désactiver = téléphone retrouvé : le son s'arrête et tous les écrans (le vôtre et ceux des autres téléphones) se vident et repartent à zéro. Si l'alarme ne répond pas, appelez le 07 48 93 56 86."
+    : "Le téléphone recherché sonne très fort et dit son message à voix haute. <b>L'alarme a été déclenchée par un autre téléphone : seuls ce téléphone-là et l'administrateur peuvent la désactiver.</b> Vous recevez les mêmes informations que lui, vous pouvez relancer la recherche et refaire sonner le téléphone autant de fois que nécessaire. Quand il sera retrouvé, cet écran se videra tout seul. Si l'alarme ne répond pas, appelez le 07 48 93 56 86.";
 }
 $('alarmBtn').addEventListener('click', async () => {
   if (!sigId) return;
-  try { await updateDoc(doc(db, 'radar_signalements', sigId), { alarmeCmd: $('alarmBtn').dataset.next === 'on' ? 'on' : 'off', alarmeCmdAt: Date.now() }); }
+  if (!confirm("Téléphone retrouvé ? Désactiver l’alarme l’arrête et vide l’écran de tous les téléphones.")) return;
+  try { await updateDoc(doc(db, 'radar_signalements', sigId), { alarmeCmd: 'off', alarmeCmdAt: Date.now() }); }
   catch (e) { $('alarmTxt').textContent = errTxt(e); }
 });
 
@@ -250,6 +259,12 @@ function paintRelance(d) {
     ? "Relance envoyée… le téléphone est interrogé et le radar relancé."
     : done ? "Dernière relance prise en compte à " + hms(done) + ". Relancez autant de fois que nécessaire."
            : "Chaque relance redemande tout de suite la position au téléphone et relance le radar Wi-Fi, pour accélérer la recherche.";
+  $('sonneBtn').style.display = d.sonnerDispo ? 'block' : 'none';
+  const so = d.sonneAt || 0, sd = d.sonneDoneAt || 0;
+  $('sonneTxt').textContent = !d.sonnerDispo ? '' : so > sd
+    ? "Ordre « faire sonner » envoyé… la sonnerie redémarre sur le téléphone recherché."
+    : sd ? "Sonnerie relancée à " + hms(sd) + ". Vous pouvez la refaire sonner autant de fois que nécessaire."
+         : "Chaque appui redémarre la sonnerie très forte sur le téléphone recherché, autant de fois que nécessaire.";
 }
 $('relanceBtn').addEventListener('click', async () => {
   if (!sigId) return;
@@ -257,24 +272,45 @@ $('relanceBtn').addEventListener('click', async () => {
   try { await updateDoc(doc(db, 'radar_signalements', sigId), { relanceAt: Date.now() }); }
   catch (e) { $('relanceTxt').textContent = errTxt(e); }
 });
+$('sonneBtn').addEventListener('click', async () => {
+  if (!sigId) return;
+  $('sonneBtn').disabled = true; setTimeout(() => { $('sonneBtn').disabled = false; }, 4000);
+  try { await updateDoc(doc(db, 'radar_signalements', sigId), { sonneAt: Date.now() }); }
+  catch (e) { $('sonneTxt').textContent = errTxt(e); }
+});
 
-/* Affichage d'un signalement selon le rôle : « declencheur » = toutes les infos + alarme ; « participant » = recherche relancée seulement */
+/* Téléphone retrouvé (alarme désactivée) : le même ordre pour tout le monde — la voix se tait, l'écran se libère de toutes les informations (carte GPS comprise) et tout repart à zéro comme avant. */
+function remiseAZero(annonce) {
+  if (unsub) { try { unsub(); } catch (e) {} unsub = null; }
+  try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+  clearTimeout(lenteTm);
+  try { localStorage.removeItem('sigLast'); } catch (e) {}
+  sigId = null; cur = null; spoken = { res: '', live: null, lat: null, lng: null, cmd: 0, notice: false };
+  hideInfos();
+  $('alarm').style.display = 'none'; $('relance').style.display = 'none'; $('sonneBtn').style.display = 'none';
+  $('relanceTxt').textContent = ''; $('sonneTxt').textContent = '';
+  ['nom', 'ticket', 'phone', 'deviceName', 'mac'].forEach(i => { $(i).value = ''; });
+  $('type').value = ''; $('consent').checked = false;
+  refresh();
+  if (annonce) { msg("✅ Téléphone retrouvé : l’alarme est désactivée, le son est arrêté et tout est remis à zéro.", 'ok'); sayFr("Téléphone retrouvé. L’alarme est désactivée."); }
+  else $('msg').className = 'msg';
+}
+
+/* Affichage d'un signalement : « declencheur » et « participant » reçoivent EXACTEMENT les mêmes informations (GPS, carte, voix off) et peuvent relancer la recherche et faire sonner ; seul le déclencheur a le bouton Désactiver. */
 function onDoc(d) {
   cur = d;
   if (!d || !d.traite) return;
+  if (d.retrouveAt || (d.role === 'declencheur' && d.alarmeEtat === 'off')) { remiseAZero(vuActif); vuActif = false; return; }
   clearTimeout(lenteTm);
   $('relance').style.display = 'block'; paintRelance(d);
-  if (d.role === 'participant') {
-    msg(d.resultat, 'wait'); hideInfos(); $('alarm').style.display = 'none';
-    if (spoken.res !== d.resultat) { spoken.res = d.resultat; sayFr("L\u2019alarme sonne déjà sur ce téléphone. Elle a été déclenchée par un autre téléphone. Votre recherche est relancée."); }
-    return;
-  }
-  if (d.remplace) msg("Un autre téléphone a pris le relais de l\u2019alarme : c\u2019est lui qui reçoit maintenant les informations GPS et peut la désactiver. Vous pouvez relancer la recherche, ou appeler le 07 48 93 56 86.", 'wait');
+  if (d.role === 'participant') msg(d.participantMsg || d.resultat, 'wait');
   else msg(d.resultat || "Signalement traité.", 'ok');
   showInfos(d); paintAlarm(d); parler(d);
+  vuActif = true;
 }
 
 function ecouter(id, reprise) {
+  vuActif = false;
   if (unsub) { try { unsub(); } catch (e) {} unsub = null; }
   sigId = id;
   unsub = onSnapshot(doc(db, 'radar_signalements', id), snap => {
@@ -305,7 +341,7 @@ $('go').addEventListener('click', async () => {
     if (type) data.type = type;
     const ref = await addDoc(collection(db, 'radar_signalements'), data);
     try { localStorage.setItem('sigLast', ref.id); } catch (e) {}
-    spoken = { res: '', live: null, lat: null, lng: null, cmd: 0 };
+    spoken = { res: '', live: null, lat: null, lng: null, cmd: 0, notice: false };
     msg("Signalement envoyé : la recherche démarre. Gardez cette page ouverte pour voir le résultat, la carte et l'entendre dès qu'il arrive.", 'wait');
     ecouter(ref.id, false);
   } catch (e) {
