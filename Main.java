@@ -98,9 +98,9 @@ public class Main extends Activity{
      Api.http(Api.URLB+Api.ROOT+":commit",new JSONObject().put("writes",new JSONArray().put(wr)).toString(),"application/json",t,false);
     }else{Api.patch("/find_devices/"+dev,t,"adminConsent",admin,"adminConsentAt",admin?(Long)now:null,"demande",true);
      if(!(l+num+mc).isEmpty())Api.patch("/find_devices/"+dev,t,"label",label);}
-    Api.rt("p/"+uid+"/"+dev,new JSONObject().put("ac",admin).toString(),t);
-    p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).putBoolean("anon",anon).putString("num",num).putString("nom",l.isEmpty()?Build.MODEL:l).putBoolean("infos",true).putString("secours",secours).putString("sim0",Svc.ids(Svc.cartes(this))).remove("sms").remove("ok").remove("envoye").apply();
-    res="✅ Demande envoyée : le suivi démarre après validation (jusqu'à 10 min). Choisissez « Toujours autoriser » pour la position.";
+    String rtErr=null;try{Api.rt("p/"+uid+"/"+dev,new JSONObject().put("ac",admin).toString(),t);}catch(Exception e){rtErr=e.getMessage();}
+    p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).putBoolean("anon",anon).putLong("actAt",System.currentTimeMillis()).putString("num",num).putString("nom",l.isEmpty()?Build.MODEL:l).putBoolean("infos",true).putString("secours",secours).putString("sim0",Svc.ids(Svc.cartes(this))).remove("sms").remove("ok").remove("envoye").apply();
+    res=rtErr!=null?"⚠️ Demande envoyée, mais la base des positions refuse ("+rtErr+"). Prévenez l'administrateur, puis touchez à nouveau « Activer le suivi ».":"✅ Demande envoyée : le suivi démarre après validation (jusqu'à 10 min). Choisissez « Toujours autoriser » pour la position.";
    }catch(Exception e){res="Échec : vérifiez Internet (et l'e-mail et le mot de passe s'ils sont saisis) ("+e.getMessage()+")";}
    String out=res;runOnUiThread(()->{info.setText(out);if(out.startsWith("✅")){pw.setText("");startForegroundService(new Intent(this,Svc.class));
      if(Build.VERSION.SDK_INT>=29)requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},2);

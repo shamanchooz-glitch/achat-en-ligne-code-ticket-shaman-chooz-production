@@ -30,7 +30,7 @@ public class Svc extends Service implements LocationListener{
    wl=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"shaman:suivi");wl.acquire();
    new Thread(()->{int m=0;boolean etait=false;for(int n=0;run;n++){
     try{alerteSms(n);}catch(Exception e){say("SMS : "+e.getMessage());}
-    SharedPreferences pp=Api.p(this);boolean vite=pp.getBoolean("lost",false)||Math.abs(System.currentTimeMillis()-pp.getLong("askAt",0))<600000;
+    SharedPreferences pp=Api.p(this);boolean vite=(!pp.getBoolean("ok",false)&&System.currentTimeMillis()-pp.getLong("actAt",0)<1800000)||pp.getBoolean("lost",false)||Math.abs(System.currentTimeMillis()-pp.getLong("askAt",0))<600000;
     /* Repère rapide : un ordre de recherche est détecté en 1 minute au lieu de 5, par une lecture minuscule qui n'alourdit presque pas le quota. */
     boolean neuf=false;
     if((!vite||sonne)&&pp.getBoolean("ok",false))try{
