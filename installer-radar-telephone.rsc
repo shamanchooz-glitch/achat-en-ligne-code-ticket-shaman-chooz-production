@@ -58,6 +58,18 @@
       }
     } on-error={ }
 
+    # 1b) port du routeur par appareil (maison ou borne exterieure)
+    :local bh ""
+    :local nb 0
+    :do {
+      :foreach b in=[/interface bridge host find where !local] do={
+        :if ($nb < 60) do={
+          :set bh ($bh . [$C [/interface bridge host get $b mac-address]] . "|" . [$C [/interface bridge host get $b on-interface]] . "~")
+          :set nb ($nb + 1)
+        }
+      }
+    } on-error={ }
+
     # 2) appareils connus du DHCP : nom, IP, derniere vue
     :local lr ""
     :local nl 0
@@ -84,7 +96,7 @@
       }
     } on-error={ }
 
-    :local data ($wr . "^" . $lr . "^" . $hr)
+    :local data ($wr . "^" . $lr . "^" . $hr . "^" . $bh)
     :local body ("{\"writes\":[{\"update\":{\"name\":\"projects/" . $pid . "/databases/(default)/documents/mk_live/radar\",\"fields\":{\"d\":{\"stringValue\":\"" . $data . "\"},\"n\":{\"integerValue\":\"" . $cnt . "\"}}},\"updateTransforms\":[{\"fieldPath\":\"ts\",\"setToServerValue\":\"REQUEST_TIME\"}]}]}")
     /tool fetch url=("https://firestore.googleapis.com/v1/projects/" . $pid . "/databases/(default)/documents:commit") http-method=post http-header-field=("Content-Type: application/json,Authorization: Bearer " . $shamanLiveTok) http-data=$body output=none check-certificate=no
   } on-error={

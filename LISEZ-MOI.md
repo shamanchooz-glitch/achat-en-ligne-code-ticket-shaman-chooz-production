@@ -134,3 +134,5 @@ copie (vos propres vidéos, contenus libres, licences qui le permettent).
 - Règles Firestore : la fonction fdOwner accepte maintenant la connexion anonyme : publier firestore.rules.
 
 - **Téléchargement avant connexion** : le routeur garde une copie de l'APK dans son dossier hotspot (script `shaman-apk`, mise à jour chaque nuit). Le portail et la boutique proposent le lien.
+
+- **Plusieurs bornes** (radar) : « Position GPS de la borne Wi-Fi » permet d'ajouter d'autres bornes (maison, dehors…). Chaque borne a un port du routeur (ex : ether2) ; le script `installer-radar-telephone.rsc` doit être réinstallé pour envoyer le port de chaque appareil.

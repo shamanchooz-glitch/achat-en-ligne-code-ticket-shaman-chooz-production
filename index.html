@@ -1810,6 +1810,16 @@ html[data-kind="frame"] .theme-ground::before{
             <div class="lp-tools"><button type="button" id="geoHere" class="lp-btn lp-main">📍 Définir la borne avec ma position actuelle</button></div>
             <input id="geoManual" placeholder="Ou collez les coordonnées (ex : 5.3364, -4.0267) ou un lien Google Maps" autocomplete="off">
             <div class="lp-tools"><button type="button" id="geoManualBtn" class="lp-btn">💾 Enregistrer ces coordonnées</button></div>
+            <div id="bornesBox" style="margin-top:14px;border-top:1px solid rgba(128,128,128,.4);padding-top:10px"><b>📡 Plusieurs bornes (maison, dehors, futures)</b>
+              <p class="lp-note">La borne ci-dessus est la principale. Ajoutez les autres ici : elles se synchronisent toutes seules. « Port » = le port ou le Wi-Fi du routeur par où passe cette borne (ex : ether2 pour la borne extérieure, wifi1,wifi2 pour la maison) ; sinon la borne principale est utilisée.</p>
+              <div id="bornesList"></div>
+              <input id="bnNom" placeholder="Nom (ex : Dehors route)" autocomplete="off">
+              <input id="bnIface" placeholder="Port du routeur (ex : ether2) — facultatif" autocomplete="off">
+              <input id="bnRayon" placeholder="Portée en mètres (ex : 40) — facultatif" inputmode="numeric" autocomplete="off">
+              <div class="lp-tools"><button type="button" id="bnHere" class="lp-btn lp-main">📍 Ajouter une borne avec ma position</button></div>
+              <input id="bnManual" placeholder="Ou collez les coordonnées / un lien Google Maps" autocomplete="off">
+              <div class="lp-tools"><button type="button" id="bnManualBtn" class="lp-btn">💾 Ajouter avec ces coordonnées</button></div>
+            </div>
           </details>
           <div id="geoChips" class="lp-tools"></div>
           <div id="geoReport"></div>
@@ -8087,7 +8097,7 @@ const nm=up(it.name);if(nm)S.leases.forEach(r=>{if(up(r[1])===nm)add(r[0]);});
       const wasClose=!!S.close[it.id],isClose=now&&d!==null&&(d>=-55||(wasClose&&d>=-62));
       let fired=false;
       if(st&&now&&Date.now()-(it.seen||0)>300000&&Date.now()-lastSave>60000){it.seen=Date.now();changed=true;}
-      if(now&&S.router&&dbLoaded&&(!it.last||Date.now()-(it.last.ts||0)>300000||was===false)&&Date.now()-lastSave>20000){it.last={lat:S.router.lat,lng:S.router.lng,r:zoneR(d),d:d,ts:Date.now()};changed=true;}
+      if(now&&S.router&&dbLoaded&&(!it.last||Date.now()-(it.last.ts||0)>300000||was===false)&&Date.now()-lastSave>20000){const B0=borneFor(st);it.last={lat:B0.lat,lng:B0.lng,r:rayonB(B0,d),d:d,ts:Date.now()};changed=true;}
       sgTrack(it,now,d,st,()=>{changed=true;});
       if(now){const k=hex(st.k),n=st.l&&st.l[1];if(!(it.macs||[]).includes(k)){it.macs=(it.macs||[]).concat(k).slice(-5);changed=true;}if(n&&!it.name){it.name=n;changed=true;}}
 if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st));fired=true;bridgeSigPosition(it);}
@@ -8096,7 +8106,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     });
     if(changed)save(); render(); refreshCodes();
   }
-  async function save(){if(!dbLoaded)return false;try{lastSave=Date.now();await window.__fb.setDoc(window.__fb.doc(window.__db,'meta','lost_phones'),{items:JSON.stringify(S.items),router:JSON.stringify(S.router||null)});return true;}catch(e){$('lpErr').textContent='Enregistrement impossible : reconnectez-vous à l\'espace admin.';return false;}}
+  async function save(){if(!dbLoaded)return false;try{lastSave=Date.now();await window.__fb.setDoc(window.__fb.doc(window.__db,'meta','lost_phones'),{items:JSON.stringify(S.items),router:JSON.stringify(S.router||null),bornes:JSON.stringify(S.bornes||[])});return true;}catch(e){$('lpErr').textContent='Enregistrement impossible : reconnectez-vous à l\'espace admin.';return false;}}
 
   /* ================= 📍 CARTE GPS : lieu où le téléphone est trouvé sur le Wi-Fi ================= */
   /* Le routeur mesure la distance téléphone <-> borne (signal en dBm). Le lieu GPS = la borne (position définie une fois)
@@ -8150,7 +8160,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
   function target(it){
     if(!it) return null;
     const st=status(it);
-    if(st&&st.on&&S.router){const d=st.w?sig(st.w):null;return{lat:S.router.lat,lng:S.router.lng,r:zoneR(d),live:true,d:d,ts:Date.now()};}
+    if(st&&st.on&&S.router){const d=st.w?sig(st.w):null,B0=borneFor(st);return{lat:B0.lat,lng:B0.lng,r:rayonB(B0,d),live:true,d:d,ts:Date.now(),borne:B0.nom||''};}
     if(it.last&&typeof it.last.lat==='number'&&typeof it.last.lng==='number')return{lat:it.last.lat,lng:it.last.lng,r:it.last.r||25,live:false,d:it.last.d,ts:it.last.ts||0};
     return null;
   }
@@ -8182,7 +8192,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     box.innerHTML='<iframe title="Carte" style="width:100%;height:100%;border:0" src="https://www.openstreetmap.org/export/embed.html?bbox='+[c.lng-.002,c.lat-.0015,c.lng+.002,c.lat+.0015].join(',')+'&layer=mapnik&marker='+c.lat+','+c.lng+'"></iframe>';
   }
   function setRouter(lat,lng,acc){
-    S.router={lat:Math.round(lat*1e6)/1e6,lng:Math.round(lng*1e6)/1e6,acc:acc==null?null:Math.round(acc),ts:Date.now()};
+    const o=S.router||{};S.router=Object.assign({lat:Math.round(lat*1e6)/1e6,lng:Math.round(lng*1e6)/1e6,acc:acc==null?null:Math.round(acc),ts:Date.now()},o.nom?{nom:o.nom}:{},o.iface?{iface:o.iface}:{},o.rayon?{rayon:o.rayon}:{});
     GEO.fit=false;save();render();
   }
 
@@ -8212,6 +8222,8 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
       rm.on('dragend',()=>{GEO.drag=false;const p=rm.getLatLng();setRouter(p.lat,p.lng,null);});
       pts.push(L.latLng(R.lat,R.lng));
     }
+(S.bornes||[]).forEach(b=>{const mk=L.marker([b.lat,b.lng],{icon:ico('📡',15),draggable:true,zIndexOffset:850}).addTo(LG).bindPopup('<b>'+E(b.nom||'Borne')+'</b><br>Faites glisser le pin pour le corriger.');
+mk.on('dragstart',()=>{GEO.drag=true;});mk.on('dragend',()=>{GEO.drag=false;const p=mk.getLatLng();b.lat=Math.round(p.lat*1e6)/1e6;b.lng=Math.round(p.lng*1e6)/1e6;save();render();});pts.push(L.latLng(b.lat,b.lng));});
     const n=targets.length;
     targets.forEach((x,k)=>{
       const t=x.t,isSel=sel&&x.it.id===sel.id,col=t.live?'#16a34a':'#dc2626';
@@ -8244,9 +8256,36 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     return a;
   };
 
-  function geoRender(){
+  /* Plusieurs bornes : la principale (S.router) + les autres (S.bornes), synchronisées avec le routeur */
+const toutesBornes=()=>(S.router?[Object.assign({id:'main',nom:'Borne principale'},S.router)]:[]).concat(S.bornes||[]);
+function borneFor(st){
+const all=toutesBornes();if(!all.length)return null;
+const bh=st&&(S.bh||[]).find(r=>hex(r[0])===st.k);
+const ports=[st&&st.w&&st.w[3],bh&&bh[1]].filter(Boolean).map(x=>String(x).toLowerCase());
+return all.find(b=>String(b.iface||'').split(',').some(f=>{f=f.trim().toLowerCase();return f&&ports.some(p=>p===f||p.indexOf(f)===0);}))||all[0];
+}
+const rayonB=(b,d)=>d!=null?zoneR(d):(+b.rayon||(b.id==='main'?25:40));
+function bornesRender(){
+const box=$('bornesList');if(!box)return;
+box.innerHTML=toutesBornes().map(b=>'<div class="lp-row">📡 <b>'+E(b.nom||'Borne')+'</b> · '+b.lat.toFixed(5)+', '+b.lng.toFixed(5)+(b.iface?' · port '+E(b.iface):'')+(b.rayon?' · '+b.rayon+' m':'')+' <button type="button" class="lp-btn" data-bn="edit" data-id="'+E(b.id)+'">✏️</button>'+(b.id==='main'?'':' <button type="button" class="lp-btn" data-bn="del" data-id="'+E(b.id)+'">🗑</button>')+'</div>').join('');
+}
+function bnAdd(lat,lng,acc){
+const nom=$('bnNom').value.trim()||'Borne '+((S.bornes||[]).length+2);
+(S.bornes=S.bornes||[]).push({id:'b'+Date.now().toString(36),nom:nom,lat:Math.round(lat*1e6)/1e6,lng:Math.round(lng*1e6)/1e6,acc:acc==null?null:Math.round(acc),iface:$('bnIface').value.trim(),rayon:parseInt($('bnRayon').value,10)||null,ts:Date.now()});
+['bnNom','bnIface','bnRayon','bnManual'].forEach(i=>{$(i).value='';});
+GEO.fit=false;save();render();
+}
+function bnEdit(id){
+const b=toutesBornes().find(x=>x.id===id);if(!b)return;
+const v=prompt('Nom ; port du routeur (ex : ether2 ou wifi1,wifi2 ; vide si inconnu) ; portée en mètres',(b.nom||'')+' ; '+(b.iface||'')+' ; '+(b.rayon||''));
+if(v===null)return;
+const p=v.split(';').map(x=>x.trim()),m={nom:p[0]||b.nom,iface:p[1]||'',rayon:parseInt(p[2],10)||null};
+if(id==='main')S.router=Object.assign({},S.router,m);else Object.assign(b,m);
+save();render();
+}
+function geoRender(){
     if(!$('geoCard')) return;
-    const R=S.router,ri=$('geoRouterInfo');
+    const R=S.router,ri=$('geoRouterInfo');bornesRender();
     ri.className='lp-live '+(R?'ok':'ko');
     ri.textContent=R?'📡 Borne définie : '+R.lat.toFixed(6)+', '+R.lng.toFixed(6)+(R.acc!=null?' (±'+R.acc+' m)':''):'⚠️ Position GPS de la borne non définie : faites-le une fois, debout à côté du routeur.';
     const sb=$('geoSetupBox');if(sb&&dbLoaded&&!GEO.init){GEO.init=true;sb.open=!R;}
@@ -8261,7 +8300,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
   }
 
   /* définir la position de la borne : GPS du téléphone de l'administrateur (meilleure mesure sur 10 s) ou coordonnées collées */
-  function geoHere(btn){
+  function geoHere(btn,cb){
     gerr('');
     if(!navigator.geolocation){gerr("Ce navigateur n'a pas de GPS.");return;}
     const old=btn.textContent;btn.disabled=true;btn.textContent='⏳ Mesure du GPS (10 s)… ne bougez pas';
@@ -8269,7 +8308,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     const done=()=>{
       if(fin)return;fin=true;navigator.geolocation.clearWatch(id);btn.disabled=false;btn.textContent=old;
       if(!best){if(!er)gerr("GPS indisponible : activez la localisation du téléphone, autorisez ce site, puis réessayez à l'air libre.");return;}
-      setRouter(best.lat,best.lng,best.acc);
+      (cb||setRouter)(best.lat,best.lng,best.acc);
       if(best.acc>30)gerr('Précision faible (±'+Math.round(best.acc)+" m). Réessayez à l'air libre, ou faites glisser le pin 📡 sur la carte pour le corriger.");
     };
     const id=navigator.geolocation.watchPosition(p=>{if(!best||p.coords.accuracy<best.acc)best={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};},
@@ -8350,6 +8389,10 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     const t=e.target.closest&&e.target.closest('button'),pg=$('page-telephone');
     if(!t||!pg||!pg.contains(t))return;
     if(t.id==='geoHere'){geoHere(t);return;}
+if(t.id==='bnHere'){geoHere(t,bnAdd);return;}
+if(t.id==='bnManualBtn'){const v=parseLL($('bnManual').value);if(!v){gerr('Coordonnées non reconnues.');return;}gerr('');bnAdd(v[0],v[1],null);return;}
+if(t.dataset&&t.dataset.bn==='edit'){bnEdit(t.dataset.id);return;}
+if(t.dataset&&t.dataset.bn==='del'){if(confirm('Supprimer cette borne ?')){S.bornes=(S.bornes||[]).filter(x=>x.id!==t.dataset.id);save();render();}return;}
     if(t.id==='geoManualBtn'){geoManual();return;}
     if(t.id==='geoFull'){window.ShamanCarte.open(geoPts);return;}
     if(t.id==='geoRecenter'){GEO.fit=false;geoDraw();return;}
@@ -8394,10 +8437,11 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     const{doc,onSnapshot}=window.__fb,db=window.__db,err=()=>{$('lpErr').textContent='Accès refusé : connectez-vous à l\'espace administrateur.';};
     const sub=(id,fn)=>unsubs.push(onSnapshot(doc(db,'mk_live',id),sn=>{const x=sn.exists()?sn.data():{};S.ts[id]=x.ts&&x.ts.toMillis?x.ts.toMillis():0;fn(x.d||'');tick();},err));
     sub('active',d=>S.act=rows(d)); sub('hosts',d=>S.hosts=rows(d));
-    sub('radar',d=>{const p=String(d).split('^');S.wifi=rows(p[0]);S.leases=rows(p[1]);S.hist=rows(p[2]).map(r=>r[0].split('-;-'));});
+    sub('radar',d=>{const p=String(d).split('^');S.wifi=rows(p[0]);S.leases=rows(p[1]);S.hist=rows(p[2]).map(r=>r[0].split('-;-'));S.bh=rows(p[3]||'');});
     unsubs.push(onSnapshot(doc(db,'meta','lost_phones'),sn=>{
       try{S.items=JSON.parse((sn.exists()&&sn.data().items)||'[]');}catch(e){S.items=[];}
       try{S.router=JSON.parse((sn.exists()&&sn.data().router)||'null');}catch(e){S.router=null;}
+try{S.bornes=JSON.parse((sn.exists()&&sn.data().bornes)||'[]');}catch(e){S.bornes=[];}
       dbLoaded=true;
       render();
       if(firstLoad){firstLoad=false;lastRefresh=0;refreshCodes();}
@@ -8920,7 +8964,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
       S.on[it.id]=now;S.close[it.id]=!!(now&&d!==null&&d>=-55); /* évite la double alarme plein écran : ici, c'est la voix off qui annonce tout */
       it.seen=Math.max(it.seen||0,now?Date.now():((st&&st.hist&&st.hist.t)||0));
       if(S.router){
-        if(now)it.last={lat:S.router.lat,lng:S.router.lng,r:zoneR(d),d:d,ts:Date.now()};
+        if(now){const B0=borneFor(st)||S.router;it.last={lat:B0.lat,lng:B0.lng,r:rayonB(B0,d),d:d,ts:Date.now()};}
         else if(st&&st.hist&&st.hist.t&&!it.last)it.last={lat:S.router.lat,lng:S.router.lng,r:zoneR(null),d:null,ts:st.hist.t};
       }
       const saved=await save();
