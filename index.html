@@ -1811,10 +1811,10 @@ html[data-kind="frame"] .theme-ground::before{
             <input id="geoManual" placeholder="Ou collez les coordonnées (ex : 5.3364, -4.0267) ou un lien Google Maps" autocomplete="off">
             <div class="lp-tools"><button type="button" id="geoManualBtn" class="lp-btn">💾 Enregistrer ces coordonnées</button></div>
             <div id="bornesBox" style="margin-top:14px;border-top:1px solid rgba(128,128,128,.4);padding-top:10px"><b>📡 Plusieurs bornes (maison, dehors, futures)</b>
-              <p class="lp-note">La borne ci-dessus est la principale. Ajoutez les autres ici : elles se synchronisent toutes seules. « Port » = le port ou le Wi-Fi du routeur par où passe cette borne (ex : ether2 pour la borne extérieure, wifi1,wifi2 pour la maison) ; sinon la borne principale est utilisée.</p>
+              <p class="lp-note">La borne ci-dessus est la principale. Ajoutez les autres ici : elles se synchronisent toutes seules. « Connexion » : écrivez « Wi-Fi du routeur » (ou « radar Wi-Fi MikroTik hAP ax3 ») pour le signal émis par le hAP ax3 lui-même, ou le port du câble (ex : ether2). Chaque appareil est placé tout seul sur la bonne borne, en Wi-Fi comme en câble ; un port inconnu est signalé ici.</p>
               <div id="bornesList"></div>
               <input id="bnNom" placeholder="Nom (ex : Dehors route)" autocomplete="off">
-              <input id="bnIface" placeholder="Port du routeur (ex : ether2) — facultatif" autocomplete="off">
+              <input id="bnIface" placeholder="Connexion : « Wi-Fi du routeur » ou port câble (ex : ether2)" autocomplete="off">
               <input id="bnRayon" placeholder="Portée en mètres (ex : 40) — facultatif" inputmode="numeric" autocomplete="off">
               <div class="lp-tools"><button type="button" id="bnHere" class="lp-btn lp-main">📍 Ajouter une borne avec ma position</button></div>
               <input id="bnManual" placeholder="Ou collez les coordonnées / un lien Google Maps" autocomplete="off">
@@ -8258,16 +8258,23 @@ mk.on('dragstart',()=>{GEO.drag=true;});mk.on('dragend',()=>{GEO.drag=false;cons
 
   /* Plusieurs bornes : la principale (S.router) + les autres (S.bornes), synchronisées avec le routeur */
 const toutesBornes=()=>(S.router?[Object.assign({id:'main',nom:'Borne principale'},S.router)]:[]).concat(S.bornes||[]);
+const esPort=f=>/^[a-z][a-z0-9_.-]*$/.test(f)&&!/^(radar|mikrotik|hap|routeur|box|wi-fi)$/.test(f);
+const tokensB=b=>String(b.iface||'').toLowerCase().split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
+/* Une borne se reconnaît à sa connexion : un port câble (ex : ether2, wifi1) ou un texte libre comme « radar Wi-Fi MikroTik hAP ax3 » = Wi-Fi émis par le routeur. Sinon : borne principale. */
 function borneFor(st){
 const all=toutesBornes();if(!all.length)return null;
 const bh=st&&(S.bh||[]).find(r=>hex(r[0])===st.k);
-const ports=[st&&st.w&&st.w[3],bh&&bh[1]].filter(Boolean).map(x=>String(x).toLowerCase());
-return all.find(b=>String(b.iface||'').split(',').some(f=>{f=f.trim().toLowerCase();return f&&ports.some(p=>p===f||p.indexOf(f)===0);}))||all[0];
+const port=String((st&&st.w&&st.w[3])||(bh&&bh[1])||'').toLowerCase();
+const wifi=!!(st&&st.w)||/^(wifi|wlan|cap)/.test(port);
+return all.find(b=>port&&tokensB(b).some(f=>esPort(f)&&(port===f||port.indexOf(f)===0)))
+||all.find(b=>wifi&&tokensB(b).some(f=>!esPort(f)))
+||all[0];
 }
 const rayonB=(b,d)=>d!=null?zoneR(d):(+b.rayon||(b.id==='main'?25:40));
 function bornesRender(){
 const box=$('bornesList');if(!box)return;
-box.innerHTML=toutesBornes().map(b=>'<div class="lp-row">📡 <b>'+E(b.nom||'Borne')+'</b> · '+b.lat.toFixed(5)+', '+b.lng.toFixed(5)+(b.iface?' · port '+E(b.iface):'')+(b.rayon?' · '+b.rayon+' m':'')+' <button type="button" class="lp-btn" data-bn="edit" data-id="'+E(b.id)+'">✏️</button>'+(b.id==='main'?'':' <button type="button" class="lp-btn" data-bn="del" data-id="'+E(b.id)+'">🗑</button>')+'</div>').join('');
+const vus=[...new Set((S.bh||[]).map(r=>String(r[1]||'').toLowerCase()).filter(p=>p&&!/^(wifi|wlan|cap|bridge)/.test(p)))],connus=toutesBornes().flatMap(tokensB).filter(esPort),inc=vus.filter(p=>!connus.some(f=>p===f||p.indexOf(f)===0));
+box.innerHTML=toutesBornes().map(b=>'<div class="lp-row">📡 <b>'+E(b.nom||'Borne')+'</b> · '+b.lat.toFixed(5)+', '+b.lng.toFixed(5)+(b.iface?' · connexion : '+E(b.iface):(b.id==='main'?' · connexion : Wi-Fi du routeur (par défaut)':''))+(b.rayon?' · '+b.rayon+' m':'')+' <button type="button" class="lp-btn" data-bn="edit" data-id="'+E(b.id)+'">✏️</button>'+(b.id==='main'?'':' <button type="button" class="lp-btn" data-bn="del" data-id="'+E(b.id)+'">🗑</button>')+'</div>').join('')+(inc.length?'<div class="lp-live ko">⚠️ Appareils vus sur le port '+inc.map(E).join(', ')+' : ajoutez une borne avec ce port, sinon ils sont placés sur la borne principale.</div>':'');
 }
 function bnAdd(lat,lng,acc){
 const nom=$('bnNom').value.trim()||'Borne '+((S.bornes||[]).length+2);
@@ -8277,7 +8284,7 @@ GEO.fit=false;save();render();
 }
 function bnEdit(id){
 const b=toutesBornes().find(x=>x.id===id);if(!b)return;
-const v=prompt('Nom ; port du routeur (ex : ether2 ou wifi1,wifi2 ; vide si inconnu) ; portée en mètres',(b.nom||'')+' ; '+(b.iface||'')+' ; '+(b.rayon||''));
+const v=prompt('Nom ; connexion (« Wi-Fi du routeur » ou port câble, ex : ether2) ; portée en mètres',(b.nom||'')+' ; '+(b.iface||'')+' ; '+(b.rayon||''));
 if(v===null)return;
 const p=v.split(';').map(x=>x.trim()),m={nom:p[0]||b.nom,iface:p[1]||'',rayon:parseInt(p[2],10)||null};
 if(id==='main')S.router=Object.assign({},S.router,m);else Object.assign(b,m);
