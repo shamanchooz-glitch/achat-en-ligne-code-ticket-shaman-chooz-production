@@ -28,10 +28,23 @@ public class Main extends Activity{
     if(!x.isEmpty()&&!(","+s+",").contains(","+x+","))s+=(s.isEmpty()?"":",")+x;}}
   return s;
  }
+ /* Réaffiche ce que le propriétaire a déjà saisi, pour le modifier. */
+ void remplir(LinearLayout in,String liste){
+  String[] v=liste.isEmpty()?new String[0]:liste.split(",");
+  for(int i=0;i<v.length;i++){if(i>0)((Button)in.getChildAt(in.getChildCount()-1)).performClick();((EditText)in.getChildAt(i)).setText(v[i]);}
+  if(v.length>0)in.setVisibility(0);
+ }
+ void prefill(){
+  SharedPreferences q=Api.p(this);
+  if(!q.contains("fnum")&&!q.contains("dev"))return;
+  name.setText(q.getString("fnom",q.getString("nom","")));adr.setText(q.getString("fmac",""));
+  remplir(telL,q.getString("fnum",q.getString("num","")));remplir(secL,q.getString("fsec",q.getString("secours","")));
+  c1.setChecked(true);c2.setChecked(true);c3.setChecked(q.getBoolean("fadm",false));c4.setChecked(q.getBoolean("fver",false));
+ }
  <T extends TextView> T add(T v,String s){if(v instanceof EditText)v.setHint(s);else v.setText(s);box.addView(v);return v;}
  public void onCreate(Bundle b){super.onCreate(b);
   box=new LinearLayout(this);box.setOrientation(1);box.setPadding(40,60,40,60);
-  add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\nSans compte ni mot de passe : saisissez votre numéro et cochez les cases.");
+  add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\nSans compte ni mot de passe : saisissez votre numéro et cochez les cases. Vous pouvez revenir ici modifier, ajouter ou supprimer vos informations : c'est toujours le même compte.");
   mail=add(new EditText(this),"E-mail");mail.setInputType(33);
   pw=new EditText(this);pw.setHint("Mot de passe");pw.setInputType(129);
   LinearLayout ligne=new LinearLayout(this);ligne.addView(pw,new LinearLayout.LayoutParams(0,-2,1));
@@ -53,13 +66,35 @@ public class Main extends Activity{
   c3=add(new CheckBox(this),"J'autorise l'administrateur à voir la position et ces informations (facultatif)");
   add(new TextView(this),"Verrouillage à distance (facultatif, fonctionnalité avancée) : si ce téléphone est déclaré perdu ou volé, verrouille l'écran et affiche un message pour qui le trouve. Ne fonctionne que si un code, schéma ou empreinte est déjà activé sur ce téléphone. Ne peut ni empêcher de l'éteindre, ni résister à une réinitialisation d'usine.");
   c4=add(new CheckBox(this),"Autoriser le verrouillage à distance en cas de perte ou de vol (facultatif)");
-  add(new Button(this),"Activer le suivi").setOnClickListener(v->{
+  add(new Button(this),Api.p(this).contains("dev")||Api.p(this).contains("adev")?"Enregistrer les modifications":"Activer le suivi").setOnClickListener(v->{
    if(!c1.isChecked()||!c2.isChecked()){info.setText("Cochez les deux cases obligatoires.");return;}
    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION,"android.permission.POST_NOTIFICATIONS","android.permission.READ_PHONE_NUMBERS","android.permission.READ_PHONE_STATE",nums(secL).length()>0?"android.permission.SEND_SMS":Manifest.permission.ACCESS_COARSE_LOCATION},1);});
   add(new Button(this),"Arrêter le suivi").setOnClickListener(v->{
    android.content.SharedPreferences q=Api.p(this);
    if(q.getBoolean("ringOn",false)||q.getBoolean("lost",false)){info.setText("Impossible pour l'instant : ce téléphone est recherché ou déclaré perdu. Le suivi et l'alarme ne s'arrêtent que depuis le téléphone qui a lancé la recherche.");return;}
-   stopService(new Intent(this,Svc.class));Api.p(this).edit().clear().apply();info.setText("Suivi arrêté.");});
+   stopService(new Intent(this,Svc.class));
+   String a1=q.getString("uid",""),a2=q.getString("dev",""),a3=q.getString("rt","");
+   String f1=q.getString("fnom",""),f2=q.getString("fnum",""),f3=q.getString("fsec",""),f4=q.getString("fmac","");boolean a4=q.getBoolean("anon",false),f5=q.getBoolean("fadm",false),f6=q.getBoolean("fver",false);
+   SharedPreferences.Editor ed=q.edit().clear();
+   if(!a2.isEmpty())ed.putString("auid",a1).putString("adev",a2).putString("art",a3).putBoolean("aanon",a4);
+   ed.putString("fnom",f1).putString("fnum",f2).putString("fsec",f3).putString("fmac",f4).putBoolean("fadm",f5).putBoolean("fver",f6).apply();
+   info.setText("Suivi arrêté. Vos informations sont gardées : touchez « Enregistrer les modifications » pour reprendre avec le même compte.");});
+  add(new Button(this),"🗑 Supprimer mes informations et ce téléphone").setOnClickListener(v->{
+   SharedPreferences q=Api.p(this);
+   if(q.getBoolean("ringOn",false)||q.getBoolean("lost",false)){info.setText("Impossible pour l'instant : ce téléphone est recherché ou déclaré perdu.");return;}
+   new android.app.AlertDialog.Builder(this).setTitle("Supprimer ?").setMessage("Ce téléphone sera retiré du suivi et vos informations seront effacées. Vous pourrez vous réinscrire plus tard.")
+    .setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{
+     if(!q.contains("dev")&&q.contains("adev"))q.edit().putString("rt",q.getString("art","")).putString("uid",q.getString("auid","")).putString("dev",q.getString("adev","")).commit();
+     final String dv=q.getString("dev",""),us=q.getString("uid","");
+     info.setText("Suppression…");
+     new Thread(()->{String res;try{
+       if(!dv.isEmpty()){String t=Api.token(this);
+        Api.suppr(Api.URLB+Api.ROOT+"/find_devices/"+dv,t);
+        try{Api.suppr(Api.RT+"/p/"+us+"/"+dv+".json?auth="+t,null);}catch(Exception e){}}
+       stopService(new Intent(this,Svc.class));q.edit().clear().apply();res="ok";
+      }catch(Exception e){res="Échec de la suppression : vérifiez Internet ("+e.getMessage()+")";}
+      final String out=res;runOnUiThread(()->{if(out.equals("ok")){Toast.makeText(this,"Informations supprimées.",Toast.LENGTH_LONG).show();recreate();}else info.setText(out);});
+     }).start();}).show();});
   info=add(new TextView(this),Api.p(this).contains("dev")?"✅ Suivi actif":"Suivi inactif");
   add(new Button(this),"🔊 Tester la sonnerie et la voix (25 s)").setOnClickListener(v->{
    if(Api.p(this).contains("dev")&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==0)startForegroundService(new Intent(this,Svc.class).setAction("test"));
@@ -67,6 +102,7 @@ public class Main extends Activity{
   add(new Button(this),"🔎 Rechercher un téléphone (voix off)").setOnClickListener(v->{
    try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://shamanchooz-glitch.github.io/achat-en-ligne-code-ticket-shaman-chooz-production/retrouver-mon-telephone.html")));}catch(Exception e){info.setText("Aucun navigateur trouvé.");}});
   diag=add(new TextView(this),"");
+  prefill();
   ScrollView s=new ScrollView(this);s.setFitsSystemWindows(true);s.addView(box);setContentView(s);
   if(Api.p(this).contains("dev")&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==0)startForegroundService(new Intent(this,Svc.class));
  }
@@ -83,28 +119,39 @@ public class Main extends Activity{
   String mc=hx.isEmpty()?"":hx.replaceAll("(..)(?!$)","$1:");
   if(m.isEmpty()&&w.isEmpty()&&(num.replaceAll("[^0-9]","").length()<8||!admin)){info.setText("Sans compte : saisissez votre numéro et cochez aussi la case qui autorise l'administrateur (c'est lui qui pourra faire sonner ce téléphone).");return;}
   info.setText("Connexion…");
+  final boolean[] M=new boolean[1];
   new Thread(()->{String res;try{
     SharedPreferences p=Api.p(this);boolean anon=m.isEmpty()&&w.isEmpty();
-    JSONObject u=!anon?Api.login(m,w):p.getBoolean("anon",false)&&p.contains("dev")?Api.reprise(this):Api.anonyme();
+    if(anon&&!p.contains("dev")&&p.contains("adev")&&p.getBoolean("aanon",false))p.edit().putString("rt",p.getString("art","")).putString("uid",p.getString("auid","")).putString("dev",p.getString("adev","")).putBoolean("anon",true).commit();
+    JSONObject u;
+    if(!anon)u=Api.login(m,w);
+    else if(p.getBoolean("anon",false)&&p.contains("dev")){try{u=Api.reprise(this);}catch(Exception x){p.edit().remove("dev").apply();u=Api.anonyme();}}
+    else u=Api.anonyme();
     String t=u.getString("idToken"),uid=u.getString("localId");
-    String dev=uid.equals(p.getString("uid",""))?p.getString("dev",null):null;
+    String dev=uid.equals(p.getString("uid",""))?p.getString("dev",null):uid.equals(p.getString("auid",""))?p.getString("adev",null):null;
     long now=System.currentTimeMillis();
     String nn=num.isEmpty()?"":" · "+num.replace(",","/"),suffix=nn+(mc.isEmpty()?"":" · "+mc);
     if(suffix.length()>55)suffix=nn.length()>55?nn.substring(0,55):nn;
     String label=l.isEmpty()?Build.MODEL:l;int max=Math.max(0,60-suffix.length());if(label.length()>max)label=label.substring(0,max);label+=suffix;
+    boolean maj=false;
+    if(dev!=null){
+     try{Api.patch("/find_devices/"+dev,t,"adminConsent",admin,"adminConsentAt",admin?(Long)now:null,"demande",true);
+      Api.patch("/find_devices/"+dev,t,"label",label);maj=true;}
+     catch(Api.Err pe){if(pe.code==404||pe.code==403)dev=null;else throw pe;}
+    }
     if(dev==null){dev="a"+java.util.UUID.randomUUID().toString().replace("-","").substring(0,19);
      JSONObject doc=new JSONObject().put("name",Api.ROOT+"/find_devices/"+dev).put("fields",Api.fields("ownerUid",uid,"ownerEmail",m,"label",label,"consent",true,"demande",true,"consentAt",now,"adminConsent",admin,"adminConsentAt",admin?(Long)now:null));
      JSONObject wr=new JSONObject().put("update",doc).put("updateTransforms",new JSONArray().put(new JSONObject().put("fieldPath","createdAt").put("setToServerValue","REQUEST_TIME")));
      Api.http(Api.URLB+Api.ROOT+":commit",new JSONObject().put("writes",new JSONArray().put(wr)).toString(),"application/json",t,false);
-    }else{Api.patch("/find_devices/"+dev,t,"adminConsent",admin,"adminConsentAt",admin?(Long)now:null,"demande",true);
-     if(!(l+num+mc).isEmpty())Api.patch("/find_devices/"+dev,t,"label",label);}
+    }
+    M[0]=maj;
     String rtErr=null;try{Api.rt("p/"+uid+"/"+dev,new JSONObject().put("ac",admin).toString(),t);}catch(Exception e){rtErr=e.getMessage();}
-    p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).putBoolean("anon",anon).putLong("actAt",System.currentTimeMillis()).putString("num",num).putString("nom",l.isEmpty()?Build.MODEL:l).putBoolean("infos",true).putString("secours",secours).putString("sim0",Svc.ids(Svc.cartes(this))).remove("sms").remove("ok").remove("envoye").apply();
-    res=rtErr!=null?"⚠️ Demande envoyée, mais la base des positions refuse ("+rtErr+"). Prévenez l'administrateur, puis touchez à nouveau « Activer le suivi ».":"✅ Demande envoyée : le suivi démarre après validation (jusqu'à 10 min). Choisissez « Toujours autoriser » pour la position.";
+    p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).putBoolean("anon",anon).putString("fnom",l).putString("fnum",num).putString("fsec",secours).putString("fmac",mc).putBoolean("fadm",admin).putBoolean("fver",verrou).putLong("actAt",System.currentTimeMillis()).putString("num",num).putString("nom",l.isEmpty()?Build.MODEL:l).putBoolean("infos",true).putString("secours",secours).putString("sim0",Svc.ids(Svc.cartes(this))).remove("sms").remove("ok").remove("envoye").apply();
+    res=rtErr!=null?"⚠️ Demande envoyée, mais la base des positions refuse ("+rtErr+"). Prévenez l'administrateur, puis touchez à nouveau « Activer le suivi ».":M[0]?"✅ Informations mises à jour. C'est toujours le même compte.":"✅ Demande envoyée : le suivi démarre après validation (jusqu'à 10 min). Choisissez « Toujours autoriser » pour la position.";
    }catch(Exception e){res="Échec : vérifiez Internet (et l'e-mail et le mot de passe s'ils sont saisis) ("+e.getMessage()+")";}
    String out=res;runOnUiThread(()->{info.setText(out);if(out.startsWith("✅")){pw.setText("");startForegroundService(new Intent(this,Svc.class));
-     if(Build.VERSION.SDK_INT>=29)requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},2);
-     try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception e){}
+     if(!M[0]&&Build.VERSION.SDK_INT>=29)requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},2);
+     if(!M[0])try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception e){}
      if(verrou){try{
        Intent di=new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
        di.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN,new ComponentName(this,AdminRx.class));

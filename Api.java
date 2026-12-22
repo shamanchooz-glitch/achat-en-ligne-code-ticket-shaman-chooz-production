@@ -51,6 +51,12 @@ class Api{
    f.put((String)kv[i],x);}
   return f;
  }
+ static void suppr(String url,String token)throws Exception{
+  HttpURLConnection h=(HttpURLConnection)new URL(url).openConnection();
+  h.setConnectTimeout(15000);h.setReadTimeout(15000);h.setRequestMethod("DELETE");
+  if(token!=null)h.setRequestProperty("Authorization","Bearer "+token);
+  int c=h.getResponseCode();if(c>=300&&c!=404)throw new Err(c);
+ }
  static void patch(String path,String t,Object... kv)throws Exception{
   String q="?";for(int i=0;i<kv.length;i+=2)q+="updateMask.fieldPaths="+kv[i]+"&";
   http(URLB+ROOT+path+q,new JSONObject().put("fields",fields(kv)).toString(),"application/json",t,true);
