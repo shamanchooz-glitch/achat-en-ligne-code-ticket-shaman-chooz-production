@@ -132,3 +132,5 @@ copie (vos propres vidéos, contenus libres, licences qui le permettent).
 - Avant de valider, appelez le numéro pour vérifier qu'il est bien sur ce téléphone.
 - `portail-login.html` contient un lien vers `proteger-mon-telephone.html` : à renvoyer sur le MikroTik.
 - Règles Firestore : la fonction fdOwner accepte maintenant la connexion anonyme : publier firestore.rules.
+
+- **Téléchargement avant connexion** : le routeur garde une copie de l'APK dans son dossier hotspot (script `shaman-apk`, mise à jour chaque nuit). Le portail et la boutique proposent le lien.
