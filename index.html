@@ -8835,7 +8835,7 @@ btn.textContent='✅ Remis à zéro';setTimeout(()=>{btn.textContent=old;btn.dis
           sigBusy.delete(docu.id);return;
         }
         if(!sig.verifie){
-          const oui=await validerDemande(sig,v);
+          const oui=await demanderValidation(sig,v);
           try{await updateDoc(doc(db,'radar_signalements',docu.id),oui?{verifie:true}:{traite:true,traiteAt:Date.now(),refuse:true,resultat:'Demande non validée : aucune information communiquée. Pour toute aide, appelez le 07 48 93 56 86.'});}catch(e){sigBusy.delete(docu.id);return;}
           if(!oui){sigBusy.delete(docu.id);return;}
         }
@@ -8895,11 +8895,63 @@ btn.textContent='✅ Remis à zéro';setTimeout(()=>{btn.textContent=old;btn.dis
           try{await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat,...(alarmeOk?{role:'declencheur',alarmeDispo:true,alarmeEtat:'on',devId:dvc?dvc.id:'',sonnerDispo:true,retrouveAt:0}:{})});}catch(e2){}
         }finally{sigBusy.delete(docu.id);}
       });
-    },()=>{});
+    },()=>relancerEcoutes(5000));
     /* Tous les signalements traités des dernières 24 h, en direct : panneau de l'espace admin, ordres d'alarme et relances (revérifiés toutes les 10 s). */
-    sigLiveUn=onSnapshot(query(collection(db,'radar_signalements'),where('traiteAt','>',Date.now()-86400000)),sn=>{sigLive=sn.docs.filter(x=>x.data().verifie);relais();renderSig();},()=>{});
+    sigLiveUn=onSnapshot(query(collection(db,'radar_signalements'),where('traiteAt','>',Date.now()-86400000)),sn=>{sigLive=sn.docs.filter(x=>x.data().verifie);relais();renderSig();},()=>relancerEcoutes(5000));
     if(!sigTm)sigTm=setInterval(()=>{relais();renderSig();},10000);
   }
+  /* ---------- Veille 24h/24 de l'espace administrateur ---------- */
+  let fileDemandes=Promise.resolve(),enAttente=0,relanceTm=null,verrou=null,son=null,badge=null;
+  const estAdmin=()=>!!(window.__isAdminUser&&window.__isAdminUser());
+  function sonner(){
+    try{navigator.vibrate&&navigator.vibrate([600,200,600,200,600]);}catch(e){}
+    try{if(son){son.resume();for(let i=0;i<4;i++){const o=son.createOscillator();o.type='square';o.frequency.value=i%2?660:990;o.connect(son.destination);o.start(son.currentTime+i*.4);o.stop(son.currentTime+i*.4+.25);}}}catch(e){}
+  }
+  function avertir(sig){
+    sonner();
+    const t='🔐 Demande à valider : '+(sig.nom||sig.phone||sig.ticket||'un aidant');
+    try{if(window.Notification&&Notification.permission==='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('SHAMAN CHOOZ',{body:t,tag:'aidant',renotify:true,requireInteraction:true})).catch(()=>{});}catch(e){}
+  }
+  function demanderValidation(sig,v){
+    enAttente++;avertir(sig);
+    const p=fileDemandes.then(()=>validerDemande(sig,v));
+    fileDemandes=p.then(()=>{enAttente--;},()=>{enAttente--;});
+    return p;
+  }
+  setInterval(()=>{if(enAttente>0&&estAdmin())sonner();},20000);
+  function relancerEcoutes(delai){
+    clearTimeout(relanceTm);
+    relanceTm=setTimeout(()=>{
+      if(!estAdmin())return;
+      if(sigUn){sigUn();sigUn=null;}if(sigLiveUn){sigLiveUn();sigLiveUn=null;}
+      startSignalements();
+    },delai);
+  }
+  async function garderEveil(){
+    try{if(estAdmin()&&navigator.wakeLock&&!verrou&&document.visibilityState==='visible'){verrou=await navigator.wakeLock.request('screen');verrou.addEventListener('release',()=>{verrou=null;peindreVeille();});}}catch(e){}
+    peindreVeille();
+  }
+  function peindreVeille(){
+    if(!estAdmin()){if(badge){badge.remove();badge=null;}return;}
+    if(!badge){
+      badge=document.createElement('button');badge.type='button';
+      badge.style.cssText='position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:9999;border:0;border-radius:20px;padding:8px 12px;font-size:12px;color:#fff';
+      badge.onclick=()=>{
+        try{son=son||new (window.AudioContext||window.webkitAudioContext)();}catch(e){}
+        try{window.Notification&&Notification.permission==='default'&&Notification.requestPermission();}catch(e){}
+        sonner();garderEveil();
+      };
+      document.body.appendChild(badge);
+    }
+    const ok=navigator.onLine&&!!sigUn;
+    badge.style.background=!ok?'#b00020':son?'#0a7d33':'#b26a00';
+    badge.textContent=!ok?'🔴 Veille coupée : vérifiez Internet':son?'🟢 Veille 24h/24 active':'🟠 Touchez pour activer les alertes';
+  }
+  window.addEventListener('online',()=>{relancerEcoutes(1000);peindreVeille();});
+  window.addEventListener('offline',peindreVeille);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){garderEveil();relancerEcoutes(1000);}});
+  setInterval(garderEveil,15000);
+  setInterval(()=>relancerEcoutes(0),6*3600000);
   const route=()=>{if(location.hash==='#admin-telephone'){start();startSignalements();if(started)render();}else if(window.__isAdminUser&&window.__isAdminUser()){start();startSignalements();}};
   window.addEventListener('hashchange',route);window.addEventListener('firebase-ready',route);
   window.addEventListener('auth-changed',()=>{unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];if(sigUn){sigUn();sigUn=null;}if(sigLiveUn){sigLiveUn();sigLiveUn=null;}if(sigTm){clearInterval(sigTm);sigTm=null;}started=false;firstLoad=true;route();});
