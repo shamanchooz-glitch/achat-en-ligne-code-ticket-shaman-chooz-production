@@ -8473,7 +8473,7 @@ try{S.bornes=JSON.parse((sn.exists()&&sn.data().bornes)||'[]');}catch(e){S.borne
     return window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:Date.now(),askAt:Date.now()})).then(()=>true).catch(()=>false);
   }
   /* Message mis automatiquement sur l'écran verrouillé, lu par la voix off et affiché dans la déclaration « perdu » (le titre « TÉLÉPHONE PERDU OU VOLÉ » est ajouté par l'application). */
-  const LOST_MSG_ADMIN="Son propriétaire est avec moi. Merci de ne pas éteindre ce téléphone et de le rendre. Appelez d’urgence :\n07 48 93 56 86.\n07 49 97 09 18.";
+  const LOST_MSG_ADMIN="Son propriétaire est avec moi et l’attend. Merci de le lui remettre au plus vite. Appelez d’urgence l’un de ces numéros :\n07 48 93 56 86\n07 49 97 09 18\nMerci pour votre honnêteté.";
   window.__LOST_MSG=LOST_MSG_ADMIN;
   /* Une seule alarme par téléphone recherché : le PREMIER téléphone qui signale la déclenche et la contrôle (alarmSess : téléphone recherché → signalement déclencheur). Les suivants ne font que relancer la recherche. */
   const alarmSess={},devLock={},bridges={};
@@ -8730,7 +8730,7 @@ btn.textContent='✅ Remis à zéro';setTimeout(()=>{btn.textContent=old;btn.dis
       const on=(s.alarmeEtat||'on')==='on';
       const gps=!retr&&s.lat!=null&&s.trouve==='app'?'<br>📍 '+E(s.addr||(s.lat.toFixed(5)+', '+s.lng.toFixed(5)))+(s.bat!=null?' · 🔋 '+s.bat+' %':'')+(s.ts?' · relevé il y a '+Math.max(0,Math.round((Date.now()-s.ts)/1000))+' s':'')+' · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+s.lat+','+s.lng+'">Google Maps</a>':'';
       const btns=retr?'':(s.role==='declencheur'&&s.alarmeDispo?'<button type="button" class="lp-btn" data-sigact="'+(on?'off':'on')+'" data-sig="'+s.id+'">'+(on?'🔕 Désactiver l’alarme':'🔔 Activer l’alarme')+'</button> ':'')+(s.sonnerDispo?'<button type="button" class="lp-btn" data-sigact="sonne" data-sig="'+s.id+'">🔔 Faire sonner</button> ':'')+'<button type="button" class="lp-btn" data-sigact="relance" data-sig="'+s.id+'">🔄 Relancer la recherche</button>';
-      return '<div style="margin:8px 0">• '+E(s.nom||'Client')+(s.ticket?' — ticket '+E(s.ticket):s.phone?' — n° '+E(s.phone):s.mac?' — '+E(fmac(s.mac)):s.deviceName?' — « '+E(s.deviceName)+' »':'')+(role?' — <b>'+role+'</b>':'')+'<br><span style="opacity:.85">'+E(s.resultat||'')+'</span>'+gps+'<br>'+btns+'</div>';
+      return '<div style="margin:8px 0">• '+E(s.nom||'Client')+(s.ticket?' — ticket '+E(s.ticket):s.phone?' — n° '+E(s.phone):s.mac?' — '+E(fmac(s.mac)):s.deviceName?' — « '+E(s.deviceName)+' »':'')+(role?' — <b>'+role+'</b>':'')+(!retr&&s.role==='declencheur'&&on?'<br><b>Une recherche est en cours et l’alarme est lancée sur ce téléphone. Le téléphone déclencheur suit sa position. Vous pouvez désactiver l’alarme à tout moment. La désactivation libère tous les écrans et remet cette recherche à zéro.</b>':'')+'<br><span style="opacity:.85;white-space:pre-line">'+E(s.resultat||'')+'</span>'+gps+'<br>'+btns+'</div>';
     }).join(''):"Aucun signalement pour l'instant.";
     if(!el.dataset.on){
       el.dataset.on='1';
@@ -8861,7 +8861,7 @@ btn.textContent='✅ Remis à zéro';setTimeout(()=>{btn.textContent=old;btn.dis
             const srcDoc=sigLive.find(x=>x.id===alarmSess[d.id]),src=srcDoc?srcDoc.data():{},infos={};
             CHAMPS_INFOS.forEach(k=>{if(src[k]!==undefined)infos[k]=src[k];});
             if(!bridges[d.id])startBridge(d,alarmSess[d.id]||null,d.label,0);
-            const message="🔔 L'alarme sonne déjà sur ce téléphone : elle a été déclenchée par un autre téléphone. Vous recevez exactement les mêmes informations que lui (position GPS, carte, adresse…) et votre recherche est relancée. Vous pouvez relancer la recherche et refaire sonner le téléphone autant de fois que nécessaire. Seuls le premier téléphone et l'administrateur peuvent désactiver l'alarme. Besoin d'aide ? Appelez le 07 48 93 56 86.";
+            const message="Merci d’aider à retrouver ce téléphone. Son alarme a déjà été déclenchée par un autre téléphone. Vous pouvez relancer la recherche ou le faire sonner à nouveau. Si vous le trouvez, appelez d’urgence :\n07 48 93 56 86\n07 49 97 09 18";
             await updateDoc(doc(db,'radar_signalements',docu.id),{...infos,traite:true,traiteAt:Date.now(),resultat:infos.resultat||message,participantMsg:message,role:'participant',devId:d.id,alarmeEtat:'on',alarmeDispo:false,sonnerDispo:true,retrouveAt:0});
             return;
           }
@@ -8887,7 +8887,7 @@ btn.textContent='✅ Remis à zéro';setTimeout(()=>{btn.textContent=old;btn.dis
               nomAppareil:fi.nom,forfait:fi.forfait,telAchat:fi.phone};
           }catch(e){}
           if(d){
-            note+=alarmeOk?' Recherche, alarme sonore très forte avec voix off, verrouillage et déclaration « perdu » lancés dans l\'application, avec le message « '+LOST_MSG_ADMIN+' » et sans bouton d\'arrêt. Vous êtes le téléphone qui a déclenché l\'alarme : vous recevez toutes les informations GPS en temps réel et vous seul (avec l\'administrateur) pouvez la désactiver. Vous pouvez relancer la recherche à tout moment.':' Impossible de lancer la recherche dans l\'application pour l\'instant (vérifiez les règles Realtime Database).';
+            note+=alarmeOk?' Recherche, alarme sonore très forte avec voix off, verrouillage et déclaration « perdu » lancés dans l\'application, sans bouton d\'arrêt. Vous êtes le téléphone qui a déclenché l\'alarme : vous recevez toutes les informations GPS en temps réel et vous seul (avec l\'administrateur) pouvez la désactiver. Vous pouvez relancer la recherche à tout moment.':' Impossible de lancer la recherche dans l\'application pour l\'instant (vérifiez les règles Realtime Database).';
           }
           await updateDoc(doc(db,'radar_signalements',docu.id),{traite:true,traiteAt:Date.now(),resultat:note,...extra,...(alarmeOk?{role:'declencheur',alarmeDispo:true,alarmeEtat:'on',devId:d.id,sonnerDispo:true,retrouveAt:0}:{})});
         }catch(e){

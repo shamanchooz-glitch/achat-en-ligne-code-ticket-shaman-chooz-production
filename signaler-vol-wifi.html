@@ -252,9 +252,9 @@ function paintAlarm(d) {
   $('alarmTxt').textContent = pending ? "Ordre « désactiver l'alarme » envoyé… en attente de la confirmation du téléphone." : "🔔 L'alarme sonne très fort sur le téléphone recherché, avec la voix off.";
   $('alarmBtn').style.display = peut ? 'block' : 'none';
   $('alarmBtn').disabled = pending;
-  $('alarmHelp').innerHTML = peut
-    ? "Le téléphone recherché sonne très fort et dit son message à voix haute, sans aucun bouton d'arrêt. <b>Vous êtes le téléphone qui a déclenché l'alarme : seuls ce bouton et l'administrateur peuvent la désactiver.</b> Désactiver = téléphone retrouvé : le son s'arrête et tous les écrans (le vôtre et ceux des autres téléphones) se vident et repartent à zéro. Si l'alarme ne répond pas, appelez le 07 48 93 56 86."
-    : "Le téléphone recherché sonne très fort et dit son message à voix haute. <b>L'alarme a été déclenchée par un autre téléphone : seuls ce téléphone-là et l'administrateur peuvent la désactiver.</b> Vous recevez les mêmes informations que lui, vous pouvez relancer la recherche et refaire sonner le téléphone autant de fois que nécessaire. Quand il sera retrouvé, cet écran se videra tout seul. Si l'alarme ne répond pas, appelez le 07 48 93 56 86.";
+  $('alarmHelp').style.whiteSpace = 'pre-line';
+  $('alarmHelp').textContent = peut ? "Votre recherche est lancée et le téléphone recherché sonne très fort. Suivez sa position sur la carte de cette page. Désactivez l’alarme dès que vous l’avez retrouvé. En cas de besoin, appelez d’urgence :\n07 48 93 56 86\n07 49 97 09 18" : '';
+  $('msg').style.whiteSpace = 'pre-line';
 }
 $('alarmBtn').addEventListener('click', async () => {
   if (!sigId) return;

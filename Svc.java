@@ -248,6 +248,7 @@ public class Svc extends Service implements LocationListener{
   return tete+(m.isEmpty()?"Merci de contacter le propriétaire de ce téléphone.":clair(m));
  }
  static String clair(String s){
+  s=s.replaceAll("(?<![.:!?])\\n",". ").replace("\n"," ");
   s=s.replace(" / "," ou ");
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("\\+?\\d[\\d .]{6,}\\d").matcher(s);
   StringBuffer b=new StringBuffer();
