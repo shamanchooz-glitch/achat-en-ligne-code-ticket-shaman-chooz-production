@@ -8492,13 +8492,17 @@ try{S.bornes=JSON.parse((sn.exists()&&sn.data().bornes)||'[]');}catch(e){S.borne
   /* « Retrouvé » : même ordre pour tout le monde — plus d'alarme, plus d'informations ni de carte, les pages de signalement repartent à zéro. */
   async function marquerRetrouves(ids){
     const n=Date.now(),{doc,updateDoc}=window.__fb,db=window.__db;
-    await Promise.all(ids.map(id=>updateDoc(doc(db,'radar_signalements',id),{alarmeEtat:'off',alarmeRelayAt:n,alarmeDispo:false,sonnerDispo:false,retrouveAt:n}).catch(()=>{})));
+    await Promise.all(ids.map(id=>updateDoc(doc(db,'radar_signalements',id),{...Object.fromEntries(CHAMPS_INFOS.map(c=>[c,null])),alarmeEtat:'off',alarmeRelayAt:n,alarmeDispo:false,sonnerDispo:false,retrouveAt:n}).catch(()=>{})));
   }
   async function terminerAlarme(d,extraId){
     const ids=ciblesSig(d,extraId);
     stopBridge(d.id);delete alarmSess[d.id];
     await marquerRetrouves(ids);
+    /* La recherche est vidée aussi dans la liste surveillée de l'administrateur. */
+    const avant=S.items.length;S.items=S.items.filter(x=>!(x.sigId&&ids.includes(x.sigId)));
+    if(S.items.length!==avant){await save();render();}
   }
+  window.__fdLiberer=d=>terminerAlarme(d).catch(()=>{});
   /* Faire sonner à nouveau le téléphone recherché (autant de fois qu'on veut, tant que l'alarme n'est pas désactivée). */
   async function faireSonner(d){
     const etat=await lireEtat(d);
@@ -8514,7 +8518,7 @@ try{S.bornes=JSON.parse((sn.exists()&&sn.data().bornes)||'[]');}catch(e){S.borne
       const d=(sg.devId&&(window.__fdDevs||[]).find(v=>v.id===sg.devId))||findFdByPhone(sg.phone||it.phone);
       if(d&&window.__rtdb){
         const n=Date.now(),[R,x]=await window.__rtdb();
-        await R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:n,ringAt:0,found:n,lost:false});
+        await R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:n,ringAt:0,askAt:0,lockAt:0,found:n,lost:false,msg:'',lostMsg:''});
         await terminerAlarme(d,it.sigId);
       }else if(it.sigId){await marquerRetrouves([it.sigId]);}
     }catch(x){alert('Action impossible : '+(x.code||x.message));}
@@ -8528,7 +8532,7 @@ const{collection,getDocs,doc,deleteDoc}=window.__fb,db=window.__db,devs=window._
 try{
 const ids=new Set([...Object.keys(alarmSess),...Object.keys(bridges),...sigLive.map(x=>x.data().devId).filter(Boolean)]);
 if(window.__rtdb&&ids.size){const n=Date.now(),[R,x]=await window.__rtdb();
-await Promise.all([...ids].map(id=>{const d=devs.find(v=>v.id===id);return d?R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:n,ringAt:0,askAt:0,found:n,lost:false}).catch(()=>{}):null;}));}
+await Promise.all([...ids].map(id=>{const d=devs.find(v=>v.id===id);return d?R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:n,ringAt:0,askAt:0,lockAt:0,found:n,lost:false,msg:'',lostMsg:''}).catch(()=>{}):null;}));}
 Object.keys(bridges).forEach(stopBridge);
 const sn=await getDocs(collection(db,'radar_signalements'));
 await Promise.all(sn.docs.map(x=>deleteDoc(x.ref).catch(()=>{})));
@@ -8669,7 +8673,7 @@ btn.textContent='✅ Remis à zéro';setTimeout(()=>{btn.textContent=old;btn.dis
       await window.__fb.updateDoc(window.__fb.doc(window.__db,'radar_signalements',sigId),{alarmeEtat:'on',alarmeRelayAt:Date.now(),alarmeDispo:true,sonnerDispo:true,retrouveAt:0,devId:d.id});
     }else{
       const n=Date.now(),[R,x]=await window.__rtdb();
-      await R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:n,ringAt:0,found:n,lost:false});
+      await R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:n,ringAt:0,askAt:0,lockAt:0,found:n,lost:false,msg:'',lostMsg:''});
       await terminerAlarme(d,sigId);
     }
   }
@@ -9181,18 +9185,18 @@ if(!nom&&!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entre
     else if(t.id==='fdShare'){navigator.share?navigator.share({title:'Retrouver mon téléphone',url}).catch(()=>{}):prompt('Lien à envoyer :',url);}
     else if(t.dataset.fdfind){
       const id=t.dataset.fdfind,d=devs.find(x=>x.id===id);if(!d||!confirm('Lancer la recherche de ce téléphone maintenant ?'))return;
-      window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),askAt:Date.now()})).catch(e=>alert('Action impossible : '+(e.code||e.message)));
+      window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),askAt:Date.now(),ringAt:Date.now(),lockAt:Date.now(),lost:true,lostMsg:(st[id]||{}).lostMsg||''})).catch(e=>alert('Action impossible : '+(e.code||e.message)));
     }
     else if(t.dataset.fdring){
       const id=t.dataset.fdring,d=devs.find(x=>x.id===id),s=st[id]||{};if(!d)return;
       const on=!!(s.ringAt&&!(s.found&&s.found>=s.ringAt)),n=Date.now();
-      window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),on?{k:n,ringAt:0}:{k:n,ringAt:n,msg:s.lostMsg||''})).catch(e=>alert('Action impossible : '+(e.code||e.message)));
+      window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),on?{k:n,ringAt:0,askAt:0,lockAt:0,found:n,lost:false,msg:'',lostMsg:''}:{k:n,askAt:n,ringAt:n,msg:s.lostMsg||''})).then(()=>{if(on&&window.__fdLiberer)return window.__fdLiberer(d);}).catch(e=>alert('Action impossible : '+(e.code||e.message)));
     }
     else if(t.dataset.fdlost){
       const id=t.dataset.fdlost,d=devs.find(x=>x.id===id),s=st[id]||{};if(!d)return;
-      if(s.lost){const n=Date.now();window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:n,found:n,lost:false,ringAt:0})).catch(e=>alert('Action impossible : '+(e.code||e.message)));}
+      if(s.lost){const n=Date.now();window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:n,ringAt:0,askAt:0,lockAt:0,found:n,lost:false,msg:'',lostMsg:''})).then(()=>window.__fdLiberer&&window.__fdLiberer(d)).catch(e=>alert('Action impossible : '+(e.code||e.message)));}
       else{const m=prompt('Message affiché sur le téléphone (ex. un numéro pour joindre le propriétaire) :','');if(m===null)return;
-       window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),lost:true,lostMsg:String(m).slice(0,200)})).catch(e=>alert('Action impossible : '+(e.code||e.message)));}
+       window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),askAt:Date.now(),ringAt:Date.now(),lockAt:Date.now(),lost:true,lostMsg:String(m).slice(0,200)})).catch(e=>alert('Action impossible : '+(e.code||e.message)));}
     }
     else if(t.dataset.fdradar){const c=t.closest('.fd-card'),ti=c&&c.querySelector('.ti'),l=$('lpLabel');
       if(l){l.value=ti?ti.textContent.replace(/^📱\s*/,''):'';const cd=$('lpCard');if(cd)cd.scrollIntoView({behavior:'smooth',block:'start'});const tk=$('lpTicket');if(tk)setTimeout(()=>tk.focus(),400);}}

@@ -379,22 +379,22 @@ async function doAction(id,a){
   try{
     if(a==='audio'){unlockAudio();return}
     if(a==='ask'){if(confirm('Envoyer votre e-mail et le nom du téléphone à l’administrateur pour validation ?'))await updateDoc(doc(db,'find_devices',id),{demande:true});return}
-    if(a==='found'){const n=Date.now();await rUp(sref(id),{k:n,found:n,lost:false,ringAt:0});say('Téléphone retrouvé. Alarme et alertes SMS arrêtées. Téléphone déverrouillé.');return}
+    if(a==='found'){const n=Date.now();await rUp(sref(id),{k:n,ringAt:0,askAt:0,lockAt:0,found:n,lost:false,msg:'',lostMsg:''});say('Téléphone retrouvé. Alarme et alertes SMS arrêtées. Téléphone déverrouillé.');return}
     if(a==='hush'){find=null;speechSynthesis.cancel();return}
     if(a==='find'){
       find={id,n:0,ts:s.ts||0,pos:null};speechSynthesis.cancel();say('Recherche lancée. Le téléphone peut mettre jusqu’à 5 minutes à répondre.');announce(id,false);
-      await rUp(sref(id),{k:Date.now(),askAt:Date.now()});return;
+      const n=Date.now();await rUp(sref(id),{k:n,askAt:n,ringAt:n,lockAt:n,lost:true,lostMsg:s.lostMsg||''});return;
     }
     if(a==='ring'){
       const on=alarmeActive(s),n=Date.now();
-      await rUp(sref(id),on?{k:n,ringAt:0}:{k:n,ringAt:n,msg:s.lostMsg||''});
+      await rUp(sref(id),on?{k:n,ringAt:0,askAt:0,lockAt:0,found:n,lost:false,msg:'',lostMsg:''}:{k:n,askAt:n,ringAt:n,msg:s.lostMsg||''});
       say(on?'Alarme désactivée sur le téléphone recherché.':'Alarme activée : le téléphone recherché sonne fort et parle.');
     }
     else if(a==='lost'){
       let m='';
       if(!s.lost){m=prompt("Message affiché sur le téléphone (ex. numéro pour me joindre) :",'');if(m===null)return}
       const n=Date.now();
-      await rUp(sref(id),s.lost?{k:n,lost:false,found:n,ringAt:0,lostMsg:''}:{k:n,lost:true,lostMsg:String(m).slice(0,200)});
+      await rUp(sref(id),s.lost?{k:n,ringAt:0,askAt:0,lockAt:0,found:n,lost:false,msg:'',lostMsg:''}:{k:n,askAt:n,ringAt:n,lockAt:n,lost:true,lostMsg:String(m).slice(0,200)});
     }
     else if(a==='lock'){
       if(!confirm("Verrouiller ce téléphone à distance ? Cela ne fonctionne que si vous avez autorisé le verrouillage dans l'application, et seulement si ce téléphone a déjà un code, un schéma ou une empreinte pour le déverrouiller."))return;

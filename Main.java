@@ -101,11 +101,19 @@ public class Main extends Activity{
    else info.setText("Activez d'abord le suivi.");});
   add(new Button(this),"🔎 Rechercher un téléphone (voix off)").setOnClickListener(v->{
    try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://shamanchooz-glitch.github.io/achat-en-ligne-code-ticket-shaman-chooz-production/retrouver-mon-telephone.html")));}catch(Exception e){info.setText("Aucun navigateur trouvé.");}});
+  add(new Button(this),"🟥 Autoriser l'écran rouge d'alarme (obligatoire)").setOnClickListener(v->autoriserEcran(true));
   diag=add(new TextView(this),"");
   prefill();
   ScrollView s=new ScrollView(this);s.setFitsSystemWindows(true);s.addView(box);setContentView(s);
   if(Api.p(this).contains("dev")&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==0)startForegroundService(new Intent(this,Svc.class));
  }
+ /* Sans ces autorisations, Android laisse le téléphone sonner mais bloque l'écran rouge. */
+ void autoriserEcran(boolean bouton){try{
+  Uri moi=Uri.parse("package:"+getPackageName());
+  if(!Settings.canDrawOverlays(this)){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,moi));return;}
+  if(Build.VERSION.SDK_INT>=34&&!getSystemService(android.app.NotificationManager.class).canUseFullScreenIntent()){startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,moi));return;}
+  if(bouton)info.setText("✅ Écran rouge autorisé. Vérifiez avec « Tester la sonnerie ».");
+ }catch(Exception e){info.setText("Ouvrez Paramètres > Applications > cette application > Afficher par-dessus les autres applications.");}}
  public void onRequestPermissionsResult(int code,String[] n,int[] r){
   if(code!=1)return;
   if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=0){info.setText("Autorisez la position précise.");return;}
@@ -151,6 +159,7 @@ public class Main extends Activity{
    }catch(Exception e){res="Échec : vérifiez Internet (et l'e-mail et le mot de passe s'ils sont saisis) ("+e.getMessage()+")";}
    String out=res;runOnUiThread(()->{info.setText(out);if(out.startsWith("✅")){pw.setText("");startForegroundService(new Intent(this,Svc.class));
      if(!M[0]&&Build.VERSION.SDK_INT>=29)requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},2);
+     autoriserEcran(false);
      if(!M[0])try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception e){}
      if(verrou){try{
        Intent di=new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
@@ -167,9 +176,10 @@ public class Main extends Activity{
 public static class AdminRx extends DeviceAdminReceiver{}
 /* Plein écran affiché par-dessus l'écran verrouillé quand le téléphone est déclaré perdu ou volé. Se ferme seul dès que « Retrouvé » est signalé. */
 public static class LockActivity extends Activity{
+ static volatile boolean visible;
  final Handler h=new Handler(Looper.getMainLooper());
  final Runnable poll=new Runnable(){public void run(){
-   if(!Api.p(LockActivity.this).getBoolean("lost",false)&&!Api.p(LockActivity.this).getBoolean("ringOn",false)){finish();return;}
+   if(!Svc.actif(LockActivity.this)){finish();return;}
    h.postDelayed(this,3000);
  }};
  public void onCreate(Bundle b){super.onCreate(b);
@@ -180,11 +190,14 @@ public static class LockActivity extends Activity{
   String msg=Api.p(this).getString("lmsg","");
   TextView t2=new TextView(this);t2.setText(msg.isEmpty()?"Merci de contacter le propriétaire de ce téléphone.":msg);t2.setTextColor(0xFFFFFFFF);t2.setTextSize(26);t2.setPadding(0,60,0,0);t2.setGravity(1);l.addView(t2);
   setContentView(l);
+  WindowManager.LayoutParams lp=getWindow().getAttributes();lp.screenBrightness=1f;getWindow().setAttributes(lp);
+  if(Build.VERSION.SDK_INT>=27){setShowWhenLocked(true);setTurnScreenOn(true);}
   h.post(poll);
  }
  public void onBackPressed(){}
- protected void onPause(){super.onPause();
-  if(Api.p(this).getBoolean("lost",false))try{startActivity(new Intent(this,LockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(Exception e){}
+ protected void onResume(){super.onResume();visible=true;}
+ protected void onPause(){super.onPause();visible=false;
+  if(!isFinishing()&&Svc.actif(this))try{startActivity(new Intent(this,LockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(Exception e){}
  }
  protected void onDestroy(){super.onDestroy();h.removeCallbacks(poll);}
 }

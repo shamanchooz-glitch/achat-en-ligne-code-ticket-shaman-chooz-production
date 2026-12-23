@@ -5,6 +5,7 @@ import android.speech.tts.TextToSpeech; import android.speech.tts.UtteranceProgr
 import org.json.*;
 public class Svc extends Service implements LocationListener{
  volatile boolean run; volatile Location loc; Location sent; MediaPlayer mp; ToneGenerator tg; PowerManager.WakeLock wl;
+ static volatile boolean essaiEcran; PowerManager.WakeLock ecran;
  volatile boolean sonne; boolean essai,ttsOk; TextToSpeech tts; long ecranT;
  Handler ui=new Handler(Looper.getMainLooper()); Runnable quiet=this::finEssai, suite=this::cycle, finSirene=this::finSirene;
  public IBinder onBind(Intent i){return null;}
@@ -40,7 +41,7 @@ public class Svc extends Service implements LocationListener{
     if(n%20==0||neuf||(vite&&(!sonne||n%3==0)))try{tick(m++);}catch(Exception e){say("Erreur : "+e.getMessage());}
     boolean viteA=pp.getBoolean("lost",false)||Math.abs(System.currentTimeMillis()-pp.getLong("askAt",0))<600000;
     if(viteA&&!etait)grabFix();
-    if(pp.getBoolean("locked",false)&&System.currentTimeMillis()-ecranT>=15000){ecranT=System.currentTimeMillis();ui.post(this::ecranPerdu);}
+    if(actif(this)&&System.currentTimeMillis()-ecranT>=4000){ecranT=System.currentTimeMillis();ui.post(this::ecranPerdu);}
     etait=viteA;
     SystemClock.sleep(sonne?5000:15000);}}).start();
   }
@@ -80,14 +81,28 @@ public class Svc extends Service implements LocationListener{
    sent=l;p.edit().putString("envoye",num).apply();
   }
  }
- /* Verrouille l'écran (si un code existe déjà et que l'administration de l'appareil a été autorisée) et affiche le message plein écran. Rappelée régulièrement tant que « perdu » reste actif, pour résister à une fermeture du message. */
- void ecranPerdu(){try{
-  DevicePolicyManager dpm=getSystemService(DevicePolicyManager.class);
-  ComponentName adminC=new ComponentName(this,Main.AdminRx.class);
-  if(dpm!=null&&dpm.isAdminActive(adminC)){dpm.lockNow();startActivity(new Intent(this,Main.LockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}
+ /* Vrai tant qu'une recherche n'a pas été arrêtée par le déclencheur, l'administrateur ou le propriétaire. */
+ static boolean actif(Context c){SharedPreferences p=Api.p(c);return essaiEcran||p.getBoolean("ringOn",false)||p.getBoolean("lost",false)||p.getBoolean("locked",false);}
+ /* Rallume l'écran et remet le message rouge s'il n'est pas visible. */
+ void ecranPerdu(){
+  if(!actif(this))return;
+  allumer();
+  if(!Main.LockActivity.visible){afficher();
+   try{startActivity(new Intent(this,Main.LockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(Exception e){say("Affichage impossible : "+e.getMessage());}}
+ }
+ @SuppressWarnings("deprecation")
+ void allumer(){try{
+  if(ecran==null){ecran=getSystemService(PowerManager.class).newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK|PowerManager.ACQUIRE_CAUSES_WAKEUP,"shaman:ecran");ecran.setReferenceCounted(false);}
+  ecran.acquire(60000);
  }catch(Exception e){}}
- /* Déclenchée une seule fois, à l'instant où le téléphone est déclaré perdu : sonnerie + verrouillage. */
- void verrouiller(){if(!sonne)ring(false);ecranPerdu();}
+ void eteindre(){try{if(ecran!=null&&ecran.isHeld())ecran.release();}catch(Exception e){}}
+ /* Ordre « perdu / verrouiller » : verrouillage UNE seule fois (si autorisé), puis sonnerie et écran rouge allumé. */
+ void verrouiller(){
+  try{DevicePolicyManager dpm=getSystemService(DevicePolicyManager.class);
+   if(dpm!=null&&dpm.isAdminActive(new ComponentName(this,Main.AdminRx.class)))dpm.lockNow();}catch(Exception e){}
+  if(!sonne)ring(false);
+  ui.postDelayed(this::ecranPerdu,1000);
+ }
  /* Dès qu'une recherche démarre : une position fraîche tout de suite, sans attendre le prochain relevé programmé (jusqu'à 30 s sinon). */
  void grabFix(){try{LocationManager lm=getSystemService(LocationManager.class);
   for(String s:new String[]{"gps","network"})try{lm.requestSingleUpdate(s,this,Looper.getMainLooper());}catch(Exception e){}
@@ -162,8 +177,9 @@ public class Svc extends Service implements LocationListener{
     Elle ne s'arrête que sur ordre du téléphone qui a lancé la recherche (ringAt = 0) ou quand le propriétaire signale « retrouvé ». */
  void ring(boolean test){
   silence();
-  essai=test;sonne=true;
-  if(!test){Api.p(this).edit().putBoolean("ringOn",true).apply();afficher();}
+  essai=test;essaiEcran=test;sonne=true;
+  if(!test)Api.p(this).edit().putBoolean("ringOn",true).apply();
+  ecranPerdu();
   if(tts==null)try{tts=new TextToSpeech(this,sc->{ttsOk=sc==TextToSpeech.SUCCESS;if(ttsOk)ttsPret();});}catch(Exception e){tts=null;}
   cycle();
   if(test)ui.postDelayed(quiet,25000);
@@ -245,10 +261,10 @@ public class Svc extends Service implements LocationListener{
   m.appendTail(b);return b.toString();
  }
  /* Arrêt du test local, ou arrêt ordonné à distance par le téléphone qui a lancé la recherche. */
- void finEssai(){essai=false;silence();}
- void arret(){if(essai)return;silence();getSystemService(NotificationManager.class).cancel(2);Api.p(this).edit().putBoolean("ringOn",false).apply();}
+ void finEssai(){essai=false;essaiEcran=false;silence();if(!actif(this)){eteindre();getSystemService(NotificationManager.class).cancel(2);}}
+ void arret(){if(essai)return;silence();eteindre();getSystemService(NotificationManager.class).cancel(2);Api.p(this).edit().putBoolean("ringOn",false).putBoolean("lost",false).putBoolean("locked",false).remove("lmsg").remove("rmsg").remove("askAt").apply();}
  void silence(){sonne=false;ui.removeCallbacks(quiet);ui.removeCallbacks(suite);ui.removeCallbacks(finSirene);arretSirene();try{if(tts!=null)tts.stop();}catch(Exception e){}}
  static String hour(long t){return new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date(t));}
  void say(String s){Api.p(this).edit().putString("diag",hour(System.currentTimeMillis())+" : "+s).apply();}
- public void onDestroy(){run=false;silence();try{if(tts!=null){tts.shutdown();tts=null;}}catch(Exception e){}getSystemService(LocationManager.class).removeUpdates(this);if(wl!=null&&wl.isHeld())wl.release();}
+ public void onDestroy(){run=false;essaiEcran=false;silence();eteindre();try{if(tts!=null){tts.shutdown();tts=null;}}catch(Exception e){}getSystemService(LocationManager.class).removeUpdates(this);if(wl!=null&&wl.isHeld())wl.release();}
 }
