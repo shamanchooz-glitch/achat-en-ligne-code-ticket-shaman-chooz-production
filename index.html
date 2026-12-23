@@ -8473,7 +8473,8 @@ try{S.bornes=JSON.parse((sn.exists()&&sn.data().bornes)||'[]');}catch(e){S.borne
     return window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:Date.now(),askAt:Date.now()})).then(()=>true).catch(()=>false);
   }
   /* Message mis automatiquement sur l'écran verrouillé, lu par la voix off et affiché dans la déclaration « perdu » (le titre « TÉLÉPHONE PERDU OU VOLÉ » est ajouté par l'application). */
-  const LOST_MSG_ADMIN="Contactez d'urgence mon numéro : 07 48 93 56 86.";
+  const LOST_MSG_ADMIN="Son propriétaire est avec moi. Merci de ne pas éteindre ce téléphone et de le rendre. Appelez d’urgence :\n07 48 93 56 86.\n07 49 97 09 18.";
+  window.__LOST_MSG=LOST_MSG_ADMIN;
   /* Une seule alarme par téléphone recherché : le PREMIER téléphone qui signale la déclenche et la contrôle (alarmSess : téléphone recherché → signalement déclencheur). Les suivants ne font que relancer la recherche. */
   const alarmSess={},devLock={},bridges={};
   const alarmeActive=s=>!!(s&&s.ringAt&&!(s.found&&s.found>=s.ringAt));
@@ -9185,7 +9186,7 @@ if(!nom&&!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entre
     else if(t.id==='fdShare'){navigator.share?navigator.share({title:'Retrouver mon téléphone',url}).catch(()=>{}):prompt('Lien à envoyer :',url);}
     else if(t.dataset.fdfind){
       const id=t.dataset.fdfind,d=devs.find(x=>x.id===id);if(!d||!confirm('Lancer la recherche de ce téléphone maintenant ?'))return;
-      window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),askAt:Date.now(),ringAt:Date.now(),lockAt:Date.now(),lost:true,lostMsg:(st[id]||{}).lostMsg||''})).catch(e=>alert('Action impossible : '+(e.code||e.message)));
+      window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),askAt:Date.now(),ringAt:Date.now(),lockAt:Date.now(),lost:true,lostMsg:(st[id]||{}).lostMsg||window.__LOST_MSG||''})).catch(e=>alert('Action impossible : '+(e.code||e.message)));
     }
     else if(t.dataset.fdring){
       const id=t.dataset.fdring,d=devs.find(x=>x.id===id),s=st[id]||{};if(!d)return;
@@ -9195,7 +9196,8 @@ if(!nom&&!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entre
     else if(t.dataset.fdlost){
       const id=t.dataset.fdlost,d=devs.find(x=>x.id===id),s=st[id]||{};if(!d)return;
       if(s.lost){const n=Date.now();window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:n,ringAt:0,askAt:0,lockAt:0,found:n,lost:false,msg:'',lostMsg:''})).then(()=>window.__fdLiberer&&window.__fdLiberer(d)).catch(e=>alert('Action impossible : '+(e.code||e.message)));}
-      else{const m=prompt('Message affiché sur le téléphone (ex. un numéro pour joindre le propriétaire) :','');if(m===null)return;
+      else{const m=prompt('Message affiché sur le téléphone (ex. un numéro pour joindre le propriétaire) :',window.__LOST_MSG||'');if(m===null)return;
+       if(m===(window.__LOST_MSG||'').replace(/\n/g,''))m=window.__LOST_MSG;
        window.__rtdb().then(([R,x])=>R.update(R.ref(x,'p/'+d.ownerUid+'/'+id),{k:Date.now(),askAt:Date.now(),ringAt:Date.now(),lockAt:Date.now(),lost:true,lostMsg:String(m).slice(0,200)})).catch(e=>alert('Action impossible : '+(e.code||e.message)));}
     }
     else if(t.dataset.fdradar){const c=t.closest('.fd-card'),ti=c&&c.querySelector('.ti'),l=$('lpLabel');
