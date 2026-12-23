@@ -1813,6 +1813,8 @@ html[data-kind="frame"] .theme-ground::before{
             <div class="lp-tools"><button type="button" id="geoManualBtn" class="lp-btn">💾 Enregistrer ces coordonnées</button></div>
             <div id="bornesBox" style="margin-top:14px;border-top:1px solid rgba(128,128,128,.4);padding-top:10px"><b>📡 Plusieurs bornes (maison, dehors, futures)</b>
               <p class="lp-note">La borne ci-dessus est la principale. Ajoutez les autres ici : elles se synchronisent toutes seules. « Connexion » : écrivez « Wi-Fi du routeur » (ou « radar Wi-Fi MikroTik hAP ax3 ») pour le signal émis par le hAP ax3 lui-même, ou le port du câble (ex : ether2). Chaque appareil est placé tout seul sur la bonne borne, en Wi-Fi comme en câble ; un port inconnu est signalé ici.</p>
+              <div class="lp-live ok"><b>🤖 Synchronisation automatique</b><br>Une seule fois : branché à votre Wi-Fi, choisissez votre téléphone ci-dessous. Ensuite, restez environ 1 minute à côté d'une borne, Wi-Fi et localisation activés : elle s'enregistre toute seule.
+                <select id="moiSel"></select><div class="lp-tools"><button type="button" id="moiBtn" class="lp-btn lp-main">📱 C'est mon téléphone</button></div><div id="autoEtat"></div></div>
               <div id="bornesList"></div>
               <input id="bnNom" placeholder="Nom (ex : Dehors route)" autocomplete="off">
               <input id="bnIface" placeholder="Connexion : « Wi-Fi du routeur » ou port câble (ex : ether2)" autocomplete="off">
@@ -8107,7 +8109,7 @@ if(!was&&now){alarm(it,it.label+' est dans la zone du Wi-Fi Shaman.',infos(it,st
     });
     if(changed)save(); render(); refreshCodes();
   }
-  async function save(){if(!dbLoaded)return false;try{lastSave=Date.now();await window.__fb.setDoc(window.__fb.doc(window.__db,'meta','lost_phones'),{items:JSON.stringify(S.items),router:JSON.stringify(S.router||null),bornes:JSON.stringify(S.bornes||[])});return true;}catch(e){$('lpErr').textContent='Enregistrement impossible : reconnectez-vous à l\'espace admin.';return false;}}
+  async function save(){if(!dbLoaded)return false;try{lastSave=Date.now();await window.__fb.setDoc(window.__fb.doc(window.__db,'meta','lost_phones'),{items:JSON.stringify(S.items),router:JSON.stringify(S.router||null),bornes:JSON.stringify(S.bornes||[]),moi:JSON.stringify(S.moi||[])});return true;}catch(e){$('lpErr').textContent='Enregistrement impossible : reconnectez-vous à l\'espace admin.';return false;}}
 
   /* ================= 📍 CARTE GPS : lieu où le téléphone est trouvé sur le Wi-Fi ================= */
   /* Le routeur mesure la distance téléphone <-> borne (signal en dBm). Le lieu GPS = la borne (position définie une fois)
@@ -8277,6 +8279,47 @@ const box=$('bornesList');if(!box)return;
 const vus=[...new Set((S.bh||[]).map(r=>String(r[1]||'').toLowerCase()).filter(p=>p&&!/^(wifi|wlan|cap|bridge)/.test(p)))],connus=toutesBornes().flatMap(tokensB).filter(esPort),inc=vus.filter(p=>!connus.some(f=>p===f||p.indexOf(f)===0));
 box.innerHTML=toutesBornes().map(b=>'<div class="lp-row">📡 <b>'+E(b.nom||'Borne')+'</b> · '+b.lat.toFixed(5)+', '+b.lng.toFixed(5)+(b.iface?' · connexion : '+E(b.iface):(b.id==='main'?' · connexion : Wi-Fi du routeur (par défaut)':''))+(b.rayon?' · '+b.rayon+' m':'')+' <button type="button" class="lp-btn" data-bn="edit" data-id="'+E(b.id)+'">✏️</button>'+(b.id==='main'?'':' <button type="button" class="lp-btn" data-bn="del" data-id="'+E(b.id)+'">🗑</button>')+'</div>').join('')+(inc.length?'<div class="lp-live ko">⚠️ Appareils vus sur le port '+inc.map(E).join(', ')+' : ajoutez une borne avec ce port, sinon ils sont placés sur la borne principale.</div>':'');
 }
+/* Synchronisation automatique : le routeur dit sur quelle borne est le téléphone de l'administrateur, le GPS de ce téléphone donne la position. */
+let autoBusy=false;
+const dit=m=>{const x=$('autoEtat');if(x)x.textContent=m;};
+function moiListe(){
+const s=$('moiSel');if(!s||document.activeElement===s)return;
+const v=s.value,vus=new Map();
+(S.wifi||[]).concat(S.bh||[]).forEach(r=>{const k=hex(r[0]);if(k.length!==12)return;const l=(S.leases||[]).find(x=>hex(x[0])===k);if(l)vus.set(k,(l[1]||'Appareil')+' · '+(l[2]||'')+' · '+k.slice(-4));});
+s.innerHTML='<option value="">— Choisir mon téléphone —</option>'+[...vus].map(([k,n])=>'<option value="'+E(k)+'">'+E(n)+'</option>').join('');
+s.value=vus.has(v)?v:'';
+}
+function ouSuisJe(){
+if(Date.now()-(S.ts.radar||0)>90000)return null;
+for(const k of S.moi||[]){
+const w=(S.wifi||[]).find(r=>hex(r[0])===k);
+if(w){return{port:'',faible:!(parseInt(w[1],10)>=-60)};}
+const b=(S.bh||[]).find(r=>hex(r[0])===k),port=String((b&&b[1])||'').toLowerCase();
+if(/^ether([2-9])$/.test(port))return{port:port};
+}
+return null;
+}
+const dejaLa=o=>o.port?(S.bornes||[]).some(b=>tokensB(b).includes(o.port)):!!S.router;
+function autoBorne(){
+moiListe();
+if(!dbLoaded||autoBusy)return;
+if(!(S.moi||[]).length)return dit('En attente : choisissez votre téléphone.');
+const o=ouSuisJe();
+if(!o)return dit('En attente : connectez ce téléphone à une borne (le radar du routeur doit être actif).');
+const nom=o.port?'Wi-Fi mèche ('+o.port+')':'Borne principale (maison)';
+if(dejaLa(o))return dit('✅ '+nom+' : déjà synchronisée.');
+if(o.faible)return dit('Rapprochez-vous du routeur : signal trop faible.');
+autoBusy=true;dit('📍 '+nom+' détectée, mesure GPS en cours…');
+navigator.geolocation.getCurrentPosition(pos=>{
+autoBusy=false;
+const c=pos.coords,n=ouSuisJe();
+if(!n||n.port!==o.port||dejaLa(o))return;
+if(c.accuracy>30)return dit('GPS pas assez précis (±'+Math.round(c.accuracy)+' m) : restez dehors ou près d\u2019une fenêtre, nouvel essai automatique.');
+const g={lat:Math.round(c.latitude*1e6)/1e6,lng:Math.round(c.longitude*1e6)/1e6,acc:Math.round(c.accuracy),ts:Date.now()};
+if(o.port)(S.bornes=S.bornes||[]).push(Object.assign({id:'b'+Date.now().toString(36),nom:nom,iface:o.port,rayon:40},g));else S.router=g;
+GEO.fit=false;save();render();dit('✅ '+nom+' synchronisée.');
+},()=>{autoBusy=false;dit('Activez la localisation et autorisez-la pour ce site.');},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+}
 function bnAdd(lat,lng,acc){
 const nom=$('bnNom').value.trim()||'Borne '+((S.bornes||[]).length+2);
 (S.bornes=S.bornes||[]).push({id:'b'+Date.now().toString(36),nom:nom,lat:Math.round(lat*1e6)/1e6,lng:Math.round(lng*1e6)/1e6,acc:acc==null?null:Math.round(acc),iface:$('bnIface').value.trim(),rayon:parseInt($('bnRayon').value,10)||null,ts:Date.now()});
@@ -8293,7 +8336,7 @@ save();render();
 }
 function geoRender(){
     if(!$('geoCard')) return;
-    const R=S.router,ri=$('geoRouterInfo');bornesRender();
+    const R=S.router,ri=$('geoRouterInfo');bornesRender();autoBorne();
     ri.className='lp-live '+(R?'ok':'ko');
     ri.textContent=R?'📡 Borne définie : '+R.lat.toFixed(6)+', '+R.lng.toFixed(6)+(R.acc!=null?' (±'+R.acc+' m)':''):'⚠️ Position GPS de la borne non définie : faites-le une fois, debout à côté du routeur.';
     const sb=$('geoSetupBox');if(sb&&dbLoaded&&!GEO.init){GEO.init=true;sb.open=!R;}
@@ -8397,6 +8440,7 @@ function geoRender(){
     const t=e.target.closest&&e.target.closest('button'),pg=$('page-telephone');
     if(!t||!pg||!pg.contains(t))return;
     if(t.id==='geoHere'){geoHere(t);return;}
+if(t.id==='moiBtn'){const v=$('moiSel').value;if(v){S.moi=[v].concat((S.moi||[]).filter(x=>x!==v)).slice(0,4);save();render();}return;}
 if(t.id==='bnHere'){geoHere(t,bnAdd);return;}
 if(t.id==='bnManualBtn'){const v=parseLL($('bnManual').value);if(!v){gerr('Coordonnées non reconnues.');return;}gerr('');bnAdd(v[0],v[1],null);return;}
 if(t.dataset&&t.dataset.bn==='edit'){bnEdit(t.dataset.id);return;}
@@ -8450,6 +8494,7 @@ if(t.dataset&&t.dataset.bn==='del'){if(confirm('Supprimer cette borne ?')){S.bor
       try{S.items=JSON.parse((sn.exists()&&sn.data().items)||'[]');}catch(e){S.items=[];}
       try{S.router=JSON.parse((sn.exists()&&sn.data().router)||'null');}catch(e){S.router=null;}
 try{S.bornes=JSON.parse((sn.exists()&&sn.data().bornes)||'[]');}catch(e){S.bornes=[];}
+try{S.moi=JSON.parse((sn.exists()&&sn.data().moi)||'[]');}catch(e){S.moi=[];}
       dbLoaded=true;
       render();
       if(firstLoad){firstLoad=false;lastRefresh=0;refreshCodes();}
