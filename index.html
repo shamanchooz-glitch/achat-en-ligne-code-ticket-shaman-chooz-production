@@ -1800,7 +1800,8 @@ html[data-kind="frame"] .theme-ground::before{
           <div id="lpErr" class="lp-err"></div>
           <p class="lp-note">Gardez l'application ouverte, écran allumé, en administrateur : l'alarme sonne toute seule, sur n'importe quelle page. Le radar voit uniquement les téléphones dont le Wi-Fi est activé et qui se connectent au hotspot.</p>
         </div>
-        <div id="lpList"></div>
+        <div class="lp-tools"><button type="button" id="lpReset" class="lp-btn">🧹 Remise à zéro (pour les tests)</button></div>
+<div id="lpList"></div>
         <div class="card" id="geoCard">
           <h2>📍 Carte GPS du lieu</h2>
           <p class="lp-note">Le routeur ne peut pas donner le GPS exact du téléphone : il mesure seulement <b>à quelle distance de lui</b> le téléphone se trouve. La carte épingle donc la <b>borne Wi-Fi</b> (position GPS définie une seule fois) et trace autour d'elle le <b>cercle où se trouve le téléphone</b>, mis à jour avec le signal. Quand le téléphone quitte la zone, le pin reste sur le <b>dernier lieu où il a été vu</b>.</p>
@@ -8518,7 +8519,30 @@ try{S.bornes=JSON.parse((sn.exists()&&sn.data().bornes)||'[]');}catch(e){S.borne
       }else if(it.sigId){await marquerRetrouves([it.sigId]);}
     }catch(x){alert('Action impossible : '+(x.code||x.message));}
   }
-  /* Après un rechargement de l'espace admin : reprendre le suivi GPS des alarmes en cours (ou remettre à zéro celles qui sont déjà coupées). */
+  /* Remise à zéro de l'onglet « Retrouver mon téléphone » (pour refaire des tests) : coupe les alarmes, efface les signalements, la liste surveillée et les champs. Les positions des bornes ne bougent pas. */
+async function remiseAZero(btn){
+if(!confirm('Remettre à zéro « Retrouver mon téléphone » ?\n\nLes alarmes seront coupées, les signalements et les téléphones surveillés seront effacés.\nLes positions des bornes sont conservées.'))return;
+const avecTel=confirm('Supprimer AUSSI les téléphones enregistrés qui vous ont autorisé ?\n\nOK = oui, ils devront se réinscrire.\nAnnuler = non, je les garde.');
+const old=btn.textContent;btn.disabled=true;btn.textContent='Nettoyage…';
+const{collection,getDocs,doc,deleteDoc}=window.__fb,db=window.__db,devs=window.__fdDevs||[];
+try{
+const ids=new Set([...Object.keys(alarmSess),...Object.keys(bridges),...sigLive.map(x=>x.data().devId).filter(Boolean)]);
+if(window.__rtdb&&ids.size){const n=Date.now(),[R,x]=await window.__rtdb();
+await Promise.all([...ids].map(id=>{const d=devs.find(v=>v.id===id);return d?R.update(R.ref(x,'p/'+d.ownerUid+'/'+d.id),{k:n,ringAt:0,askAt:0,found:n,lost:false}).catch(()=>{}):null;}));}
+Object.keys(bridges).forEach(stopBridge);
+const sn=await getDocs(collection(db,'radar_signalements'));
+await Promise.all(sn.docs.map(x=>deleteDoc(x.ref).catch(()=>{})));
+if(avecTel&&window.__rtdb){const[R,x]=await window.__rtdb();
+await Promise.all(devs.filter(d=>d.adminConsent).map(async d=>{try{await R.remove(R.ref(x,'p/'+d.ownerUid+'/'+d.id));}catch(e){}try{await R.update(R.ref(x,'v/'+d.ownerUid),{[d.id]:null});}catch(e){}try{await deleteDoc(doc(db,'find_devices',d.id));}catch(e){}}));}
+Object.keys(alarmSess).forEach(k=>delete alarmSess[k]);sigBusy.clear();reprises.clear();sigLive=[];
+S.items=[];
+['lpMac','lpTicket','lpPhone','lpName'].forEach(i=>{const e=$(i);if(e)e.value='';});
+['lpErr','lpCands'].forEach(i=>{const e=$(i);if(e)e.innerHTML='';});
+await save();render();renderSig();
+btn.textContent='✅ Remis à zéro';setTimeout(()=>{btn.textContent=old;btn.disabled=false;},2500);
+}catch(e){alert('Remise à zéro impossible : '+(e.code||e.message));btn.textContent=old;btn.disabled=false;}
+}
+/* Après un rechargement de l'espace admin : reprendre le suivi GPS des alarmes en cours (ou remettre à zéro celles qui sont déjà coupées). */
   const reprises=new Set();
   function reprendreBridges(){
     sigLive.forEach(docu=>{
@@ -9056,7 +9080,8 @@ try{S.bornes=JSON.parse((sn.exists()&&sn.data().bornes)||'[]');}catch(e){S.borne
     }
     else if(t.id==='sigCopy'){navigator.clipboard&&navigator.clipboard.writeText(sigUrl);t.textContent='✅ Copié';}
     else if(t.id==='sigShare'){navigator.share?navigator.share({title:'Signaler un téléphone perdu',url:sigUrl}).catch(()=>{}):prompt('Lien à envoyer :',sigUrl);}
-    else if(t.id==='lpAdd'){
+    else if(t.id==='lpReset'){remiseAZero(t);}
+else if(t.id==='lpAdd'){
       const mac=hex($('lpMac').value),tk=up($('lpTicket').value),ph=$('lpPhone').value.trim();
       if(mac&&mac.length!==12){$('lpErr').textContent='Adresse MAC incomplète (12 caractères).';return;}
       const nom=$('lpName').value.trim();
