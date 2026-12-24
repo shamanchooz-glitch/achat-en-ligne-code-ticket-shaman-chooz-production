@@ -83,7 +83,7 @@ public class Main extends Activity{
  /* Astérisque à gauche de la case obligatoire, en haut : *□ */
  void etoile(CheckBox c,boolean obligatoire){
   int i=box.indexOfChild(c);box.removeView(c);
-  LinearLayout r=new LinearLayout(this);TextView t=new TextView(this);t.setText("*");t.setTextSize(22);t.setTextColor(0xFFD32F2F);if(!obligatoire)t.setVisibility(4);
+  LinearLayout r=new LinearLayout(this);r.setBaselineAligned(false);c.setGravity(android.view.Gravity.TOP);r.setPadding(0,12,0,12);TextView t=new TextView(this);t.setText("*");t.setTextSize(22);t.setTextColor(0xFFD32F2F);if(!obligatoire)t.setVisibility(4);
   r.addView(t,new LinearLayout.LayoutParams(-2,-2));r.addView(c,new LinearLayout.LayoutParams(0,-2,1f));box.addView(r,i);
  }
  static CharSequence rouge(String s){
