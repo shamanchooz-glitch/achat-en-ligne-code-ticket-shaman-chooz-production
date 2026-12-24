@@ -61,6 +61,7 @@ public class Main extends Activity{
   c1.setChecked(true);c2.setChecked(true);c3.setChecked(q.getBoolean("fadm",false));c4.setChecked(q.getBoolean("fver",false));
  }
  <T extends TextView> T add(T v,String s){if(v instanceof EditText)v.setHint(s);else v.setText(s);box.addView(v);return v;}
+ EditText npw;
  public void onCreate(Bundle b){super.onCreate(b);
   box=new LinearLayout(this);box.setOrientation(1);box.setPadding(40,60,40,60);
   add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\nTout se fait ici : saisissez votre e-mail, vos numéros et le mot de passe associé à vos numéros (8 caractères minimum, avec au moins une lettre), puis cochez les cases. N'utilisez pas le mot de passe de votre boîte Gmail. Votre compte est créé automatiquement. Vous pourrez chercher ce téléphone avec un de vos numéros ou votre e-mail, et ce mot de passe. Vous pouvez revenir ici modifier, ajouter ou supprimer vos informations : c'est toujours le même compte.");
@@ -74,7 +75,7 @@ public class Main extends Activity{
   if(compte)mail.setText(Api.p(this).getString("fmail",""));
   name=add(new EditText(this),"Nom du téléphone (facultatif)");
   telL=liste("Numéros de ce téléphone (obligatoire sans compte, 1 à 3)","Numéro de téléphone",3);telL.setVisibility(0);
-  final EditText npw=add(new EditText(this),"Mot de passe associé au numéro de téléphone");npw.setInputType(129);
+  npw=add(new EditText(this),"Mot de passe associé au numéro de téléphone");npw.setInputType(129);
   final CheckBox voirN=add(new CheckBox(this),"👁️ Afficher ce mot de passe");
   voirN.setOnCheckedChangeListener((caseVue,coche)->{npw.setInputType(coche?145:129);npw.setSelection(npw.length());});
   adr=add(new EditText(this),"Adresse MAC sur le Wi-Fi SHAMAN (facultatif)");adr.setInputType(4097);
