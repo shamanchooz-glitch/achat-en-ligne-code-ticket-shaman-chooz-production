@@ -82,9 +82,9 @@ public class Main extends Activity{
  }
  <T extends TextView> T add(T v,String s){if(v instanceof EditText)v.setHint(s);else v.setText(s);box.addView(v);return v;}
  EditText npw;
- public void onCreate(Bundle b){super.onCreate(b);setTitle("SHAMAN CHOOZ");
+ public void onCreate(Bundle b){super.onCreate(b);
   box=new LinearLayout(this);box.setOrientation(1);box.setPadding(40,60,40,60);
-  TextView titre=add(new TextView(this),"SHAMAN CHOOZ TOTALE VISION");titre.setTextSize(19);titre.setMaxLines(1);if(Build.VERSION.SDK_INT>=26)titre.setAutoSizeTextTypeUniformWithConfiguration(12,30,1,2);titre.setTypeface(null,1);titre.setGravity(17);titre.setTextColor(0xFF0D47A1);titre.setPadding(0,0,0,40);
+  add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\nVous pouvez revenir ici modifier, ajouter ou supprimer vos informations : c'est toujours le même compte.");
   mail=add(new EditText(this),"E-mail");mail.setInputType(33);
   pw=new EditText(this);pw.setTextSize(14);pw.setHint("Mot de passe de l’e-mail (facultatif)");pw.setInputType(129);
   LinearLayout ligne=new LinearLayout(this);ligne.addView(pw,new LinearLayout.LayoutParams(0,-2,1));
