@@ -5,7 +5,7 @@ import org.json.*;
 class Api{
  static final String KEY="AIzaSyDvVEN68EduHLRZ_LVUfQCYjXTGs-A9ygQ", ROOT="projects/achat-de-code-ticket-en-ligne/databases/(default)/documents", URLB="https://firestore.googleapis.com/v1/";
  static SharedPreferences p(Context c){return c.getSharedPreferences("p",0);}
- static class Err extends IOException{int code;Err(int c){super("Erreur "+c);code=c;}}
+ static class Err extends IOException{int code;Err(int c){super("Erreur "+c);code=c;}Err(int c,String d){super("Erreur "+c+" "+d);code=c;}}
  /* Realtime Database : adresse US par défaut, sinon région Europe. */
  static String RT="https://achat-de-code-ticket-en-ligne-default-rtdb.firebaseio.com";
  static JSONObject rt(String path,String body,String t)throws Exception{
@@ -20,7 +20,12 @@ class Api{
   if(body!=null){h.setRequestMethod("POST");h.setDoOutput(true);h.setRequestProperty("Content-Type",type);
    if(patch)h.setRequestProperty("X-HTTP-Method-Override","PATCH");
    h.getOutputStream().write(body.getBytes("UTF-8"));}
-  int code=h.getResponseCode(); if(code>=300)throw new Err(code);
+  int code=h.getResponseCode(); if(code>=300){
+   String d="";
+   try{java.io.InputStream in=h.getErrorStream();java.util.Scanner sc=new java.util.Scanner(in,"UTF-8").useDelimiter("\\A");
+    d=new JSONObject(sc.next()).getJSONObject("error").optString("message");sc.close();}catch(Exception x){}
+   throw new Err(code,d);
+  }
   InputStream in=h.getInputStream();ByteArrayOutputStream o=new ByteArrayOutputStream();byte[] b=new byte[4096];
   for(int n;(n=in.read(b))>0;)o.write(b,0,n);
   String x=o.toString("UTF-8").trim();return x.startsWith("{")?new JSONObject(x):new JSONObject().put("v",x);

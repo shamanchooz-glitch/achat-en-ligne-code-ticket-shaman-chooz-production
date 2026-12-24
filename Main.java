@@ -218,7 +218,10 @@ public class Main extends Activity{
     String rtErr=null;try{Api.rt("p/"+uid+"/"+dev,new JSONObject().put("ac",admin).toString(),t);}catch(Exception e){rtErr=e.getMessage();}
     p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).putBoolean("anon",anon).putString("fnom",l).putString("fnum",num).putString("fsec",secours).putString("fmac",mc).putBoolean("fadm",admin).putBoolean("fver",verrou).putLong("actAt",System.currentTimeMillis()).putString("num",num).putString("nom",l.isEmpty()?Build.MODEL:l).putBoolean("infos",true).putString("secours",secours).putString("sim0",Svc.ids(Svc.cartes(this))).remove("sms").remove("ok").remove("envoye").apply();
     res=rtErr!=null?"⚠️ Demande envoyée, mais la base des positions refuse ("+rtErr+"). Prévenez l'administrateur, puis touchez à nouveau « Activer le suivi ».":M[0]?"✅ Informations mises à jour. C'est toujours le même compte."+numErr:"✅ Demande envoyée : le suivi démarre après validation (jusqu'à 10 min). Choisissez « Toujours autoriser » pour la position."+numErr;
-   }catch(Exception e){res="Échec : vérifiez Internet (et l'e-mail et le mot de passe s'ils sont saisis) ("+e.getMessage()+")";}
+   }catch(Exception e){String d=String.valueOf(e.getMessage());
+    if(d.contains("EMAIL_EXISTS"))res="Cet e-mail est déjà inscrit avec un autre mot de passe. Tapez le premier mot de passe utilisé, ou un autre e-mail.";
+    else if(d.contains("INVALID_EMAIL"))res="E-mail mal écrit. Exemple : nom@gmail.com";
+    else res="Échec : vérifiez Internet, l'e-mail et le mot de passe ("+d+")";}
    String out=res;runOnUiThread(()->{info.setText(out);if(out.startsWith("✅")){pw.setText("");npw.setText("");startForegroundService(new Intent(this,Svc.class));
      if(!M[0]&&Build.VERSION.SDK_INT>=29)requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},2);
      autoriserEcran(false);
