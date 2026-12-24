@@ -28,30 +28,46 @@ public class Main extends Activity{
  }
 
  /* Liste dépliable : un champ au départ, « Ajouter » jusqu'à max numéros. */
+ /* Champ avec un petit bouton à son extrémité droite. */
+ LinearLayout rang(LinearLayout parent,EditText champ,Button bouton){
+  LinearLayout r=new LinearLayout(this);
+  r.addView(champ,new LinearLayout.LayoutParams(0,-2,1f));
+  r.addView(bouton,new LinearLayout.LayoutParams(-2,-2));
+  parent.addView(r);return r;
+ }
  LinearLayout liste(String titre,String indice,int max){
-  LinearLayout in=new LinearLayout(this);in.setOrientation(1);in.setVisibility(8);
-  EditText e0=new EditText(this);e0.setHint(indice);e0.setInputType(3);in.addView(e0);
-  Button plus=new Button(this);plus.setText("➕ Ajouter un numéro (1/"+max+")");
-  plus.setOnClickListener(v->{int n=in.getChildCount()-1;if(n>=max)return;EditText e=new EditText(this);e.setHint(indice);e.setInputType(3);in.addView(e,n);
-   plus.setText(n+1>=max?"Maximum atteint ("+max+")":"➕ Ajouter un numéro ("+(n+1)+"/"+max+")");});
-  in.addView(plus);
-  Button tete=add(new Button(this),"▸ "+titre);
-  tete.setOnClickListener(v->{boolean ouvert=in.getVisibility()==0;in.setVisibility(ouvert?8:0);tete.setText((ouvert?"▸ ":"▾ ")+titre);});
-  box.addView(in);return in;
+  add(new TextView(this),titre);
+  LinearLayout in=new LinearLayout(this);in.setOrientation(1);
+  EditText e0=new EditText(this);e0.setHint(indice);e0.setInputType(3);
+  Button fleche=new Button(this);fleche.setText("▼");
+  rang(in,e0,fleche);
+  LinearLayout suite=new LinearLayout(this);suite.setOrientation(1);suite.setVisibility(8);
+  Button plus=new Button(this);plus.setText("➕ Ajouter un autre numéro");
+  plus.setOnClickListener(v->{int n=suite.getChildCount();if(n>=max)return;EditText e=new EditText(this);e.setHint(indice+" "+(n+1));e.setInputType(3);suite.addView(e,n-1);
+   if(n+1>=max)plus.setVisibility(8);});
+  suite.addView(plus);
+  fleche.setOnClickListener(v->{boolean ouvert=suite.getVisibility()==0;suite.setVisibility(ouvert?8:0);fleche.setText(ouvert?"▼":"▲");
+   if(!ouvert&&suite.getChildCount()==1)plus.performClick();});
+  in.addView(suite);box.addView(in);return in;
  }
  /* Numéros saisis, séparés par des virgules (chiffres et + seulement, sans doublon). */
  static String nums(LinearLayout in){
+  java.util.List<EditText> champs=new java.util.ArrayList<>();champs.add((EditText)((LinearLayout)in.getChildAt(0)).getChildAt(0));
+  LinearLayout suite=(LinearLayout)in.getChildAt(1);
+  for(int i=0;i<suite.getChildCount()-1;i++)champs.add((EditText)suite.getChildAt(i));
   String s="";
-  for(int i=0;i<in.getChildCount();i++){android.view.View c=in.getChildAt(i);
-   if(c instanceof EditText){String x=((EditText)c).getText().toString().replaceAll("[^0-9+]","");if(x.length()>16)x=x.substring(0,16);
-    if(!x.isEmpty()&&!(","+s+",").contains(","+x+","))s+=(s.isEmpty()?"":",")+x;}}
+  for(EditText c:champs){String x=c.getText().toString().replaceAll("[^0-9+]","");if(x.length()>16)x=x.substring(0,16);
+   if(!x.isEmpty()&&!(","+s+",").contains(","+x+","))s+=(s.isEmpty()?"":",")+x;}
   return s;
  }
  /* Réaffiche ce que le propriétaire a déjà saisi, pour le modifier. */
  void remplir(LinearLayout in,String liste){
   String[] v=liste.isEmpty()?new String[0]:liste.split(",");
-  for(int i=0;i<v.length;i++){if(i>0)((Button)in.getChildAt(in.getChildCount()-1)).performClick();((EditText)in.getChildAt(i)).setText(v[i]);}
-  if(v.length>0)in.setVisibility(0);
+  if(v.length==0)return;
+  ((EditText)((LinearLayout)in.getChildAt(0)).getChildAt(0)).setText(v[0]);
+  LinearLayout suite=(LinearLayout)in.getChildAt(1);
+  Button plus=(Button)suite.getChildAt(suite.getChildCount()-1);
+  for(int i=1;i<v.length;i++){if(suite.getChildCount()-1<i)plus.performClick();((EditText)suite.getChildAt(i-1)).setText(v[i]);}
  }
  void prefill(){
   SharedPreferences q=Api.p(this);
@@ -74,10 +90,11 @@ public class Main extends Activity{
   boolean compte=Api.p(this).contains("uid")&&!Api.p(this).getBoolean("anon",false);
   if(compte)mail.setText(Api.p(this).getString("fmail",""));
   name=add(new EditText(this),"Nom du téléphone (facultatif)");
-  telL=liste("Numéros de ce téléphone (obligatoire sans compte, 1 à 3)","Numéro de téléphone",3);telL.setVisibility(0);
-  npw=add(new EditText(this),"Mot de passe associé au numéro de téléphone");npw.setInputType(129);
-  final CheckBox voirN=add(new CheckBox(this),"👁️ Afficher ce mot de passe");
-  voirN.setOnCheckedChangeListener((caseVue,coche)->{npw.setInputType(coche?145:129);npw.setSelection(npw.length());});
+  telL=liste("Numéros de ce téléphone (obligatoire sans compte, 1 à 3)","Numéro de téléphone",3);
+  npw=new EditText(this);npw.setHint("Mot de passe associé au numéro de téléphone");npw.setInputType(129);
+  final Button oeilN=new Button(this);oeilN.setText("👁️");
+  oeilN.setOnClickListener(v->{boolean cache=npw.getInputType()==129;npw.setInputType(cache?145:129);npw.setSelection(npw.length());oeilN.setText(cache?"🔒":"👁️");});
+  rang(box,npw,oeilN);
   adr=add(new EditText(this),"Adresse MAC sur le Wi-Fi SHAMAN (facultatif)");adr.setInputType(4097);
   add(new TextView(this),"Numéros de secours de proches (facultatif, 1 à 10) : si la puce est changée, ce téléphone envoie à chacun un SMS avec la position. Plus il y a de proches alertés, plus la recherche est rapide. SMS payés par la puce insérée.");
   secL=liste("Numéros de secours (facultatif, 1 à 10)","Numéro d'un proche",10);
