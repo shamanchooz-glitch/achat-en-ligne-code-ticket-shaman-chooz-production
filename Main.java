@@ -40,7 +40,7 @@ public class Main extends Activity{
   parent.addView(r);return r;
  }
  LinearLayout liste(String titre,String indice,int max){
-  add(new TextView(this),titre);
+  if(!titre.isEmpty())add(new TextView(this),titre);
   LinearLayout in=new LinearLayout(this);in.setOrientation(1);
   EditText e0=new EditText(this);e0.setHint(indice);e0.setInputType(3);
   TextView fleche=picto("▶");
@@ -84,7 +84,7 @@ public class Main extends Activity{
  EditText npw;
  public void onCreate(Bundle b){super.onCreate(b);setTitle("SHAMAN CHOOZ");
   box=new LinearLayout(this);box.setOrientation(1);box.setPadding(40,60,40,60);
-  add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\n\n1. Écrivez votre e-mail et vos numéros.\n2. Choisissez un mot de passe pour vos numéros : 8 caractères au moins, avec une lettre. Retenez-le.\n3. Cochez les cases puis activez le suivi.\n\n⚠️ N’écrivez jamais le mot de passe de votre Gmail.\n");
+  TextView titre=add(new TextView(this),"SHAMAN CHOOZ\nTOTALE VISION");titre.setTextSize(30);titre.setTypeface(null,1);titre.setGravity(17);titre.setTextColor(0xFF0D47A1);titre.setPadding(0,0,0,40);
   mail=add(new EditText(this),"E-mail");mail.setInputType(33);
   pw=new EditText(this);pw.setHint("Ancien mot de passe (facultatif)");pw.setInputType(129);
   LinearLayout ligne=new LinearLayout(this);ligne.addView(pw,new LinearLayout.LayoutParams(0,-2,1));
@@ -94,14 +94,13 @@ public class Main extends Activity{
   boolean compte=Api.p(this).contains("uid")&&!Api.p(this).getBoolean("anon",false);
   if(compte)mail.setText(Api.p(this).getString("fmail",""));
   name=add(new EditText(this),"Nom du téléphone (facultatif)");
-  telL=liste("Vos numéros (1 à 3)","Numéro de téléphone",3);
+  telL=liste("","Numéro de téléphone",3);
   npw=new EditText(this);npw.setHint("Mot de passe du numéro");npw.setInputType(129);
   final TextView oeilN=picto("👁️");oeilN.setContentDescription("Afficher ou masquer le mot de passe");
   oeilN.setOnClickListener(v->{boolean cache=npw.getInputType()==129;npw.setInputType(cache?145:129);npw.setSelection(npw.length());oeilN.setText(cache?"🔒":"👁️");});
   rang(box,npw,oeilN);
   adr=add(new EditText(this),"Adresse MAC (facultatif)");adr.setInputType(4097);
-  add(new TextView(this),"\nSi quelqu’un change la puce, vos proches reçoivent un SMS avec la position du téléphone (SMS payé par la nouvelle puce).");
-  secL=liste("Numéros de vos proches (facultatif)","Numéro d'un proche",10);
+  secL=liste("\n10 numéros de secours : ils reçoivent un SMS avec la position si le voleur change la puce.","Numéro de secours",10);
   c1=add(new CheckBox(this),"Ce téléphone est à moi (obligatoire)");
   c2=add(new CheckBox(this),"J’accepte que la position, le numéro, le modèle, l’opérateur, le réseau et la batterie du téléphone soient enregistrés sur mon compte, même application fermée, et que ma demande (e-mail, nom, numéro) soit envoyée à l’administrateur (obligatoire)");
   c3=add(new CheckBox(this),"J’autorise l’administrateur à voir la position et ces informations (facultatif)");
