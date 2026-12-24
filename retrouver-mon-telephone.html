@@ -74,6 +74,19 @@ a.btn{display:inline-block;padding:11px 14px;border-radius:10px;font-weight:600;
     <p class="mu">Installation : autorisez « Installer des applications inconnues » pour votre navigateur quand Android le demande. Un téléphone éteint ou sans internet ne peut pas être localisé.</p>
   </div>
 
+  <div class="card" id="frpBox">
+    <h2>🔒 Verrouillage antivol de Google (en plus de l'application)</h2>
+    <p class="mu">Faites cette étape <b>une seule fois, sur le téléphone à protéger</b>, en plus d'installer l'application. C'est la protection qui reste <b>même si l'application est supprimée</b> : après une réinitialisation, le téléphone redemande le compte Google du propriétaire avant de pouvoir resservir.</p>
+    <ol class="mu" style="padding-left:20px">
+      <li>Vérifiez qu'un <b>compte Google</b> est bien connecté sur le téléphone (Paramètres → Comptes).</li>
+      <li>Activez un <b>verrouillage d'écran</b> (code, schéma ou empreinte) : Paramètres → Sécurité → Verrouillage de l'écran.</li>
+      <li>Activez la <b>Protection contre le vol</b> de Google : Paramètres → Google → Tous les services → « Protection contre le vol » (sur Samsung : Paramètres → Sécurité et confidentialité → Protection de l'appareil perdu → Protection contre le vol). Activez-y « Verrouillage en cas de détection de vol », « Verrouillage de l'appareil hors connexion » et « Verrouillage en cas d'échec de l'authentification ».</li>
+    </ol>
+    <a class="btn" target="_blank" rel="noopener" href="https://support.google.com/android/answer/15146908?hl=fr">📖 Instructions complètes de Google</a>
+    <a class="btn" target="_blank" rel="noopener" href="https://android.com/lock">🔐 Verrouiller ce téléphone à distance (android.com/lock)</a>
+    <p class="mu">Sans ces deux réglages (compte Google + code de verrouillage), n'importe qui peut réinitialiser le téléphone sans justifier son identité, même avec l'application installée.</p>
+  </div>
+
   <div id="list"></div>
   <p id="empty" class="mu" hidden>Aucun appareil enregistré. Ouvrez cette page sur votre téléphone pour l'enregistrer.</p>
   <p class="mu">Limites : sans l'application Android, le navigateur ne peut envoyer la position et faire sonner le téléphone que lorsque cette page est ouverte dessus (écran allumé, données ou Wi-Fi actifs). Avec l'application Android installée sur le téléphone, le suivi continue en arrière-plan tant que le téléphone est allumé et connecté à internet.</p>
