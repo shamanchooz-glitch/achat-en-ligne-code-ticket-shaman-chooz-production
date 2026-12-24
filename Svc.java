@@ -32,9 +32,9 @@ public class Svc extends Service implements LocationListener{
    new Thread(()->{int m=0;boolean etait=false;for(int n=0;run;n++){
     try{alerteSms(n);}catch(Exception e){say("SMS : "+e.getMessage());}
     SharedPreferences pp=Api.p(this);boolean vite=(!pp.getBoolean("ok",false)&&System.currentTimeMillis()-pp.getLong("actAt",0)<1800000)||pp.getBoolean("lost",false)||Math.abs(System.currentTimeMillis()-pp.getLong("askAt",0))<600000;
-    /* Repère rapide : un ordre de recherche est détecté en 1 minute au lieu de 5, par une lecture minuscule qui n'alourdit presque pas le quota. */
+    /* Quota gratuit : au repos, un ordre est lu toutes les 5 min (tick) ; lecture rapide seulement pendant la sonnerie. */
     boolean neuf=false;
-    if((!vite||sonne)&&pp.getBoolean("ok",false))try{
+    if(sonne&&pp.getBoolean("ok",false))try{
      String kk=Api.rt("p/"+pp.getString("uid","")+"/"+pp.getString("dev","")+"/k",null,pp.getString("idtok","")).optString("v","null");
      neuf=!kk.equals(pp.getString("kvu",""));if(neuf)pp.edit().putString("kvu",kk).apply();
     }catch(Exception e){}
@@ -76,7 +76,7 @@ public class Svc extends Service implements LocationListener{
   if(l!=null&&(lost||asked||sent==null||l.distanceTo(sent)>Math.max(150,l.getAccuracy()*2)||n%3==0||!num.equals(p.getString("envoye","")))){
    int bat=getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
    Api.rt(chemin,new JSONObject().put("lat",l.getLatitude()).put("lng",l.getLongitude()).put("acc",(double)l.getAccuracy()).put("bat",bat).put("ts",l.getTime()).toString(),t);
-   if(System.currentTimeMillis()-p.getLong("vu",0)>10800000){Api.patch(path,t,"lastSeen",System.currentTimeMillis());p.edit().putLong("vu",System.currentTimeMillis()).apply();}
+   if(System.currentTimeMillis()-p.getLong("vu",0)>86400000){Api.patch(path,t,"lastSeen",System.currentTimeMillis());p.edit().putLong("vu",System.currentTimeMillis()).apply();}
    extras(chemin,t,l);
    sent=l;p.edit().putString("envoye",num).apply();
   }
