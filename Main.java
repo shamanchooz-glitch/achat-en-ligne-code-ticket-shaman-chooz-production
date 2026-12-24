@@ -82,7 +82,7 @@ public class Main extends Activity{
  }
  /* Titre complet sur une ligne, lettres grandes et allongées. */
  TextView grandTitre(int couleur){
-  TextView t=new TextView(this);t.setText("SHAMAN CHOOZ TOTALE VISION");t.setTextSize(1,29);t.setTextScaleX(0.6f);t.setTypeface(null,1);t.setSingleLine(true);t.setGravity(17);t.setTextColor(couleur);return t;
+  TextView t=new TextView(this);t.setText("📍 SHAMAN CHOOZ TOTALE VISION");t.setTextSize(1,27);t.setTextScaleX(0.6f);t.setTypeface(null,1);t.setSingleLine(true);t.setGravity(17);t.setTextColor(couleur);return t;
  }
  /* Astérisque au-dessus d'une case obligatoire, à gauche. */
  void etoile(){
