@@ -82,11 +82,11 @@ public class Main extends Activity{
  }
  <T extends TextView> T add(T v,String s){if(v instanceof EditText)v.setHint(s);else v.setText(s);box.addView(v);return v;}
  EditText npw;
- public void onCreate(Bundle b){super.onCreate(b);
+ public void onCreate(Bundle b){super.onCreate(b);setTitle("SHAMAN CHOOZ");
   box=new LinearLayout(this);box.setOrientation(1);box.setPadding(40,60,40,60);
-  add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\nTout se fait ici : saisissez votre e-mail, vos numéros et le mot de passe associé à vos numéros (8 caractères minimum, avec au moins une lettre), puis cochez les cases. N'utilisez pas le mot de passe de votre boîte Gmail. Votre compte est créé automatiquement. Vous pourrez chercher ce téléphone avec un de vos numéros ou votre e-mail, et ce mot de passe. Vous pouvez revenir ici modifier, ajouter ou supprimer vos informations : c'est toujours le même compte.");
+  add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\n\n1. Écrivez votre e-mail et vos numéros.\n2. Choisissez un mot de passe pour vos numéros : 8 caractères au moins, avec une lettre. Retenez-le.\n3. Cochez les cases puis activez le suivi.\n\n⚠️ N’écrivez jamais le mot de passe de votre Gmail.\n");
   mail=add(new EditText(this),"E-mail");mail.setInputType(33);
-  pw=new EditText(this);pw.setHint("Mot de passe de l'e-mail (facultatif : seulement si vous avez déjà un compte)");pw.setInputType(129);
+  pw=new EditText(this);pw.setHint("Ancien mot de passe (facultatif)");pw.setInputType(129);
   LinearLayout ligne=new LinearLayout(this);ligne.addView(pw,new LinearLayout.LayoutParams(0,-2,1));
   TextView oeil=new TextView(this);oeil.setText("👁️");oeil.setTextSize(24);oeil.setPadding(24,12,24,12);oeil.setContentDescription("Afficher ou masquer le mot de passe");
   oeil.setOnClickListener(v->{boolean voir=pw.getInputType()==129;pw.setInputType(voir?145:129);pw.setSelection(pw.length());oeil.setText(voir?"🔒":"👁️");});
@@ -94,19 +94,19 @@ public class Main extends Activity{
   boolean compte=Api.p(this).contains("uid")&&!Api.p(this).getBoolean("anon",false);
   if(compte)mail.setText(Api.p(this).getString("fmail",""));
   name=add(new EditText(this),"Nom du téléphone (facultatif)");
-  telL=liste("Numéros de ce téléphone (obligatoire sans compte, 1 à 3)","Numéro de téléphone",3);
-  npw=new EditText(this);npw.setHint("Mot de passe associé au numéro de téléphone");npw.setInputType(129);
+  telL=liste("Vos numéros (1 à 3)","Numéro de téléphone",3);
+  npw=new EditText(this);npw.setHint("Mot de passe du numéro");npw.setInputType(129);
   final TextView oeilN=picto("👁️");oeilN.setContentDescription("Afficher ou masquer le mot de passe");
   oeilN.setOnClickListener(v->{boolean cache=npw.getInputType()==129;npw.setInputType(cache?145:129);npw.setSelection(npw.length());oeilN.setText(cache?"🔒":"👁️");});
   rang(box,npw,oeilN);
-  adr=add(new EditText(this),"Adresse MAC sur le Wi-Fi SHAMAN (facultatif)");adr.setInputType(4097);
-  add(new TextView(this),"Numéros de secours de proches (facultatif, 1 à 10) : si la puce est changée, ce téléphone envoie à chacun un SMS avec la position. Plus il y a de proches alertés, plus la recherche est rapide. SMS payés par la puce insérée.");
-  secL=liste("Numéros de secours (facultatif, 1 à 10)","Numéro d'un proche",10);
-  c1=add(new CheckBox(this),"Je suis le propriétaire de ce téléphone (obligatoire)");
-  c2=add(new CheckBox(this),"J'accepte que sa position, son numéro, son modèle, son opérateur, son réseau et sa batterie soient enregistrés sur mon compte, même application fermée, et que ma demande (e-mail, nom et numéro du téléphone) soit envoyée à l'administrateur pour validation (obligatoire)");
-  c3=add(new CheckBox(this),"J'autorise l'administrateur à voir la position et ces informations (facultatif)");
-  add(new TextView(this),"Verrouillage à distance (facultatif, fonctionnalité avancée) : si ce téléphone est déclaré perdu ou volé, verrouille l'écran et affiche un message pour qui le trouve. Ne fonctionne que si un code, schéma ou empreinte est déjà activé sur ce téléphone. Ne peut ni empêcher de l'éteindre, ni résister à une réinitialisation d'usine.");
-  c4=add(new CheckBox(this),"Autoriser le verrouillage à distance en cas de perte ou de vol (facultatif)");
+  adr=add(new EditText(this),"Adresse MAC (facultatif)");adr.setInputType(4097);
+  add(new TextView(this),"\nSi quelqu’un change la puce, vos proches reçoivent un SMS avec la position du téléphone (SMS payé par la nouvelle puce).");
+  secL=liste("Numéros de vos proches (facultatif)","Numéro d'un proche",10);
+  c1=add(new CheckBox(this),"Ce téléphone est à moi (obligatoire)");
+  c2=add(new CheckBox(this),"J’accepte que la position, le numéro, le modèle, l’opérateur, le réseau et la batterie du téléphone soient enregistrés sur mon compte, même application fermée, et que ma demande (e-mail, nom, numéro) soit envoyée à l’administrateur (obligatoire)");
+  c3=add(new CheckBox(this),"J’autorise l’administrateur à voir la position et ces informations (facultatif)");
+  add(new TextView(this),"\nVerrouillage : en cas de vol, l’écran se bloque et affiche un message. Il faut déjà un code ou une empreinte sur le téléphone. Il n’empêche ni de l’éteindre ni de le réinitialiser.");
+  c4=add(new CheckBox(this),"Autoriser le verrouillage à distance (facultatif)");
   add(new Button(this),Api.p(this).contains("dev")||Api.p(this).contains("adev")?"Enregistrer les modifications":"Activer le suivi").setOnClickListener(v->{
    if(!c1.isChecked()||!c2.isChecked()){info.setText("Cochez les deux cases obligatoires.");return;}
    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION,"android.permission.POST_NOTIFICATIONS","android.permission.READ_PHONE_NUMBERS","android.permission.READ_PHONE_STATE",nums(secL).length()>0?"android.permission.SEND_SMS":Manifest.permission.ACCESS_COARSE_LOCATION},1);});
@@ -167,7 +167,7 @@ public class Main extends Activity{
   if(!adr.getText().toString().trim().isEmpty()&&hx.length()!=12){info.setText("Adresse MAC invalide (12 caractères).");return;}
   String mc=hx.isEmpty()?"":hx.replaceAll("(..)(?!$)","$1:");
   if(m.isEmpty()&&w.isEmpty()&&(num.replaceAll("[^0-9]","").length()<8||!admin)){info.setText("Sans compte : saisissez votre numéro et cochez aussi la case qui autorise l'administrateur (c'est lui qui pourra faire sonner ce téléphone).");return;}
-  if((m.isEmpty()&&!(w.isEmpty()&&ancien.isEmpty()))||(!m.isEmpty()&&(w.length()<8||!w.matches(".*\\p{L}.*")))){info.setText("Saisissez l'e-mail et le mot de passe associé au numéro (8 caractères minimum, avec au moins une lettre).");return;}
+  if((m.isEmpty()&&!(w.isEmpty()&&ancien.isEmpty()))||(!m.isEmpty()&&(w.length()<8||!w.matches(".*\\p{L}.*")))){info.setText("Saisissez l'e-mail et le mot de passe du numéro (8 caractères minimum, avec au moins une lettre).");return;}
   if(w.isEmpty()&&Api.p(this).contains("uid")&&!Api.p(this).getBoolean("anon",false)){info.setText("Saisissez votre e-mail et votre mot de passe pour modifier.");return;}
   info.setText("Connexion…");
   final boolean[] M=new boolean[1];
