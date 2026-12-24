@@ -17,7 +17,7 @@ h2{font-size:17px;margin:0 0 8px}
 input[type=text],input[type=email],input[type=password]{width:100%;padding:12px;margin:5px 0;border:1px solid var(--bd);border-radius:10px;font-size:16px;background:transparent;color:inherit}
 button{padding:11px 13px;border-radius:10px;border:1px solid var(--bd);background:transparent;color:inherit;font-size:15px;font-weight:600;margin:4px 4px 0 0;cursor:pointer}
 button.p{background:var(--ac);color:#fff;border:0}
-button.link{border:0;padding:6px 0;font-weight:500;font-size:14px;text-decoration:underline;color:var(--mu)}
+button.link,a.link{display:inline-block;border:0;padding:6px 0;font-weight:500;font-size:14px;text-decoration:underline;color:var(--mu)}
 .mu{color:var(--mu);font-size:13.5px;line-height:1.5}
 .err{color:var(--ko);font-size:14px;margin-top:6px}
 .okm{color:var(--ok);font-size:14px;margin-top:6px}
@@ -38,19 +38,6 @@ a.btn{display:inline-block;padding:11px 14px;border-radius:10px;font-weight:600;
   <h1>📍 Retrouver mon téléphone</h1>
   <p>SHAMAN CHOOZ · localiser, faire sonner, déclarer perdu</p>
 </header>
-<div class="card" id="frpBox">
-  <h2>🔒 Verrouillage antivol de Google (en plus de l'application)</h2>
-  <p class="mu">Faites cette étape <b>une seule fois, sur le téléphone à protéger</b>, en plus d'installer l'application. C'est la protection qui reste <b>même si l'application est supprimée</b> : après une réinitialisation, le téléphone redemande le compte Google du propriétaire avant de pouvoir resservir.</p>
-  <ol class="mu" style="padding-left:20px">
-    <li>Vérifiez qu'un <b>compte Google</b> est bien connecté sur le téléphone (Paramètres → Comptes).</li>
-    <li>Activez un <b>verrouillage d'écran</b> (code, schéma ou empreinte) : Paramètres → Sécurité → Verrouillage de l'écran.</li>
-    <li>Activez la <b>Protection contre le vol</b> de Google : Paramètres → Google → Tous les services → « Protection contre le vol » (sur Samsung : Paramètres → Sécurité et confidentialité → Protection de l'appareil perdu → Protection contre le vol). Activez-y « Verrouillage en cas de détection de vol », « Verrouillage de l'appareil hors connexion » et « Verrouillage en cas d'échec de l'authentification ».</li>
-  </ol>
-  <a class="btn" target="_blank" rel="noopener" href="https://support.google.com/android/answer/15146908?hl=fr">📖 Instructions complètes de Google</a>
-  <a class="btn" target="_blank" rel="noopener" href="https://android.com/lock">🔐 Verrouiller ce téléphone à distance (android.com/lock)</a>
-  <p class="mu">Sans ces deux réglages (compte Google + code de verrouillage), n'importe qui peut réinitialiser le téléphone sans justifier son identité, même avec l'application installée.</p>
-</div>
-
 <div class="card"><h2>📲 Application Android</h2><p class="mu">Pour suivre et faire sonner ce téléphone même page fermée ou écran éteint : installez l’application, connectez-vous avec le même compte et cochez les cases de consentement. Un téléphone éteint ou sans Internet ne peut pas être localisé : seule sa dernière position reste visible.</p><p class="mu">Téléphone volé ? <a href="conseils-telephone-vole.html">Les gestes pour aller plus vite →</a></p><p class="mu">Téléphone perdu <b>avant</b> d’avoir cette application ? <a href="retrouver-ancien-telephone.html">Essayez de le retrouver avec votre compte Google →</a></p><p class="mu">Vous veniez de vous connecter au Wi-Fi SHAMAN CHOOZ ? <a href="signaler-vol-wifi.html">Signalez-le ici pour une recherche plus rapide →</a></p><p><a href="https://github.com/shamanchooz-glitch/achat-en-ligne-code-ticket-shaman-chooz-production/releases/latest/download/shaman-retrouver.apk">⬇️ Télécharger l’application (APK)</a></p></div>
 <div id="lostBar"></div>
 <main>
@@ -62,6 +49,7 @@ a.btn{display:inline-block;padding:11px 14px;border-radius:10px;font-weight:600;
   <input id="pw" type="password" placeholder="Mot de passe (6 caractères min.)" autocomplete="current-password">
   <button class="p" id="login">Se connecter</button><button id="signup">Créer mon compte</button>
   <div><button class="link" id="forgot">Mot de passe oublié ?</button></div>
+  <div><a class="link" target="_blank" rel="noopener" href="https://support.google.com/android/answer/15146908?hl=fr">🔒 Activer le verrouillage antivol de Google (en plus de l'application)</a></div>
   <div id="err" class="err"></div><div id="info" class="okm"></div>
 </section>
 
