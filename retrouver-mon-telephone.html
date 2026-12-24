@@ -21,6 +21,7 @@ button.link,a.link{display:inline-block;border:0;padding:6px 0;font-weight:500;f
 .mu{color:var(--mu);font-size:13.5px;line-height:1.5}
 .err{color:var(--ko);font-size:14px;margin-top:6px}
 .okm{color:var(--ok);font-size:14px;margin-top:6px}
+.l{display:block;font-size:14px;font-weight:600;margin-top:8px}
 .chk{display:flex;gap:10px;align-items:flex-start;margin:12px 0;padding:10px;border:1px solid var(--bd);border-radius:10px;font-size:14px;line-height:1.5}
 .chk input{width:22px;height:22px;flex:none;margin:2px 0 0}
 .tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:20px;padding:2px 8px;margin-left:4px}
@@ -37,19 +38,24 @@ body.emprunt #numBox,body.emprunt #regBox,body.emprunt #apkBox{display:none}
 </style></head><body>
 <header>
   <h1>📍 Retrouver mon téléphone</h1>
-  <p>SHAMAN CHOOZ · localiser, faire sonner, déclarer perdu</p>
+  <p>SHAMAN CHOOZ</p>
 </header>
-<div class="card"><h2>📲 Application Android</h2><p class="mu">Téléphone volé ? <a href="conseils-telephone-vole.html">Les gestes pour aller plus vite →</a></p><p class="mu">Téléphone perdu <b>avant</b> d’avoir cette application ? <a href="retrouver-ancien-telephone.html">Essayez de le retrouver avec votre compte Google →</a></p><p class="mu">Vous veniez de vous connecter au Wi-Fi SHAMAN CHOOZ ? <a href="signaler-vol-wifi.html">Signalez-le ici pour une recherche plus rapide →</a></p><p><a href="https://github.com/shamanchooz-glitch/achat-en-ligne-code-ticket-shaman-chooz-production/releases/latest/download/shaman-retrouver.apk">⬇️ Télécharger l’application (APK)</a></p></div>
+<div class="card"><p><a class="btn" href="https://github.com/shamanchooz-glitch/achat-en-ligne-code-ticket-shaman-chooz-production/releases/latest/download/shaman-retrouver.apk">⬇ Télécharger l’application Android</a></p><p><a href="conseils-telephone-vole.html">Téléphone volé ? Que faire →</a></p><p><a href="retrouver-ancien-telephone.html">Perdu avant d’avoir l’application ? →</a></p><p><a href="signaler-vol-wifi.html">Connecté au Wi-Fi SHAMAN ? Signalez ici →</a></p></div>
 <div id="lostBar"></div>
 <main>
 
 <section id="auth" class="card">
-  <h2>Mon compte</h2>
+  <h2>Inscription</h2>
+  <p class="mu">Déjà inscrit ? Écrivez votre numéro (ou e-mail) et le mot de passe, puis « Se connecter ».</p>
   
   
-  <input id="em" type="text" placeholder="*Numéro de téléphone ou e-mail" autocomplete="username">
-  <input id="pw" type="password" placeholder="*Mot de passe" autocomplete="current-password">
-  <button class="p" id="login">Se connecter</button><button id="signup">Créer mon compte</button>
+  <label class="l" for="em">E-mail <b style="color:#d32f2f">*</b></label>
+  <input id="em" type="text" autocomplete="username">
+  <label class="l" for="tn">Numéro de téléphone <b style="color:#d32f2f">*</b></label>
+  <input id="tn" type="text" inputmode="tel">
+  <label class="l" for="pw">Mot de passe du numéro (8 caractères, avec une lettre) <b style="color:#d32f2f">*</b></label>
+  <input id="pw" type="password" autocomplete="current-password">
+  <button class="p" id="signup">S’inscrire</button><button id="login">Se connecter</button>
   <div><button class="link" id="forgot">Mot de passe oublié ?</button></div>
   <div><a class="link" target="_blank" rel="noopener" href="https://support.google.com/android/answer/15146908?hl=fr">🔒 Activer le verrouillage antivol de Google (en plus de l'application)</a></div>
   <div id="err" class="err"></div><div id="info" class="okm"></div>
@@ -59,12 +65,14 @@ body.emprunt #numBox,body.emprunt #regBox,body.emprunt #apkBox{display:none}
   <div class="mu">Connecté : <b id="who"></b> <button id="out">Déconnexion</button></div>
 
   <div class="card" id="numBox">
-    <h2>🔢 Me retrouver avec mon numéro</h2>
+    <details><summary>🔢 Ajouter ou changer mon numéro</summary>
     
-    <input id="nnum" type="text" inputmode="tel" placeholder="*Numéro de téléphone">
+    <label class="l" for="nnum">Numéro de téléphone <b style="color:#d32f2f">*</b></label>
+  <input id="nnum" type="text" inputmode="tel">
     <input id="nnum2" type="text" inputmode="tel" placeholder="Deuxième numéro">
-    <input id="npw" type="password" placeholder="*Mot de passe" autocomplete="current-password">
-    <button class="p" id="nok">Activer</button><div id="nmsg" class="mu"></div>
+    <label class="l" for="npw">Mot de passe <b style="color:#d32f2f">*</b></label>
+  <input id="npw" type="password" autocomplete="current-password">
+    <button class="p" id="nok">Activer</button><div id="nmsg" class="mu"></div></details>
   </div>
 
   <div class="card" id="regBox">
@@ -72,8 +80,8 @@ body.emprunt #numBox,body.emprunt #regBox,body.emprunt #apkBox{display:none}
     
     <input id="lab" type="text" maxlength="60" placeholder="Nom du téléphone">
     <label class="chk"><span style="color:#d32f2f;font-size:22px;line-height:1;align-self:flex-start">*</span><input type="checkbox" id="cg">
-      <span>J’accepte que la position et les informations de ce téléphone (batterie, réseau, numéro, modèle) soient enregistrées sur mon compte, et que ma demande soit envoyée à l’administrateur</span></label>
-    <label class="chk"><input type="checkbox" id="ca">
+      <span>J’accepte le suivi de ce téléphone (position, numéro, modèle, réseau, batterie) et l’envoi de ma demande à l’administrateur</span></label>
+    <label class="chk"><span style="visibility:hidden;font-size:22px;line-height:1">*</span><input type="checkbox" id="ca">
       <span>J’autorise l’administrateur à voir la position</span></label>
     <button class="p" id="reg">Activer « Retrouver mon téléphone »</button>
     <div id="geoerr" class="err"></div>
@@ -145,19 +153,23 @@ $('nok').onclick=async()=>{
 
 /* ---------- compte ---------- */
 async function cred(fn){
-  let em=$('em').value.trim();const pw=$('pw').value,parNum=!em.includes('@');
+  const creer=fn===createUserWithEmailAndPassword,n=tel($('tn').value);
+  let em=$('em').value.trim()||(creer?'':n);const pw=$('pw').value,parNum=!em.includes('@');
   $('err').textContent='';$('info').textContent='';
-  if(!em||!pw){$('err').textContent='Saisissez votre numéro (ou e-mail) et votre mot de passe.';return}
+  if(creer&&(!em.includes('@')||n.length<8||pw.length<8||!/\p{L}/u.test(pw))){$('err').textContent='Remplissez les 3 champs : e-mail, numéro et mot de passe (8 caractères, avec une lettre).';return}
+  if(!em||!pw){$('err').textContent='Écrivez votre numéro (ou e-mail) et votre mot de passe.';return}
   try{
     if(parNum){
-      if(fn===createUserWithEmailAndPassword){$('err').textContent='Pour créer un compte, saisissez une adresse e-mail.';return}
       const r=await getDoc(doc(db,'annuaire',await cle(tel(em),pw)));
       if(!r.exists()){$('err').textContent='Numéro ou mot de passe incorrect, ou recherche par numéro non activée. Essayez avec votre e-mail.';return}
       em=r.data().email;sessionStorage.setItem('emprunt','1');
     }else sessionStorage.removeItem('emprunt');
     // téléphone prêté : la session se ferme avec l'onglet
     await setPersistence(auth,parNum?browserSessionPersistence:browserLocalPersistence);
-    await fn(auth,em,pw);$('pw').value='';
+    const u=await fn(auth,em,pw);
+    // inscription : le numéro est activé tout de suite, sans seconde saisie
+    if(creer)await setDoc(doc(db,'annuaire',await cle(n,pw)),{uid:u.user.uid,email:em});
+    $('pw').value='';
   }catch(e){$('err').textContent=msg(e)}
 }
 $('login').onclick=()=>cred(signInWithEmailAndPassword);

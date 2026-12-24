@@ -42,12 +42,12 @@ public class Main extends Activity{
  LinearLayout liste(String titre,String indice,int max){
   if(!titre.isEmpty())add(new TextView(this),titre);
   LinearLayout in=new LinearLayout(this);in.setOrientation(1);
-  EditText e0=new EditText(this);e0.setHint(indice);e0.setInputType(3);
+  EditText e0=new EditText(this);e0.setHint(rouge(indice));e0.setInputType(3);
   TextView fleche=picto("▶");
   rang(in,e0,fleche);
   LinearLayout suite=new LinearLayout(this);suite.setOrientation(1);suite.setVisibility(8);
   TextView plus=picto("➕ Ajouter un autre numéro");plus.setTextSize(16);
-  plus.setOnClickListener(v->{int n=suite.getChildCount();if(n>=max)return;EditText e=new EditText(this);e.setHint(indice+" "+(n+1));e.setInputType(3);suite.addView(e,n-1);
+  plus.setOnClickListener(v->{int n=suite.getChildCount();if(n>=max)return;EditText e=new EditText(this);e.setHint(indice.replace("*","")+" "+(n+1));e.setInputType(3);suite.addView(e,n-1);
    if(n+1>=max)plus.setVisibility(8);});
   suite.addView(plus);
   fleche.setOnClickListener(v->{boolean ouvert=suite.getVisibility()==0;suite.setVisibility(ouvert?8:0);fleche.setText(ouvert?"▶":"▼");
@@ -81,18 +81,23 @@ public class Main extends Activity{
   c1.setChecked(true);c2.setChecked(true);c3.setChecked(q.getBoolean("fadm",false));c4.setChecked(q.getBoolean("fver",false));
  }
  /* Astérisque à gauche de la case obligatoire, en haut : *□ */
- void etoile(CheckBox c){
+ void etoile(CheckBox c,boolean obligatoire){
   int i=box.indexOfChild(c);box.removeView(c);
-  LinearLayout r=new LinearLayout(this);TextView t=new TextView(this);t.setText("*");t.setTextSize(22);t.setTextColor(0xFFD32F2F);
+  LinearLayout r=new LinearLayout(this);TextView t=new TextView(this);t.setText("*");t.setTextSize(22);t.setTextColor(0xFFD32F2F);if(!obligatoire)t.setVisibility(4);
   r.addView(t,new LinearLayout.LayoutParams(-2,-2));r.addView(c,new LinearLayout.LayoutParams(0,-2,1f));box.addView(r,i);
  }
- <T extends TextView> T add(T v,String s){if(v instanceof EditText)v.setHint(s);else v.setText(s);box.addView(v);return v;}
+ static CharSequence rouge(String s){
+  android.text.SpannableString x=new android.text.SpannableString(s);
+  if(s.startsWith("*"))x.setSpan(new android.text.style.ForegroundColorSpan(0xFFD32F2F),0,1,33);
+  return x;
+ }
+ <T extends TextView> T add(T v,String s){if(v instanceof EditText)v.setHint(rouge(s));else v.setText(s);box.addView(v);return v;}
  EditText npw;
  public void onCreate(Bundle b){super.onCreate(b);
   box=new LinearLayout(this);box.setOrientation(1);box.setPadding(40,60,40,60);
-  add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\nSans compte ni mot de passe : saisissez votre numéro et cochez les cases. Vous pouvez revenir ici modifier, ajouter ou supprimer vos informations : c'est toujours le même compte.");
+  add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\nRemplissez les champs avec * et cochez les cases avec *.");
   mail=add(new EditText(this),"*E-mail");mail.setInputType(33);
-  pw=new EditText(this);pw.setTextSize(14);pw.setHint("Mot de passe de l’e-mail (facultatif)");pw.setInputType(129);
+  pw=new EditText(this);pw.setTextSize(14);pw.setHint("Ancien mot de passe (si vous l’avez changé)");pw.setInputType(129);
   LinearLayout ligne=new LinearLayout(this);ligne.addView(pw,new LinearLayout.LayoutParams(0,-2,1));
   TextView oeil=new TextView(this);oeil.setText("👁️");oeil.setTextSize(24);oeil.setPadding(24,12,24,12);oeil.setContentDescription("Afficher ou masquer le mot de passe");
   oeil.setOnClickListener(v->{boolean voir=pw.getInputType()==129;pw.setInputType(voir?145:129);pw.setSelection(pw.length());oeil.setText(voir?"🔒":"👁️");});
@@ -101,17 +106,23 @@ public class Main extends Activity{
   if(compte)mail.setText(Api.p(this).getString("fmail",""));
   name=add(new EditText(this),"Nom du téléphone (facultatif)");
   telL=liste("","*Numéro de téléphone",3);
-  npw=new EditText(this);npw.setTextSize(14);npw.setHint("*Mot de passe associé au numéro");npw.setInputType(129);
+  npw=new EditText(this);npw.setTextSize(14);npw.setHint(rouge("*Mot de passe (8 caractères, avec une lettre)"));npw.setInputType(129);
   final TextView oeilN=picto("👁️");oeilN.setContentDescription("Afficher ou masquer le mot de passe");
   oeilN.setOnClickListener(v->{boolean cache=npw.getInputType()==129;npw.setInputType(cache?145:129);npw.setSelection(npw.length());oeilN.setText(cache?"🔒":"👁️");});
   rang(box,npw,oeilN);
   adr=add(new EditText(this),"Adresse MAC (facultatif)");adr.setInputType(4097);
   secL=liste("","Numéro de secours",10);
-  c1=add(new CheckBox(this),"Ce téléphone est à moi");etoile(c1);
-  c2=add(new CheckBox(this),"J’accepte le suivi de ce téléphone (position, numéro, réseau, batterie), même application fermée, et l’envoi de ma demande à l’administrateur");etoile(c2);
-  c3=add(new CheckBox(this),"J’autorise l’administrateur à voir la position");
-  c4=add(new CheckBox(this),"Autoriser le verrouillage à distance");
-  add(new Button(this),Api.p(this).contains("dev")||Api.p(this).contains("adev")?"Enregistrer les modifications":"Activer le suivi").setOnClickListener(v->{
+ /* Seuls l'e-mail, le numéro et son mot de passe restent visibles. */
+  final LinearLayout options=new LinearLayout(this);options.setOrientation(1);options.setVisibility(8);
+  for(android.view.View x:new android.view.View[]{ligne,name,adr,secL}){box.removeView(x);options.addView(x);}
+  TextView plusOptions=add(new TextView(this),"➕ Options (facultatif)");plusOptions.setPadding(0,24,0,24);
+  plusOptions.setOnClickListener(v->options.setVisibility(options.getVisibility()==0?8:0));
+  box.addView(options);
+  c1=add(new CheckBox(this),"Ce téléphone est à moi");etoile(c1,true);
+  c2=add(new CheckBox(this),"J’accepte le suivi (position, numéro, réseau, batterie), même application fermée, et l’envoi de ma demande à l’administrateur");etoile(c2,true);
+  c3=add(new CheckBox(this),"J’autorise l’administrateur à voir la position");etoile(c3,false);
+  c4=add(new CheckBox(this),"Autoriser le verrouillage à distance");etoile(c4,false);
+  add(new Button(this),Api.p(this).contains("dev")||Api.p(this).contains("adev")?"Enregistrer les modifications":"S’inscrire").setOnClickListener(v->{
    String manque="";
    if(!mail.getText().toString().trim().matches("[^@ ]+@[^@ ]+[.][^@ ]+"))manque+="• Écrivez votre e-mail\n";
    if(nums(telL).replaceAll("[^0-9,]","").split(",")[0].length()<8)manque+="• Écrivez votre numéro de téléphone\n";
@@ -131,7 +142,7 @@ public class Main extends Activity{
    if(!a2.isEmpty())ed.putString("auid",a1).putString("adev",a2).putString("art",a3).putBoolean("aanon",a4);
    ed.putString("fnom",f1).putString("fnum",f2).putString("fsec",f3).putString("fmac",f4).putBoolean("fadm",f5).putBoolean("fver",f6).apply();
    info.setText("Suivi arrêté. Vos informations sont gardées : touchez « Enregistrer les modifications » pour reprendre avec le même compte.");});
-  add(new Button(this),"🗑 Supprimer mes informations et ce téléphone").setOnClickListener(v->{
+  add(new Button(this),"🗑 Supprimer mes informations").setOnClickListener(v->{
    SharedPreferences q=Api.p(this);
    if(q.getBoolean("ringOn",false)||q.getBoolean("lost",false)){info.setText("Impossible pour l'instant : ce téléphone est recherché ou déclaré perdu.");return;}
    new android.app.AlertDialog.Builder(this).setTitle("Supprimer ?").setMessage("Ce téléphone sera retiré du suivi et vos informations seront effacées. Vous pourrez vous réinscrire plus tard.")
@@ -153,7 +164,7 @@ public class Main extends Activity{
    else info.setText("Activez d'abord le suivi.");});
   add(new Button(this),"🔎 Rechercher un téléphone (voix off)").setOnClickListener(v->{
    try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://shamanchooz-glitch.github.io/achat-en-ligne-code-ticket-shaman-chooz-production/retrouver-mon-telephone.html")));}catch(Exception e){info.setText("Aucun navigateur trouvé.");}});
-  add(new Button(this),"🟥 Autoriser l'écran rouge d'alarme (obligatoire)").setOnClickListener(v->autoriserEcran(true));
+  add(new Button(this),"🟥 Autoriser l'écran rouge (obligatoire)").setOnClickListener(v->autoriserEcran(true));
   diag=add(new TextView(this),"");
   prefill();
   ScrollView s=new ScrollView(this);s.setFitsSystemWindows(true);s.addView(box);setContentView(s);
@@ -177,7 +188,7 @@ public class Main extends Activity{
   String hx=adr.getText().toString().toUpperCase().replaceAll("[^0-9A-F]","");
   if(!adr.getText().toString().trim().isEmpty()&&hx.length()!=12){info.setText("Adresse MAC invalide (12 caractères).");return;}
   String mc=hx.isEmpty()?"":hx.replaceAll("(..)(?!$)","$1:");
-  if(m.isEmpty()&&w.isEmpty()&&(num.replaceAll("[^0-9]","").length()<8||!admin)){info.setText("Sans compte : saisissez votre numéro et cochez aussi la case qui autorise l'administrateur (c'est lui qui pourra faire sonner ce téléphone).");return;}
+  if(m.isEmpty()&&w.isEmpty()&&(num.replaceAll("[^0-9]","").length()<8||!admin)){info.setText("Écrivez votre e-mail et votre mot de passe.");return;}
   if((m.isEmpty()&&!(w.isEmpty()&&ancien.isEmpty()))||(!m.isEmpty()&&(w.length()<8||!w.matches(".*\\p{L}.*")))){info.setText("Saisissez l'e-mail et le mot de passe du numéro (8 caractères minimum, avec au moins une lettre).");return;}
   if(w.isEmpty()&&Api.p(this).contains("uid")&&!Api.p(this).getBoolean("anon",false)){info.setText("Saisissez votre e-mail et votre mot de passe pour modifier.");return;}
   info.setText("Connexion…");
