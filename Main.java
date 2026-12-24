@@ -29,7 +29,11 @@ public class Main extends Activity{
 
  /* Liste dépliable : un champ au départ, « Ajouter » jusqu'à max numéros. */
  /* Champ avec un petit bouton à son extrémité droite. */
- LinearLayout rang(LinearLayout parent,EditText champ,Button bouton){
+ /* Symbole simple à toucher, sans fond gris. */
+ TextView picto(String signe){
+  TextView t=new TextView(this);t.setText(signe);t.setTextSize(24);t.setPadding(24,12,24,12);return t;
+ }
+ LinearLayout rang(LinearLayout parent,EditText champ,TextView bouton){
   LinearLayout r=new LinearLayout(this);
   r.addView(champ,new LinearLayout.LayoutParams(0,-2,1f));
   r.addView(bouton,new LinearLayout.LayoutParams(-2,-2));
@@ -39,14 +43,14 @@ public class Main extends Activity{
   add(new TextView(this),titre);
   LinearLayout in=new LinearLayout(this);in.setOrientation(1);
   EditText e0=new EditText(this);e0.setHint(indice);e0.setInputType(3);
-  Button fleche=new Button(this);fleche.setText("▼");
+  TextView fleche=picto("▶");
   rang(in,e0,fleche);
   LinearLayout suite=new LinearLayout(this);suite.setOrientation(1);suite.setVisibility(8);
-  Button plus=new Button(this);plus.setText("➕ Ajouter un autre numéro");
+  TextView plus=picto("➕ Ajouter un autre numéro");plus.setTextSize(16);
   plus.setOnClickListener(v->{int n=suite.getChildCount();if(n>=max)return;EditText e=new EditText(this);e.setHint(indice+" "+(n+1));e.setInputType(3);suite.addView(e,n-1);
    if(n+1>=max)plus.setVisibility(8);});
   suite.addView(plus);
-  fleche.setOnClickListener(v->{boolean ouvert=suite.getVisibility()==0;suite.setVisibility(ouvert?8:0);fleche.setText(ouvert?"▼":"▲");
+  fleche.setOnClickListener(v->{boolean ouvert=suite.getVisibility()==0;suite.setVisibility(ouvert?8:0);fleche.setText(ouvert?"▶":"▼");
    if(!ouvert&&suite.getChildCount()==1)plus.performClick();});
   in.addView(suite);box.addView(in);return in;
  }
@@ -66,7 +70,7 @@ public class Main extends Activity{
   if(v.length==0)return;
   ((EditText)((LinearLayout)in.getChildAt(0)).getChildAt(0)).setText(v[0]);
   LinearLayout suite=(LinearLayout)in.getChildAt(1);
-  Button plus=(Button)suite.getChildAt(suite.getChildCount()-1);
+  TextView plus=(TextView)suite.getChildAt(suite.getChildCount()-1);
   for(int i=1;i<v.length;i++){if(suite.getChildCount()-1<i)plus.performClick();((EditText)suite.getChildAt(i-1)).setText(v[i]);}
  }
  void prefill(){
@@ -92,7 +96,7 @@ public class Main extends Activity{
   name=add(new EditText(this),"Nom du téléphone (facultatif)");
   telL=liste("Numéros de ce téléphone (obligatoire sans compte, 1 à 3)","Numéro de téléphone",3);
   npw=new EditText(this);npw.setHint("Mot de passe associé au numéro de téléphone");npw.setInputType(129);
-  final Button oeilN=new Button(this);oeilN.setText("👁️");
+  final TextView oeilN=picto("👁️");oeilN.setContentDescription("Afficher ou masquer le mot de passe");
   oeilN.setOnClickListener(v->{boolean cache=npw.getInputType()==129;npw.setInputType(cache?145:129);npw.setSelection(npw.length());oeilN.setText(cache?"🔒":"👁️");});
   rang(box,npw,oeilN);
   adr=add(new EditText(this),"Adresse MAC sur le Wi-Fi SHAMAN (facultatif)");adr.setInputType(4097);
