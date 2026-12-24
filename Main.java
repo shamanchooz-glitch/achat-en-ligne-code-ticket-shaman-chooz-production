@@ -84,9 +84,9 @@ public class Main extends Activity{
  EditText npw;
  public void onCreate(Bundle b){super.onCreate(b);setTitle("SHAMAN CHOOZ");
   box=new LinearLayout(this);box.setOrientation(1);box.setPadding(40,60,40,60);
-  TextView titre=add(new TextView(this),"SHAMAN CHOOZ\nTOTALE VISION");titre.setTextSize(30);titre.setTypeface(null,1);titre.setGravity(17);titre.setTextColor(0xFF0D47A1);titre.setPadding(0,0,0,40);
+  TextView titre=add(new TextView(this),"SHAMAN CHOOZ TOTALE VISION");titre.setTextSize(19);titre.setMaxLines(1);if(Build.VERSION.SDK_INT>=26)titre.setAutoSizeTextTypeUniformWithConfiguration(12,30,1,2);titre.setTypeface(null,1);titre.setGravity(17);titre.setTextColor(0xFF0D47A1);titre.setPadding(0,0,0,40);
   mail=add(new EditText(this),"E-mail");mail.setInputType(33);
-  pw=new EditText(this);pw.setHint("Ancien mot de passe (facultatif)");pw.setInputType(129);
+  pw=new EditText(this);pw.setTextSize(14);pw.setHint("Mot de passe de l’e-mail (facultatif)");pw.setInputType(129);
   LinearLayout ligne=new LinearLayout(this);ligne.addView(pw,new LinearLayout.LayoutParams(0,-2,1));
   TextView oeil=new TextView(this);oeil.setText("👁️");oeil.setTextSize(24);oeil.setPadding(24,12,24,12);oeil.setContentDescription("Afficher ou masquer le mot de passe");
   oeil.setOnClickListener(v->{boolean voir=pw.getInputType()==129;pw.setInputType(voir?145:129);pw.setSelection(pw.length());oeil.setText(voir?"🔒":"👁️");});
@@ -95,7 +95,7 @@ public class Main extends Activity{
   if(compte)mail.setText(Api.p(this).getString("fmail",""));
   name=add(new EditText(this),"Nom du téléphone (facultatif)");
   telL=liste("","Numéro de téléphone",3);
-  npw=new EditText(this);npw.setHint("Mot de passe du numéro");npw.setInputType(129);
+  npw=new EditText(this);npw.setTextSize(14);npw.setHint("Mot de passe associé au numéro de téléphone");npw.setInputType(129);
   final TextView oeilN=picto("👁️");oeilN.setContentDescription("Afficher ou masquer le mot de passe");
   oeilN.setOnClickListener(v->{boolean cache=npw.getInputType()==129;npw.setInputType(cache?145:129);npw.setSelection(npw.length());oeilN.setText(cache?"🔒":"👁️");});
   rang(box,npw,oeilN);
