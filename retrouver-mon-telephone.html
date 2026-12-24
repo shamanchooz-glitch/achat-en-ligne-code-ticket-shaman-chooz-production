@@ -60,8 +60,9 @@ body.emprunt #numBox,body.emprunt #regBox,body.emprunt #apkBox{display:none}
 
   <div class="card" id="numBox">
     <h2>🔢 Me retrouver avec mon numéro</h2>
-    <p class="mu">À faire <b>maintenant</b>, avant toute perte. Ensuite, votre numéro et votre mot de passe suffiront depuis n'importe quel téléphone.</p>
-    <input id="nnum" type="text" inputmode="tel" placeholder="Numéro du téléphone à retrouver">
+    <p class="mu">À faire <b>maintenant</b>, avant toute perte. Ensuite, l’un de vos numéros (ou votre e-mail) et le mot de passe de ce compte suffiront depuis n'importe quel téléphone.</p>
+    <input id="nnum" type="text" inputmode="tel" placeholder="Numéro 1 du téléphone à retrouver">
+    <input id="nnum2" type="text" inputmode="tel" placeholder="Numéro 2 (facultatif)">
     <input id="npw" type="password" placeholder="Votre mot de passe actuel" autocomplete="current-password">
     <button class="p" id="nok">Activer</button><div id="nmsg" class="mu"></div>
   </div>
@@ -133,12 +134,12 @@ const tel=v=>v.replace(/\D/g,'').replace(/^(00)?225(?=\d{10}$)/,'');
 // identifiant impossible à deviner sans le mot de passe : le numéro seul ne donne accès à rien
 const cle=async(n,pw)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(n+'|'+pw)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 $('nok').onclick=async()=>{
-  const n=tel($('nnum').value),pw=$('npw').value,m=$('nmsg');
-  if(n.length<8||!pw){m.textContent='Saisissez le numéro et le mot de passe.';return}
+  const a=[tel($('nnum').value),tel($('nnum2').value)].filter(Boolean),pw=$('npw').value,m=$('nmsg');
+  if(!a.length||a.some(n=>n.length<8)||!pw){m.textContent='Saisissez le numéro et le mot de passe.';return}
   try{
     await signInWithEmailAndPassword(auth,user.email,pw); // vérifie le mot de passe
-    await setDoc(doc(db,'annuaire',await cle(n,pw)),{uid,email:user.email});
-    $('npw').value='';m.textContent='✅ Activé pour le '+n+'. Si vous changez de mot de passe, refaites cette étape.';
+    for(const n of a)await setDoc(doc(db,'annuaire',await cle(n,pw)),{uid,email:user.email});
+    $('npw').value='';m.textContent='✅ Activé pour : '+a.join(' et ')+'. Si vous changez de mot de passe, refaites cette étape.';
   }catch(e){m.textContent=msg(e)}
 };
 
