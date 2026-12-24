@@ -7933,7 +7933,8 @@ window.__notifInit = function(){
   const up=c=>String(c==null?'':c).trim().toUpperCase();
   const rows=d=>String(d||'').split('~').filter(Boolean).map(r=>r.split('|'));
   const MO={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
-  const hd=(d,t)=>{const m=/^([a-z]{3})\/(\d+)\/(\d{4})$/i.exec(d||''),h=/^(\d+):(\d+):?(\d*)/.exec(t||'');return m&&h?new Date(+m[3],MO[m[1].toLowerCase()],+m[2],+h[1],+h[2],+(h[3]||0)).getTime():0;};
+  /* Accepte les deux formats de date du MikroTik : dec/23/2026 et 2026-12-23. */
+  const hd=(d,t)=>{const a=/^([a-z]{3})\/(\d+)\/(\d{4})$/i.exec(d||''),b=/^(\d{4})-(\d\d)-(\d\d)$/.exec(d||''),h=/^(\d+):(\d+):?(\d*)/.exec(t||'');if(!h||!(a||b))return 0;return new Date(a?+a[3]:+b[1],a?MO[a[1].toLowerCase()]:+b[2]-1,a?+a[2]:+b[3],+h[1],+h[2],+(h[3]||0)).getTime();};
   const ago=ms=>{if(!ms)return '—';const s=Math.max(0,Math.round((Date.now()-ms)/1000));return s<60?"à l'instant":s<3600?'il y a '+Math.round(s/60)+' min':s<86400?'il y a '+Math.round(s/3600)+' h':'il y a '+Math.round(s/86400)+' j';};
   const S={act:[],hosts:[],wifi:[],leases:[],hist:[],ts:{},items:[],on:{},close:{},cands:[],router:null};
   let unsubs=[],started=false,lastSave=0,lastRefresh=0,firstLoad=true;
@@ -7955,7 +7956,7 @@ window.__notifInit = function(){
 const epel=v=>String(v||'').split('').join(' ');
 function infos(it,st){
 const l=st.l||[],a=st.a||[],ip=a[1]||(st.h&&st.h[1])||l[2]||(st.hist&&st.hist.ip)||'',code=a[0]||(st.hist&&st.hist.code)||it.ticket||'',d=st.w?sig(st.w):null;
-return [['Nom',it.label],['Nom du téléphone',l[1]||it.name],['Adresse MAC',fmac(st.k),epel(hex(st.k))],['Adresse IP',ip,ip.split('.').join(' point ')],['Numéro de téléphone',it.phone,epel(String(it.phone||'').replace(/\D/g,''))],['Code de connexion',code,epel(code)],['Signal',d===null?'':d+' décibels, '+prox(d).replace(/[^A-Za-zÀ-ÿ ()']/g,'')],['Détecté à',new Date().toLocaleTimeString('fr-FR')]];
+return [['Nom',it.label],['Nom du téléphone',l[1]||it.name],['Adresse MAC',fmac(st.k),epel(hex(st.k))],['Adresse IP',ip,ip.split('.').join(' point ')],['Numéro de téléphone',it.phone,epel(String(it.phone||'').replace(/\D/g,''))],['Code de connexion',code,epel(code)],['Code signalé par le client',it.ticket&&it.ticket!==code?it.ticket:''],['Signal',d===null?'':d+' décibels, '+prox(d).replace(/[^A-Za-zÀ-ÿ ()']/g,'')],['Détecté à',new Date().toLocaleTimeString('fr-FR')]];
 }
 function stopAlarm(){clearInterval(alTimer);alTimer=null;try{speechSynthesis.cancel();}catch(e){}const o=$('lpAlarm');if(o)o.remove();}
 function alarm(it,txt,rows){
@@ -7965,6 +7966,7 @@ const o=document.createElement('div');o.id='lpAlarm';
 o.style.cssText='position:fixed;inset:0;z-index:99999;background:#b00020;color:#fff;overflow:auto;padding:40px 20px;text-align:center';
 o.innerHTML='<h2>🚨 TÉLÉPHONE PERDU DANS LA ZONE</h2><p>'+E(txt)+'</p>'+rows.map(r=>'<p>'+E(r[0])+' : <b>'+E(r[1]||'non disponible')+'</b></p>').join('')+'<button type="button" style="font-size:20px;padding:14px 24px;border-radius:12px;border:0">⏹ Arrêter l\'alarme</button>';
 o.querySelector('button').onclick=stopAlarm;document.body.appendChild(o);
+if(target(it)){const m=document.createElement('button');m.type='button';m.textContent='⛶ Carte GPS plein écran';m.style.cssText='font-size:20px;padding:14px 24px;border-radius:12px;border:0;margin:8px';m.onclick=()=>window.ShamanCarte.open(()=>{const g=target(it);return g?[{lat:g.lat,lng:g.lng,r:g.r||0,color:'#b00020',icon:'📱',label:it.label||'Téléphone'}]:[];});o.appendChild(m);}
 const sonne=()=>{if(window.speechSynthesis&&speechSynthesis.speaking)return;beep();try{navigator.vibrate&&navigator.vibrate([300,150,600]);}catch(e){}
 setTimeout(()=>{if(!alTimer)return;try{speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(voix),{lang:'fr-FR'}));}catch(e){}},1500);};
 alTimer=setInterval(sonne,8000);sonne();
@@ -7992,7 +7994,7 @@ const nm=up(it.name);if(nm)S.leases.forEach(r=>{if(up(r[1])===nm)add(r[0]);});
     let best=null;
     ks.forEach(k=>{
       const w=S.wifi.find(r=>hex(r[0])===k),a=S.act.find(r=>hex(r[2])===k),h=S.hosts.find(r=>hex(r[0])===k),l=S.leases.find(r=>hex(r[0])===k);
-      const hist=S.hist.filter(r=>hex(r[5])===k).map(r=>({t:hd(r[0],r[1]),code:r[2],ip:r[4]})).sort((x,y)=>y.t-x.t)[0];
+      const hist=S.hist.filter(r=>hex(r[5])===k).map(r=>({t:hd(r[0],r[1]),code:r[2],ip:r[4]})).reverse().sort((x,y)=>y.t-x.t)[0];
       const o={k,w,a,h,l,hist,fresh,on:fresh&&!!(w||a||h)};
       const tb=best&&best.hist?best.hist.t:0,to=hist?hist.t:0;
       if(!best||(o.on&&!best.on)||(o.on===best.on&&to>tb))best=o;
@@ -9172,6 +9174,7 @@ btn.textContent='✅ Remis à zéro';setTimeout(()=>{btn.textContent=old;btn.dis
           lancerRechercheComplete(dApp,null,dApp.label).then(ok=>{const e=$('geoReport');if(e)e.insertAdjacentHTML('beforeend','<div class="lp-note">'+(ok?"✅ Application : recherche lancée. La position sera lue à voix haute dès qu'elle arrivera.":"⚠️ Application : action refusée (le propriétaire n'a peut-être pas autorisé l'administrateur).")+'</div>');});
         }else appLine="📲 Ce numéro est enregistré dans l'application : cochez la case d'autorisation du propriétaire (plus haut), puis retouchez « Tout lancer » pour lancer aussi sa recherche, sa sonnerie et son verrouillage.";
       }
+      queueMicrotask(()=>{const bx=gr.querySelector('.lp-rep');if(!bx||!target(it))return;const m=document.createElement('button');m.type='button';m.className='lp-btn lp-main';m.textContent='⛶ Carte GPS plein écran';m.onclick=()=>window.ShamanCarte.open(()=>{const g=target(it);return g?[{lat:g.lat,lng:g.lng,r:g.r||0,color:'#16a34a',icon:'📱',label:it.label||'Téléphone'}]:[];});bx.appendChild(m);});
       gr.innerHTML='<div class="lp-rep '+cls+'"><h3>'+E(titre)+'</h3><dl>'+L.map(x=>'<div><dt>'+E(x[0])+'</dt><dd>'+E(x[1])+'</dd></div>').join('')+'</dl>'
         +(note?'<div class="lp-note">'+E(note)+'</div>':'')+(appLine?'<div class="lp-note">'+E(appLine)+'</div>':'')
         +'<div class="lp-tools"><button type="button" class="lp-btn lp-main" data-r="say">🔊 Réécouter</button><button type="button" class="lp-btn" data-r="stop">⏹ Arrêter la voix</button></div></div>';
