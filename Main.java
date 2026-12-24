@@ -8,6 +8,23 @@ public class Main extends Activity{
  public void onResume(){super.onResume();h.post(refresh);}
  public void onPause(){super.onPause();h.removeCallbacks(refresh);}
 
+ /* Crée le compte, ou s'y connecte s'il existe déjà. */
+ static JSONObject compte(String mail,String pw)throws Exception{
+  try{return Api.login(mail,pw);}catch(Exception e){
+   return Api.http("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+Api.KEY,
+    new JSONObject().put("email",mail).put("password",pw).put("returnSecureToken",true).toString(),"application/json",null,false);
+  }
+ }
+ /* Même calcul que la page web : empreinte de « numéro|mot de passe ». */
+ static void activerNumero(String num,String pw,String uid,String mail,String t)throws Exception{
+  String n=num.replaceAll("[^0-9]","").replaceAll("^(00)?225(?=[0-9]{10}$)","");
+  if(n.length()<8)return;
+  StringBuilder h=new StringBuilder();
+  for(byte o:java.security.MessageDigest.getInstance("SHA-256").digest((n+"|"+pw).getBytes("UTF-8")))h.append(String.format("%02x",o&255));
+  JSONObject doc=new JSONObject().put("name",Api.ROOT+"/annuaire/"+h).put("fields",Api.fields("uid",uid,"email",mail));
+  Api.http(Api.URLB+Api.ROOT+":commit",new JSONObject().put("writes",new JSONArray().put(new JSONObject().put("update",doc))).toString(),"application/json",t,false);
+ }
+
  /* Liste dépliable : un champ au départ, « Ajouter » jusqu'à max numéros. */
  LinearLayout liste(String titre,String indice,int max){
   LinearLayout in=new LinearLayout(this);in.setOrientation(1);in.setVisibility(8);
@@ -44,7 +61,7 @@ public class Main extends Activity{
  <T extends TextView> T add(T v,String s){if(v instanceof EditText)v.setHint(s);else v.setText(s);box.addView(v);return v;}
  public void onCreate(Bundle b){super.onCreate(b);
   box=new LinearLayout(this);box.setOrientation(1);box.setPadding(40,60,40,60);
-  add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\nSans compte ni mot de passe : saisissez votre numéro et cochez les cases. Vous pouvez revenir ici modifier, ajouter ou supprimer vos informations : c'est toujours le même compte.");
+  add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\nTout se fait ici : saisissez un e-mail, un mot de passe (6 caractères minimum) et vos numéros, puis cochez les cases. Votre compte est créé automatiquement. Vous pourrez chercher ce téléphone avec un de vos numéros ou votre e-mail, et ce mot de passe. Vous pouvez revenir ici modifier, ajouter ou supprimer vos informations : c'est toujours le même compte.");
   mail=add(new EditText(this),"E-mail");mail.setInputType(33);
   pw=new EditText(this);pw.setHint("Mot de passe");pw.setInputType(129);
   LinearLayout ligne=new LinearLayout(this);ligne.addView(pw,new LinearLayout.LayoutParams(0,-2,1));
@@ -52,10 +69,7 @@ public class Main extends Activity{
   oeil.setOnClickListener(v->{boolean voir=pw.getInputType()==129;pw.setInputType(voir?145:129);pw.setSelection(pw.length());oeil.setText(voir?"🔒":"👁️");});
   ligne.addView(oeil);box.addView(ligne);
   boolean compte=Api.p(this).contains("uid")&&!Api.p(this).getBoolean("anon",false);
-  mail.setVisibility(compte?0:8);ligne.setVisibility(compte?0:8);
-  Button deja=add(new Button(this),"J'ai déjà un compte sur le site (facultatif)");
-  box.removeView(deja);box.addView(deja,box.indexOfChild(mail));
-  deja.setOnClickListener(v->{int z=mail.getVisibility()==0?8:0;mail.setVisibility(z);ligne.setVisibility(z);if(z==8){mail.setText("");pw.setText("");}});
+  if(compte)mail.setText(Api.p(this).getString("fmail",""));
   name=add(new EditText(this),"Nom du téléphone");
   telL=liste("Numéros de ce téléphone (obligatoire sans compte, 1 à 3)","Numéro de téléphone",3);telL.setVisibility(0);
   adr=add(new EditText(this),"Adresse MAC sur le Wi-Fi SHAMAN (facultatif)");adr.setInputType(4097);
@@ -126,13 +140,15 @@ public class Main extends Activity{
   if(!adr.getText().toString().trim().isEmpty()&&hx.length()!=12){info.setText("Adresse MAC invalide (12 caractères).");return;}
   String mc=hx.isEmpty()?"":hx.replaceAll("(..)(?!$)","$1:");
   if(m.isEmpty()&&w.isEmpty()&&(num.replaceAll("[^0-9]","").length()<8||!admin)){info.setText("Sans compte : saisissez votre numéro et cochez aussi la case qui autorise l'administrateur (c'est lui qui pourra faire sonner ce téléphone).");return;}
+  if(m.isEmpty()!=w.isEmpty()||(!w.isEmpty()&&w.length()<6)){info.setText("Saisissez l'e-mail ET le mot de passe (6 caractères minimum).");return;}
+  if(w.isEmpty()&&Api.p(this).contains("uid")&&!Api.p(this).getBoolean("anon",false)){info.setText("Saisissez votre e-mail et votre mot de passe pour modifier.");return;}
   info.setText("Connexion…");
   final boolean[] M=new boolean[1];
   new Thread(()->{String res;try{
     SharedPreferences p=Api.p(this);boolean anon=m.isEmpty()&&w.isEmpty();
     if(anon&&!p.contains("dev")&&p.contains("adev")&&p.getBoolean("aanon",false))p.edit().putString("rt",p.getString("art","")).putString("uid",p.getString("auid","")).putString("dev",p.getString("adev","")).putBoolean("anon",true).commit();
     JSONObject u;
-    if(!anon)u=Api.login(m,w);
+    if(!anon)u=compte(m,w);
     else if(p.getBoolean("anon",false)&&p.contains("dev")){try{u=Api.reprise(this);}catch(Exception x){p.edit().remove("dev").apply();u=Api.anonyme();}}
     else u=Api.anonyme();
     String t=u.getString("idToken"),uid=u.getString("localId");
@@ -153,9 +169,12 @@ public class Main extends Activity{
      Api.http(Api.URLB+Api.ROOT+":commit",new JSONObject().put("writes",new JSONArray().put(wr)).toString(),"application/json",t,false);
     }
     M[0]=maj;
+    String numErr="";
+    if(!anon)try{for(String x:num.split(","))activerNumero(x,w,uid,u.getString("email"),t);}catch(Exception e){numErr=" ⚠️ Recherche par numéro non activée ("+e.getMessage()+") : utilisez l'e-mail.";}
+    p.edit().putString("fmail",m).apply();
     String rtErr=null;try{Api.rt("p/"+uid+"/"+dev,new JSONObject().put("ac",admin).toString(),t);}catch(Exception e){rtErr=e.getMessage();}
     p.edit().putString("rt",u.getString("refreshToken")).putString("uid",uid).putString("dev",dev).putBoolean("anon",anon).putString("fnom",l).putString("fnum",num).putString("fsec",secours).putString("fmac",mc).putBoolean("fadm",admin).putBoolean("fver",verrou).putLong("actAt",System.currentTimeMillis()).putString("num",num).putString("nom",l.isEmpty()?Build.MODEL:l).putBoolean("infos",true).putString("secours",secours).putString("sim0",Svc.ids(Svc.cartes(this))).remove("sms").remove("ok").remove("envoye").apply();
-    res=rtErr!=null?"⚠️ Demande envoyée, mais la base des positions refuse ("+rtErr+"). Prévenez l'administrateur, puis touchez à nouveau « Activer le suivi ».":M[0]?"✅ Informations mises à jour. C'est toujours le même compte.":"✅ Demande envoyée : le suivi démarre après validation (jusqu'à 10 min). Choisissez « Toujours autoriser » pour la position.";
+    res=rtErr!=null?"⚠️ Demande envoyée, mais la base des positions refuse ("+rtErr+"). Prévenez l'administrateur, puis touchez à nouveau « Activer le suivi ».":M[0]?"✅ Informations mises à jour. C'est toujours le même compte."+numErr:"✅ Demande envoyée : le suivi démarre après validation (jusqu'à 10 min). Choisissez « Toujours autoriser » pour la position."+numErr;
    }catch(Exception e){res="Échec : vérifiez Internet (et l'e-mail et le mot de passe s'ils sont saisis) ("+e.getMessage()+")";}
    String out=res;runOnUiThread(()->{info.setText(out);if(out.startsWith("✅")){pw.setText("");startForegroundService(new Intent(this,Svc.class));
      if(!M[0]&&Build.VERSION.SDK_INT>=29)requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},2);
