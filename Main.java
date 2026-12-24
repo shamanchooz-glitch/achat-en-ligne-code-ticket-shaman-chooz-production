@@ -84,6 +84,10 @@ public class Main extends Activity{
  TextView grandTitre(int couleur){
   TextView t=new TextView(this);t.setText("SHAMAN CHOOZ TOTALE VISION");t.setTextSize(1,29);t.setTextScaleX(0.6f);t.setTypeface(null,1);t.setSingleLine(true);t.setGravity(17);t.setTextColor(couleur);return t;
  }
+ /* Astérisque au-dessus d'une case obligatoire, à gauche. */
+ void etoile(){
+  TextView t=new TextView(this);t.setText("*");t.setTextSize(22);t.setTextColor(0xFFD32F2F);t.setPadding(20,12,0,0);t.setIncludeFontPadding(false);box.addView(t);
+ }
  <T extends TextView> T add(T v,String s){if(v instanceof EditText)v.setHint(s);else v.setText(s);box.addView(v);return v;}
  EditText npw;
  public void onCreate(Bundle b){super.onCreate(b);
@@ -106,8 +110,8 @@ public class Main extends Activity{
   rang(box,npw,oeilN);
   adr=add(new EditText(this),"Adresse MAC (facultatif)");adr.setInputType(4097);
   secL=liste("","Numéro de secours",10);
-  c1=add(new CheckBox(this),"*Ce téléphone est à moi");
-  c2=add(new CheckBox(this),"*J’accepte le suivi de ce téléphone (position, numéro, réseau, batterie), même application fermée, et l’envoi de ma demande à l’administrateur");
+  etoile();c1=add(new CheckBox(this),"Ce téléphone est à moi");
+  etoile();c2=add(new CheckBox(this),"J’accepte le suivi de ce téléphone (position, numéro, réseau, batterie), même application fermée, et l’envoi de ma demande à l’administrateur");
   c3=add(new CheckBox(this),"J’autorise l’administrateur à voir la position");
   c4=add(new CheckBox(this),"Autoriser le verrouillage à distance");
   add(new Button(this),Api.p(this).contains("dev")||Api.p(this).contains("adev")?"Enregistrer les modifications":"Activer le suivi").setOnClickListener(v->{
