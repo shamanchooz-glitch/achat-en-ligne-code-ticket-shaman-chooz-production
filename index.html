@@ -9266,6 +9266,7 @@ if(!nom&&!mac&&!tk&&ph.replace(/\D/g,'').length<8){$('lpErr').textContent='Entre
     if(s.modele)i2.push(s.modele+(s.sys?', '+s.sys:''));
     if(s.oper||s.net)i2.push((s.oper||'opérateur inconnu')+' · '+(s.net||'réseau inconnu'));
     if(s.eteint)i2.push('⏻ position juste avant extinction');
+    if(s.adminOff)i2.push(s.adminOffDone?'🚨 PROTECTION DÉSACTIVÉE (désinstallation possible)':'🚨 TENTATIVE DE DÉSACTIVATION DE LA PROTECTION');
     const i2e=q('.info2');if(i2e)i2e.textContent=i2.join(' · ');
     const la=num(s.lat),ln=num(s.lng),has=la!==null&&ln!==null,key=has?la+','+ln:'';
     const mb=q('.fd-map');

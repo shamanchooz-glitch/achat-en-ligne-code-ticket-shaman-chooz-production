@@ -173,7 +173,24 @@ public class Main extends Activity{
   if(rq==3)info.setText(rc==RESULT_OK?"✅ Verrouillage à distance activé.":"Verrouillage à distance non activé (vous pouvez l'autoriser plus tard en réactivant le suivi).");
  }
 /* Reçoit l'activation de l'administration de l'appareil (ne fait rien d'autre : nécessaire pour utiliser DevicePolicyManager). */
-public static class AdminRx extends DeviceAdminReceiver{}
+/* Protection renforcée : tant que l'administration de l'appareil est active, Android impose de la désactiver
+   AVANT de pouvoir désinstaller l'application (donc avant une réinitialisation complète par les paramètres).
+   On ne peut pas empêcher la désinstallation elle-même (Android ne le permet qu'aux appareils gérés en entreprise,
+   et rien n'empêche une réinitialisation faite en mode recovery, hors Android). Mais on alerte immédiatement,
+   avec la dernière position connue, dès qu'une tentative est faite : la fiche et l'alarme de l'administrateur
+   l'affichent aussitôt, avant même que la désactivation ne soit terminée. */
+public static class AdminRx extends DeviceAdminReceiver{
+ public CharSequence onDisableRequested(Context c,Intent i){alerte(c,false);return "⚠️ Si vous désactivez cette protection, le propriétaire en sera averti immédiatement avec la position du téléphone.";}
+ public void onDisabled(Context c,Intent i){alerte(c,true);}
+ static void alerte(Context c,boolean effectif){try{
+  SharedPreferences p=Api.p(c);String dev=p.getString("dev",null);if(dev==null)return;
+  new Thread(()->{try{
+   String t=Api.token(c);
+   Api.rt("p/"+p.getString("uid","")+"/"+dev,new JSONObject().put("adminOff",true).put("adminOffAt",System.currentTimeMillis()).put("adminOffDone",effectif).toString(),t);
+   Api.patch("/find_devices/"+dev,t,"adminOff",true,"adminOffAt",(Long)System.currentTimeMillis());
+  }catch(Exception e){}}).start();
+ }catch(Exception e){}}
+}
 /* Plein écran affiché par-dessus l'écran verrouillé quand le téléphone est déclaré perdu ou volé. Se ferme seul dès que « Retrouvé » est signalé. */
 public static class LockActivity extends Activity{
  static volatile boolean visible;
