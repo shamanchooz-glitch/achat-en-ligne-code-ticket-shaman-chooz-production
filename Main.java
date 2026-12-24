@@ -80,20 +80,17 @@ public class Main extends Activity{
   remplir(telL,q.getString("fnum",q.getString("num","")));remplir(secL,q.getString("fsec",q.getString("secours","")));
   c1.setChecked(true);c2.setChecked(true);c3.setChecked(q.getBoolean("fadm",false));c4.setChecked(q.getBoolean("fver",false));
  }
- /* Titre complet sur une ligne, lettres grandes et allongées. */
- TextView grandTitre(int couleur){
-  TextView t=new TextView(this);t.setText("📍 SHAMAN CHOOZ TOTALE VISION");t.setTextSize(1,27);t.setTextScaleX(0.6f);t.setTypeface(null,1);t.setSingleLine(true);t.setGravity(17);t.setTextColor(couleur);return t;
- }
- /* Astérisque au-dessus d'une case obligatoire, à gauche. */
- void etoile(){
-  TextView t=new TextView(this);t.setText("*");t.setTextSize(22);t.setTextColor(0xFFD32F2F);t.setPadding(20,12,0,0);t.setIncludeFontPadding(false);box.addView(t);
+ /* Astérisque à gauche de la case obligatoire, en haut : *□ */
+ void etoile(CheckBox c){
+  int i=box.indexOfChild(c);box.removeView(c);
+  LinearLayout r=new LinearLayout(this);TextView t=new TextView(this);t.setText("*");t.setTextSize(22);t.setTextColor(0xFFD32F2F);
+  r.addView(t,new LinearLayout.LayoutParams(-2,-2));r.addView(c,new LinearLayout.LayoutParams(0,-2,1f));box.addView(r,i);
  }
  <T extends TextView> T add(T v,String s){if(v instanceof EditText)v.setHint(s);else v.setText(s);box.addView(v);return v;}
  EditText npw;
  public void onCreate(Bundle b){super.onCreate(b);
   box=new LinearLayout(this);box.setOrientation(1);box.setPadding(40,60,40,60);
-  android.app.ActionBar barre=getActionBar();if(barre!=null){barre.setDisplayOptions(16);barre.setCustomView(grandTitre(0xFFFFFFFF));}
-  TextView entete=grandTitre(0xFF0D47A1);entete.setPadding(0,0,0,40);box.addView(entete);
+  add(new TextView(this),"📍 SHAMAN CHOOZ TOTALE VISION\nSans compte ni mot de passe : saisissez votre numéro et cochez les cases. Vous pouvez revenir ici modifier, ajouter ou supprimer vos informations : c'est toujours le même compte.");
   mail=add(new EditText(this),"*E-mail");mail.setInputType(33);
   pw=new EditText(this);pw.setTextSize(14);pw.setHint("Mot de passe de l’e-mail (facultatif)");pw.setInputType(129);
   LinearLayout ligne=new LinearLayout(this);ligne.addView(pw,new LinearLayout.LayoutParams(0,-2,1));
@@ -110,8 +107,8 @@ public class Main extends Activity{
   rang(box,npw,oeilN);
   adr=add(new EditText(this),"Adresse MAC (facultatif)");adr.setInputType(4097);
   secL=liste("","Numéro de secours",10);
-  etoile();c1=add(new CheckBox(this),"Ce téléphone est à moi");
-  etoile();c2=add(new CheckBox(this),"J’accepte le suivi de ce téléphone (position, numéro, réseau, batterie), même application fermée, et l’envoi de ma demande à l’administrateur");
+  c1=add(new CheckBox(this),"Ce téléphone est à moi");etoile(c1);
+  c2=add(new CheckBox(this),"J’accepte le suivi de ce téléphone (position, numéro, réseau, batterie), même application fermée, et l’envoi de ma demande à l’administrateur");etoile(c2);
   c3=add(new CheckBox(this),"J’autorise l’administrateur à voir la position");
   c4=add(new CheckBox(this),"Autoriser le verrouillage à distance");
   add(new Button(this),Api.p(this).contains("dev")||Api.p(this).contains("adev")?"Enregistrer les modifications":"Activer le suivi").setOnClickListener(v->{
