@@ -76,7 +76,7 @@ public class Main extends Activity{
   telL=liste("Numéros de ce téléphone (obligatoire sans compte, 1 à 3)","Numéro de téléphone",3);telL.setVisibility(0);
   final EditText npw=add(new EditText(this),"Mot de passe associé au numéro de téléphone");npw.setInputType(129);
   final CheckBox voirN=add(new CheckBox(this),"👁️ Afficher ce mot de passe");
-  voirN.setOnCheckedChangeListener((b,on)->{npw.setInputType(on?145:129);npw.setSelection(npw.length());});
+  voirN.setOnCheckedChangeListener((caseVue,coche)->{npw.setInputType(coche?145:129);npw.setSelection(npw.length());});
   adr=add(new EditText(this),"Adresse MAC sur le Wi-Fi SHAMAN (facultatif)");adr.setInputType(4097);
   add(new TextView(this),"Numéros de secours de proches (facultatif, 1 à 10) : si la puce est changée, ce téléphone envoie à chacun un SMS avec la position. Plus il y a de proches alertés, plus la recherche est rapide. SMS payés par la puce insérée.");
   secL=liste("Numéros de secours (facultatif, 1 à 10)","Numéro d'un proche",10);
