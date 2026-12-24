@@ -34,21 +34,22 @@ a.btn{display:inline-block;padding:11px 14px;border-radius:10px;font-weight:600;
 #lostBar{display:none;background:#b91c1c;color:#fff;padding:12px 14px;text-align:center;font-weight:600}
 #ov{position:fixed;inset:0;background:#b91c1c;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:9;font-size:20px}
 body.emprunt #numBox,body.emprunt #regBox,body.emprunt #apkBox{display:none}
-</style></head><body>
+</style><style>.gt{white-space:nowrap;font-size:min(6.4vw,32px);transform:scaleY(1.7);margin:18px 0;letter-spacing:0}</style>
+</head><body>
 <header>
-  <h1>📍 Retrouver mon téléphone</h1>
-  <p>SHAMAN CHOOZ · localiser, faire sonner, déclarer perdu</p>
+  <h1 class="gt">SHAMAN CHOOZ TOTALE VISION</h1>
+  <p>📍 Retrouver mon téléphone</p>
 </header>
-<div class="card"><h2>📲 Application Android</h2><p class="mu">Pour suivre et faire sonner ce téléphone même page fermée ou écran éteint : installez l’application, connectez-vous avec le même compte et cochez les cases de consentement. Un téléphone éteint ou sans Internet ne peut pas être localisé : seule sa dernière position reste visible.</p><p class="mu">Téléphone volé ? <a href="conseils-telephone-vole.html">Les gestes pour aller plus vite →</a></p><p class="mu">Téléphone perdu <b>avant</b> d’avoir cette application ? <a href="retrouver-ancien-telephone.html">Essayez de le retrouver avec votre compte Google →</a></p><p class="mu">Vous veniez de vous connecter au Wi-Fi SHAMAN CHOOZ ? <a href="signaler-vol-wifi.html">Signalez-le ici pour une recherche plus rapide →</a></p><p><a href="https://github.com/shamanchooz-glitch/achat-en-ligne-code-ticket-shaman-chooz-production/releases/latest/download/shaman-retrouver.apk">⬇️ Télécharger l’application (APK)</a></p></div>
+<div class="card"><h2>📲 Application Android</h2><p class="mu">Téléphone volé ? <a href="conseils-telephone-vole.html">Les gestes pour aller plus vite →</a></p><p class="mu">Téléphone perdu <b>avant</b> d’avoir cette application ? <a href="retrouver-ancien-telephone.html">Essayez de le retrouver avec votre compte Google →</a></p><p class="mu">Vous veniez de vous connecter au Wi-Fi SHAMAN CHOOZ ? <a href="signaler-vol-wifi.html">Signalez-le ici pour une recherche plus rapide →</a></p><p><a href="https://github.com/shamanchooz-glitch/achat-en-ligne-code-ticket-shaman-chooz-production/releases/latest/download/shaman-retrouver.apk">⬇️ Télécharger l’application (APK)</a></p></div>
 <div id="lostBar"></div>
 <main>
 
 <section id="auth" class="card">
   <h2>Mon compte</h2>
-  <p class="mu">Créez <b>votre</b> compte (e-mail + mot de passe) ou connectez-vous. Vous enregistrerez ensuite votre téléphone vous-même. Votre position n'est visible que par vous, et par l'administrateur uniquement si vous le lui autorisez.</p>
-  <p class="mu"><b>Téléphone perdu ?</b> Depuis un autre téléphone, saisissez votre numéro et votre mot de passe.</p>
-  <input id="em" type="text" placeholder="Numéro de téléphone ou e-mail" autocomplete="username">
-  <input id="pw" type="password" placeholder="Mot de passe (6 caractères min.)" autocomplete="current-password">
+  
+  
+  <input id="em" type="text" placeholder="*Numéro de téléphone ou e-mail" autocomplete="username">
+  <input id="pw" type="password" placeholder="*Mot de passe" autocomplete="current-password">
   <button class="p" id="login">Se connecter</button><button id="signup">Créer mon compte</button>
   <div><button class="link" id="forgot">Mot de passe oublié ?</button></div>
   <div><a class="link" target="_blank" rel="noopener" href="https://support.google.com/android/answer/15146908?hl=fr">🔒 Activer le verrouillage antivol de Google (en plus de l'application)</a></div>
@@ -60,35 +61,35 @@ body.emprunt #numBox,body.emprunt #regBox,body.emprunt #apkBox{display:none}
 
   <div class="card" id="numBox">
     <h2>🔢 Me retrouver avec mon numéro</h2>
-    <p class="mu">À faire <b>maintenant</b>, avant toute perte. Ensuite, l’un de vos numéros (ou votre e-mail) et le mot de passe de ce compte suffiront depuis n'importe quel téléphone.</p>
-    <input id="nnum" type="text" inputmode="tel" placeholder="Numéro 1 du téléphone à retrouver">
-    <input id="nnum2" type="text" inputmode="tel" placeholder="Numéro 2 (facultatif)">
-    <input id="npw" type="password" placeholder="Votre mot de passe actuel" autocomplete="current-password">
+    
+    <input id="nnum" type="text" inputmode="tel" placeholder="*Numéro de téléphone">
+    <input id="nnum2" type="text" inputmode="tel" placeholder="Deuxième numéro">
+    <input id="npw" type="password" placeholder="*Mot de passe" autocomplete="current-password">
     <button class="p" id="nok">Activer</button><div id="nmsg" class="mu"></div>
   </div>
 
   <div class="card" id="regBox">
     <h2>📱 Enregistrer CE téléphone</h2>
-    <p class="mu">Faites cette étape <b>sur le téléphone à retrouver</b>.</p>
-    <input id="lab" type="text" maxlength="60" placeholder="Nom de l'appareil (ex. Mon Samsung)">
+    
+    <input id="lab" type="text" maxlength="60" placeholder="Nom du téléphone">
     <label class="chk"><input type="checkbox" id="cg">
-      <span><span class="tag req">Obligatoire</span><br>Je consens à ce que la position de ce téléphone (GPS, précision, altitude, vitesse, batterie, heure) et, avec l’application Android, son numéro, son modèle, sa version, son opérateur et son réseau soient enregistrés sur mon compte, et que ma demande (e-mail, nom du téléphone) soit envoyée à l’administrateur pour validation, afin de pouvoir le localiser, le faire sonner ou le déclarer perdu. Je peux retirer l'appareil à tout moment.</span></label>
+      <span>*J’accepte que la position et les informations de ce téléphone (batterie, réseau, numéro, modèle) soient enregistrées sur mon compte, et que ma demande soit envoyée à l’administrateur</span></label>
     <label class="chk"><input type="checkbox" id="ca">
-      <span><span class="tag opt">Facultatif</span><br>J'autorise <b>aussi l'administrateur de SHAMAN CHOOZ</b> à voir la position et les informations de ce téléphone (avec le nom de l'appareil, mon e-mail et l'état « perdu »). Il peut seulement la consulter : il ne peut ni faire sonner, ni modifier. Je peux retirer cette autorisation à tout moment.</span></label>
+      <span>J’autorise l’administrateur à voir la position</span></label>
     <button class="p" id="reg">Activer « Retrouver mon téléphone »</button>
     <div id="geoerr" class="err"></div>
   </div>
 
   <div class="card" id="apkBox">
     <h2>🤖 Application Android (suivi en arrière-plan)</h2>
-    <p class="mu">Pour que le téléphone continue d'envoyer sa position <b>écran éteint ou page fermée</b>, installez l'application Android « Retrouver mon téléphone » <b>sur le téléphone à retrouver</b>, connectez-vous avec <b>le même compte</b> et cochez les cases de consentement. Une notification reste visible tant que le suivi est actif, et vous pouvez l'arrêter à tout moment. Ensuite, localisez, faites sonner ou déclarez perdu depuis cette page.</p>
+    
     <a class="btn" href="https://github.com/shamanchooz-glitch/achat-en-ligne-code-ticket-shaman-chooz-production/releases/latest/download/shaman-retrouver.apk">⬇ Télécharger l'application (.apk)</a>
-    <p class="mu">Installation : autorisez « Installer des applications inconnues » pour votre navigateur quand Android le demande. Un téléphone éteint ou sans internet ne peut pas être localisé.</p>
+    
   </div>
 
   <div id="list"></div>
   <p id="empty" class="mu" hidden>Aucun appareil enregistré. Ouvrez cette page sur votre téléphone pour l'enregistrer.</p>
-  <p class="mu">Limites : sans l'application Android, le navigateur ne peut envoyer la position et faire sonner le téléphone que lorsque cette page est ouverte dessus (écran allumé, données ou Wi-Fi actifs). Avec l'application Android installée sur le téléphone, le suivi continue en arrière-plan tant que le téléphone est allumé et connecté à internet.</p>
+  
 </section>
 </main>
 
